@@ -528,7 +528,9 @@
 
 .calc-char-tile img {
   width: 100%;
-  height: 76px;
+  flex: 1;
+  min-height: 0;
+  object-position: center top;
   object-fit: cover;
   display: block;
 }
@@ -549,6 +551,7 @@
 }
 
 .calc-tile-name {
+  flex-shrink: 0;
   padding: 4px 5px;
   background: rgba(9, 13, 22, 0.94);
   color: #f8fafc;
