@@ -3,6 +3,7 @@ import { ref, set } from "firebase/database";
 import { db } from "../firebase";
 import { Link } from "react-router-dom";
 import DiscordLoginButton from "../components/DiscordLoginButton";
+import ThemeToggleButton from "../components/ThemeToggleButton";
 import { useDiscordAuth } from "../context/useDiscordAuth";
 import {
   generateRoleToken,
@@ -227,10 +228,8 @@ export default function HomePage() {
 
   const createRoom = async () => {
     setCreateError("");
-    if (isPrivate && !discordUser?.id) {
-      setCreateError(
-        "Vui lòng đăng nhập Discord trước khi bật chế độ phòng Riêng tư (Private)."
-      );
+    if (!discordUser?.id) {
+      setCreateError("Vui lòng đăng nhập Discord trước khi tạo phòng.");
       return;
     }
     const cleanT1 = team1Name.trim() || "Đội 1";
@@ -277,6 +276,8 @@ export default function HomePage() {
       team2Name: cleanT2,
       createdAt: Date.now(),
       isPrivate: Boolean(isPrivate),
+      creatorName:
+        discordUser?.displayName || discordUser?.username || "Discord User",
       roleTokenHashes: {
         host: hostTokenHash,
         team1: team1TokenHash,
@@ -285,6 +286,10 @@ export default function HomePage() {
     };
     if (discordUser?.id) {
       roomPayload.creatorDiscordId = discordUser.id;
+      roomPayload.creatorDisplayName =
+        discordUser.displayName || discordUser.username || "Discord User";
+      roomPayload.creatorUsername = discordUser.username || "";
+      roomPayload.creatorAvatarUrl = discordUser.avatarUrl || "";
     }
     if (Object.keys(allowedDiscordIds).length > 0) {
       roomPayload.allowedDiscordIds = allowedDiscordIds;
@@ -303,6 +308,8 @@ export default function HomePage() {
       team2Name: cleanT2,
       hasPassword: Boolean(cleanPass),
       isPrivate: Boolean(isPrivate),
+      creatorName:
+        discordUser?.displayName || discordUser?.username || "Discord User",
       host: hostLink,
       team1: team1Link,
       team2: team2Link,
@@ -337,8 +344,11 @@ export default function HomePage() {
           <div className="home-title-row">
             <h1 className="home-title">Giỏ Cải Tôi Yêu</h1>
             <span className="home-edition-badge">Honkai: Star Rail Draft</span>
-            <div className="home-discord-slot">
+            <div className="home-discord-slot" style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>
+              <ThemeToggleButton compact />
               <DiscordLoginButton showId />
+
+
             </div>
           </div>
           <p className="home-subtitle">
@@ -464,10 +474,20 @@ export default function HomePage() {
                     </button>
                   </div>
 
-                  {isPrivate && !discordUser?.id && (
-                    <div className="home-feedback error" role="alert">
-                      Bạn chưa đăng nhập Discord. Hãy đăng nhập Discord ở góc trên để tạo phòng
-                      Private (chỉ tài khoản Discord của bạn và các ID được thêm mới nhìn thấy).
+                  {!discordUser?.id && (
+                    <div
+                      className="home-feedback error"
+                      role="alert"
+                      style={{
+                        display: "flex",
+                        alignItems: "center",
+                        justifyContent: "space-between",
+                        gap: "10px",
+                        flexWrap: "wrap",
+                      }}
+                    >
+                      <span>Bắt buộc đăng nhập Discord để tạo phòng mới.</span>
+                      <DiscordLoginButton compact />
                     </div>
                   )}
 
@@ -482,6 +502,7 @@ export default function HomePage() {
                   <button
                     type="button"
                     className="home-primary-btn"
+                    disabled={!discordUser?.id}
                     onClick={createRoom}
                   >
                     Tạo phòng & Xuất đường dẫn
@@ -499,7 +520,8 @@ export default function HomePage() {
                   Đã khởi tạo phòng <strong>#{links.roomID.slice(-6)}</strong> cho cặp đấu{" "}
                   <strong>{links.team1Name}</strong> vs <strong>{links.team2Name}</strong>
                   {links.isPrivate ? " · Riêng tư (Private)" : " · Công khai (Public)"}
-                  {links.hasPassword ? " · Có mật khẩu." : "."}
+                  {links.hasPassword ? " · Có mật khẩu" : ""}
+                  {links.creatorName ? ` · Người tạo: ${links.creatorName}` : ""}.
                 </div>
 
                 <div className="home-links-list">

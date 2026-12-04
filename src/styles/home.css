@@ -5,14 +5,14 @@
   display: flex;
   flex-direction: column;
   justify-content: space-between;
-  background-color: #0b0e14;
+  background-color: var(--bg-canvas);
   background-image:
-    linear-gradient(180deg, rgba(11, 14, 20, 0.82) 0%, rgba(11, 14, 20, 0.92) 60%, #0b0e14 100%),
+    var(--home-bg-overlay),
     url("/images/BackgroundGioCai.jpg");
   background-position: center top;
   background-size: cover;
   background-repeat: no-repeat;
-  color: #f8fafc;
+  color: var(--text-primary);
   font-family: 'Be Vietnam Pro', system-ui, -apple-system, 'Segoe UI', sans-serif;
   padding: 28px 20px 24px;
 }
@@ -57,15 +57,15 @@
   font-weight: 700;
   line-height: 1.1;
   letter-spacing: -0.01em;
-  color: #f8fafc;
+  color: var(--text-primary);
 }
 
 .home-edition-badge {
   padding: 4px 12px;
   border-radius: 999px;
-  background: rgba(250, 204, 21, 0.16);
-  border: 1px solid rgba(250, 204, 21, 0.45);
-  color: #fef08a;
+  background: var(--accent-gold-bg);
+  border: 1px solid var(--accent-gold-border);
+  color: var(--accent-gold-text);
   font-size: 13px;
   font-weight: 700;
 }
@@ -74,7 +74,7 @@
   margin: 0;
   font-size: 16px;
   line-height: 1.6;
-  color: #cbd5e1;
+  color: var(--text-secondary);
   max-width: 64ch;
 }
 
@@ -88,7 +88,7 @@
 
 /* Left Panel: Live Tournament Room Creator */
 .home-room-panel {
-  background: rgba(17, 22, 34, 0.94);
+  background: var(--bg-surface);
   border: 1px solid rgba(148, 163, 184, 0.24);
   border-radius: 16px;
   padding: 26px 28px;
@@ -103,13 +103,13 @@
   font-family: 'Chakra Petch', 'Be Vietnam Pro', sans-serif;
   font-size: 22px;
   font-weight: 700;
-  color: #f8fafc;
+  color: var(--text-primary);
 }
 
 .home-panel-desc {
   margin: 6px 0 0;
   font-size: 14px;
-  color: #cbd5e1;
+  color: var(--text-secondary);
   line-height: 1.5;
 }
 
@@ -128,7 +128,7 @@
 .home-field label {
   font-size: 13px;
   font-weight: 600;
-  color: #cbd5e1;
+  color: var(--text-secondary);
 }
 
 .home-input {
@@ -136,20 +136,20 @@
   padding: 11px 14px;
   border-radius: 10px;
   border: 1px solid rgba(148, 163, 184, 0.34);
-  background: #0b0f19;
-  color: #f8fafc;
+  background: var(--bg-canvas);
+  color: var(--text-primary);
   font-size: 15px;
   font-family: inherit;
   transition: border-color 0.16s ease;
 }
 
 .home-input::placeholder {
-  color: #94a3b8;
+  color: var(--text-muted);
   opacity: 1;
 }
 
 .home-input:focus {
-  border-color: #facc15;
+  border-color: var(--accent-gold);
 }
 
 .home-input:disabled {
@@ -180,10 +180,10 @@
   overflow-y: auto;
   border-radius: 12px;
   border: 1px solid rgba(148, 163, 184, 0.34);
-  background: #0f1625;
+  background: var(--bg-input);
   box-shadow: 0 16px 36px rgba(0, 0, 0, 0.72);
   scrollbar-width: thin;
-  scrollbar-color: #334155 #0f1625;
+  scrollbar-color: #334155 var(--bg-input);
 }
 
 .home-team-option {
@@ -215,13 +215,13 @@
 .home-team-option-name {
   font-size: 14px;
   font-weight: 700;
-  color: #f8fafc;
+  color: var(--text-primary);
 }
 
 .home-team-option-tag {
   font-size: 11px;
   font-weight: 600;
-  color: #fef08a;
+  color: var(--accent-gold-text);
   background: rgba(250, 204, 21, 0.14);
   border: 1px solid rgba(250, 204, 21, 0.32);
   border-radius: 999px;
@@ -231,13 +231,13 @@
 
 .home-team-option-members {
   font-size: 12px;
-  color: #94a3b8;
+  color: var(--text-muted);
 }
 
 .home-team-option-status {
   padding: 10px 12px;
   font-size: 13px;
-  color: #cbd5e1;
+  color: var(--text-secondary);
 }
 
 .home-password-section {
@@ -253,14 +253,14 @@
   padding: 12px;
   border-radius: 10px;
   border: 1px solid rgba(129, 140, 248, 0.28);
-  background: rgba(15, 23, 42, 0.55);
+  background: var(--bg-elevated);
 }
 
 .home-discord-allow-hint {
   margin: 0;
   font-size: 12.5px;
   line-height: 1.45;
-  color: #cbd5e1;
+  color: var(--text-secondary);
 }
 
 .home-discord-allow-grid {
@@ -281,7 +281,7 @@
   gap: 4px;
   font-size: 12px;
   font-weight: 600;
-  color: #e2e8f0;
+  color: var(--text-secondary);
 }
 
 .home-input-sm {
@@ -305,15 +305,15 @@
   padding: 5px 10px;
   border-radius: 7px;
   border: 1px solid rgba(148, 163, 184, 0.28);
-  background: #182032;
-  color: #cbd5e1;
+  background: var(--bg-elevated);
+  color: var(--text-secondary);
   font-size: 12px;
   font-weight: 600;
 }
 
 .home-password-toggle:hover {
-  background: #243049;
-  color: #ffffff;
+  background: var(--bg-elevated-hover);
+  color: var(--text-primary);
 }
 
 .home-switch-row {
@@ -324,13 +324,13 @@
   padding: 10px 12px;
   border-radius: 10px;
   border: 1px solid rgba(148, 163, 184, 0.24);
-  background: #0b0f19;
+  background: var(--bg-canvas);
 }
 
 .home-switch-label {
   font-size: 13px;
   font-weight: 600;
-  color: #cbd5e1;
+  color: var(--text-secondary);
 }
 
 .home-switch-btn {
@@ -340,8 +340,8 @@
   padding: 4px 10px 4px 5px;
   border-radius: 999px;
   border: 1px solid rgba(148, 163, 184, 0.3);
-  background: #182032;
-  color: #cbd5e1;
+  background: var(--bg-elevated);
+  color: var(--text-secondary);
   font-size: 12px;
   font-weight: 700;
 }
@@ -349,7 +349,7 @@
 .home-switch-btn.is-on {
   border-color: rgba(34, 197, 94, 0.55);
   background: rgba(21, 128, 61, 0.28);
-  color: #dcfce7;
+  color: var(--status-success-soft);
 }
 
 .home-switch-track {
@@ -372,7 +372,7 @@
   width: 14px;
   height: 14px;
   border-radius: 999px;
-  background: #f8fafc;
+  background: #ffffff;
   transition: transform 0.16s ease;
 }
 
@@ -397,13 +397,13 @@
 .home-feedback.error {
   background: rgba(185, 28, 28, 0.24);
   border: 1px solid rgba(248, 113, 113, 0.5);
-  color: #fecaca;
+  color: var(--status-danger-text);
 }
 
 .home-feedback.info {
   background: rgba(21, 128, 61, 0.24);
   border: 1px solid rgba(74, 222, 128, 0.45);
-  color: #dcfce7;
+  color: var(--status-success-soft);
 }
 
 .home-btn-row {
@@ -446,16 +446,16 @@
   padding: 11px 16px;
   border-radius: 10px;
   border: 1px solid rgba(148, 163, 184, 0.32);
-  background: #182032;
-  color: #e2e8f0;
+  background: var(--bg-elevated);
+  color: var(--text-secondary);
   font-size: 14px;
   font-weight: 600;
   text-decoration: none;
 }
 
 .home-secondary-btn:hover {
-  background: #243049;
-  color: #ffffff;
+  background: var(--bg-elevated-hover);
+  color: var(--text-primary);
   text-decoration: none;
 }
 
@@ -478,13 +478,13 @@
 .home-link-role {
   font-size: 13px;
   font-weight: 700;
-  color: #f8fafc;
+  color: var(--text-primary);
 }
 
 .home-link-url {
   font-family: 'JetBrains Mono', ui-monospace, monospace;
   font-size: 12px;
-  color: #93c5fd;
+  color: var(--status-info-bright);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -517,7 +517,7 @@
   font-family: 'Chakra Petch', 'Be Vietnam Pro', sans-serif;
   font-size: 18px;
   font-weight: 700;
-  color: #e2e8f0;
+  color: var(--text-secondary);
 }
 
 .home-tool-link {
@@ -527,18 +527,18 @@
   gap: 16px;
   padding: 18px 20px;
   border-radius: 14px;
-  background: rgba(17, 22, 34, 0.92);
+  background: var(--bg-surface);
   border: 1px solid rgba(148, 163, 184, 0.22);
   box-shadow: 0 12px 28px rgba(0, 0, 0, 0.45);
-  color: #f8fafc;
+  color: var(--text-primary);
   text-decoration: none;
   transition: transform 0.16s ease, border-color 0.16s ease, background-color 0.16s ease;
 }
 
 .home-tool-link:hover {
   transform: translateY(-2px);
-  border-color: #facc15;
-  background: rgba(24, 32, 50, 0.96);
+  border-color: var(--accent-gold);
+  background: var(--bg-elevated);
   text-decoration: none;
   color: #ffffff;
 }
@@ -554,21 +554,21 @@
   font-family: 'Chakra Petch', 'Be Vietnam Pro', sans-serif;
   font-size: 18px;
   font-weight: 700;
-  color: #f8fafc;
+  color: var(--text-primary);
 }
 
 .home-tool-desc {
   font-size: 13px;
   line-height: 1.45;
-  color: #cbd5e1;
+  color: var(--text-secondary);
 }
 
 .home-tool-arrow {
   width: 34px;
   height: 34px;
   border-radius: 999px;
-  background: #182032;
-  color: #fef08a;
+  background: var(--bg-elevated);
+  color: var(--accent-gold-text);
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -587,7 +587,7 @@
   gap: 12px;
   flex-wrap: wrap;
   font-size: 13px;
-  color: #94a3b8;
+  color: var(--text-muted);
 }
 
 @media (max-width: 880px) {

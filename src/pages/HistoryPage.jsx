@@ -4,6 +4,7 @@ import { Link } from "react-router-dom";
 import { db } from "../firebase";
 import { useDiscordAuth } from "../context/useDiscordAuth";
 import { isDiscordRoomCreator } from "../utils/discordAuth";
+import ThemeToggleButton from "../components/ThemeToggleButton";
 import "../styles/history.css";
 
 const TEAM1_PICK_INDICES = [4, 7, 8, 11, 15, 16, 19, 20];
@@ -311,6 +312,7 @@ export default function HistoryPage() {
         </div>
 
         <nav className="history-nav-links" aria-label="Điều hướng">
+          <ThemeToggleButton compact />
           <Link to="/" className="history-nav-btn">
             Trang chủ
           </Link>

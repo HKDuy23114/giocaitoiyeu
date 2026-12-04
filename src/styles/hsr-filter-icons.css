@@ -70,7 +70,7 @@
   border-radius: 8px;
   border: 1px solid rgba(248, 113, 113, 0.45);
   background: rgba(127, 29, 29, 0.35);
-  color: #fecaca;
+  color: var(--status-danger-text);
   font-size: 12px;
   font-weight: 600;
   cursor: pointer;

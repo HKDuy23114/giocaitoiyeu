@@ -7,6 +7,7 @@ import PickRevealOverlay from "../components/PickRevealOverlay";
 import LineupStage from "../components/LineupStage";
 import HsrFilterIcons from "../components/HsrFilterIcons";
 import DiscordLoginButton from "../components/DiscordLoginButton";
+import ThemeToggleButton from "../components/ThemeToggleButton";
 import { useDiscordAuth } from "../context/useDiscordAuth";
 import {
   isDiscordUserAllowedInRoom,
@@ -375,7 +376,6 @@ export default function DraftPage() {
 
   const [stagedChar, setStagedChar] = useState(null);
   const [remoteStagedPick, setRemoteStagedPick] = useState(null);
-  const [streamCompactMode, setStreamCompactMode] = useState(false);
 
   const [showBossModal, setShowBossModal] = useState(false);
   const [showBanModeModal, setShowBanModeModal] = useState(false);
@@ -1783,6 +1783,7 @@ export default function DraftPage() {
         </div>
 
         <div className="topbar-actions">
+          <ThemeToggleButton compact />
           <DiscordLoginButton compact />
           <span className={`meta-pill role-${role}`}>{roleLabel}</span>
 
@@ -1803,16 +1804,6 @@ export default function DraftPage() {
               onClick={() => setTeamPeekBanPick((v) => !v)}
             >
               {teamPeekBanPick ? "Về xếp đội hình" : "Xem lại Ban/Pick"}
-            </button>
-          )}
-
-          {activeScreen === "ban-pick" && (
-            <button
-              type="button"
-              className={`ghost-toggle-btn ${streamCompactMode ? "active" : ""}`}
-              onClick={() => setStreamCompactMode((v) => !v)}
-            >
-              {streamCompactMode ? "Hiện kho tướng" : "Chế độ Stream"}
             </button>
           )}
         </div>
@@ -1984,7 +1975,12 @@ export default function DraftPage() {
                 </div>
               )}
 
-              <TeamClockPair timerData={timerData} teamKey="team1" />
+              <div className="team-clock-cost-group">
+                <span className="team-cost-pill blue">
+                  {(t1Stats?.totalCost ?? 0).toFixed(1)} Cost
+                </span>
+                <TeamClockPair timerData={timerData} teamKey="team1" />
+              </div>
             </div>
 
             <div className="team-slots">
@@ -2176,7 +2172,12 @@ export default function DraftPage() {
                 </div>
               )}
 
-              <TeamClockPair timerData={timerData} teamKey="team2" />
+              <div className="team-clock-cost-group">
+                <span className="team-cost-pill red">
+                  {(t2Stats?.totalCost ?? 0).toFixed(1)} Cost
+                </span>
+                <TeamClockPair timerData={timerData} teamKey="team2" />
+              </div>
             </div>
 
             <div className="team-slots">
@@ -2284,17 +2285,6 @@ export default function DraftPage() {
               </p>
             </div>
           )}
-
-          <div className="staged-spotlight-cost-strip">
-            <div className="spotlight-cost-item team1">
-              <span className="spotlight-cost-label">{team1}</span>
-              <span className="spotlight-cost-val">{(t1Stats?.totalCost ?? 0).toFixed(1)} Cost</span>
-            </div>
-            <div className="spotlight-cost-item team2">
-              <span className="spotlight-cost-label">{team2}</span>
-              <span className="spotlight-cost-val">{(t2Stats?.totalCost ?? 0).toFixed(1)} Cost</span>
-            </div>
-          </div>
         </aside>
       </main>
 
@@ -2312,8 +2302,7 @@ export default function DraftPage() {
         isHydrated={isDraftHydrated}
       />
 
-      {!streamCompactMode && (
-        <section className="grid-wrap" aria-label="Danh sách nhân vật">
+              <section className="grid-wrap" aria-label="Danh sách nhân vật">
           {activeStagedPick && (
             <div
               className={`staged-pick-bar ${!(canPick && stagedChar) ? "is-preview" : ""}`}
@@ -2530,7 +2519,7 @@ export default function DraftPage() {
             )}
           </div>
         </section>
-      )}
+      
         </>
       )}
 

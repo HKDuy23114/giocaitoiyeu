@@ -4,7 +4,7 @@
   min-height: 100vh;
   margin: 0 auto;
   padding: 16px 20px 44px;
-  color: #f8fafc;
+  color: var(--text-primary);
   font-family: 'Be Vietnam Pro', system-ui, -apple-system, 'Segoe UI', sans-serif;
   display: flex;
   flex-direction: column;
@@ -17,10 +17,10 @@
   justify-content: space-between;
   gap: 16px;
   padding: 12px 18px;
-  background: #111622;
-  border: 1px solid rgba(148, 163, 184, 0.22);
+  background: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
   border-radius: 12px;
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.42);
+  box-shadow: var(--shadow-card);
   flex-wrap: wrap;
 }
 
@@ -36,15 +36,15 @@
   font-family: 'Chakra Petch', 'Be Vietnam Pro', sans-serif;
   font-size: clamp(1.15rem, 1.6vw, 1.45rem);
   font-weight: 700;
-  color: #f8fafc;
+  color: var(--text-primary);
 }
 
 .history-count-pill {
   padding: 3px 10px;
   border-radius: 999px;
-  background: rgba(250, 204, 21, 0.16);
-  border: 1px solid rgba(250, 204, 21, 0.42);
-  color: #fef08a;
+  background: var(--accent-gold-bg);
+  border: 1px solid var(--accent-gold-border);
+  color: var(--accent-gold-text);
   font-size: 12px;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
@@ -63,17 +63,17 @@
   gap: 6px;
   padding: 7px 12px;
   border-radius: 8px;
-  background: #182032;
-  border: 1px solid rgba(148, 163, 184, 0.22);
-  color: #cbd5e1;
+  background: var(--bg-elevated);
+  border: 1px solid var(--border-subtle);
+  color: var(--text-secondary);
   font-size: 13px;
   font-weight: 600;
   text-decoration: none;
 }
 
 .history-nav-btn:hover {
-  background: #243049;
-  color: #ffffff;
+  background: var(--bg-elevated-hover);
+  color: var(--text-primary);
   text-decoration: none;
 }
 
@@ -90,25 +90,25 @@
   max-width: 480px;
   padding: 10px 14px;
   border-radius: 10px;
-  border: 1px solid rgba(148, 163, 184, 0.3);
-  background: #111622;
-  color: #f8fafc;
+  border: 1px solid var(--border-strong);
+  background: var(--bg-surface);
+  color: var(--text-primary);
   font-size: 14px;
   font-family: inherit;
 }
 
 .history-search-input::placeholder {
-  color: #94a3b8;
+  color: var(--text-muted);
   opacity: 1;
 }
 
 .history-search-input:focus {
-  border-color: #facc15;
+  border-color: var(--accent-gold);
 }
 
 .history-rule-note {
   font-size: 13px;
-  color: #94a3b8;
+  color: var(--text-muted);
 }
 
 .history-list {
@@ -118,8 +118,8 @@
 }
 
 .history-match-panel {
-  background: #111622;
-  border: 1px solid rgba(148, 163, 184, 0.22);
+  background: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
   border-radius: 14px;
   box-shadow: 0 12px 30px rgba(0, 0, 0, 0.42);
   overflow: hidden;
@@ -131,7 +131,7 @@
   justify-content: space-between;
   gap: 12px;
   padding: 11px 18px;
-  background: rgba(24, 32, 50, 0.72);
+  background: var(--bg-elevated);
   border-bottom: 1px solid rgba(148, 163, 184, 0.16);
   flex-wrap: wrap;
 }
@@ -142,14 +142,14 @@
   gap: 12px;
   flex-wrap: wrap;
   font-size: 13px;
-  color: #cbd5e1;
+  color: var(--text-secondary);
   font-variant-numeric: tabular-nums;
 }
 
 .history-id-code {
   font-family: 'JetBrains Mono', ui-monospace, monospace;
   font-weight: 700;
-  color: #fef08a;
+  color: var(--accent-gold-text);
 }
 
 .history-boss-chips {
@@ -164,7 +164,7 @@
   border-radius: 999px;
   background: rgba(148, 163, 184, 0.14);
   border: 1px solid rgba(148, 163, 184, 0.24);
-  color: #e2e8f0;
+  color: var(--text-secondary);
   font-size: 12px;
   font-weight: 600;
 }
@@ -184,7 +184,7 @@
   gap: 12px;
   padding: 12px 14px;
   border-radius: 10px;
-  background: #0d121d;
+  background: var(--bg-input);
   border: 1px solid rgba(148, 163, 184, 0.18);
 }
 
@@ -219,7 +219,7 @@
   font-family: 'Chakra Petch', 'Be Vietnam Pro', sans-serif;
   font-size: 17px;
   font-weight: 700;
-  color: #f8fafc;
+  color: var(--text-primary);
 }
 
 .history-winner-badge {
@@ -227,7 +227,7 @@
   border-radius: 6px;
   background: rgba(250, 204, 21, 0.22);
   border: 1px solid rgba(250, 204, 21, 0.55);
-  color: #fef08a;
+  color: var(--accent-gold-text);
   font-size: 11px;
   font-weight: 800;
   letter-spacing: 0.03em;
@@ -236,16 +236,16 @@
 .history-draw-badge {
   padding: 2px 8px;
   border-radius: 6px;
-  background: rgba(148, 163, 184, 0.2);
+  background: var(--border-subtle);
   border: 1px solid rgba(148, 163, 184, 0.4);
-  color: #e2e8f0;
+  color: var(--text-secondary);
   font-size: 11px;
   font-weight: 700;
 }
 
 .history-team-substats {
   font-size: 12px;
-  color: #cbd5e1;
+  color: var(--text-secondary);
   font-variant-numeric: tabular-nums;
 }
 
@@ -260,14 +260,14 @@
   font-family: 'Chakra Petch', 'Be Vietnam Pro', sans-serif;
   font-size: 24px;
   font-weight: 700;
-  color: #f8fafc;
+  color: var(--text-primary);
   line-height: 1.1;
   font-variant-numeric: tabular-nums;
 }
 
 .history-score-label {
   font-size: 11px;
-  color: #94a3b8;
+  color: var(--text-muted);
 }
 
 .history-vs-center {
@@ -281,22 +281,22 @@
   font-family: 'Chakra Petch', 'Be Vietnam Pro', sans-serif;
   font-size: 14px;
   font-weight: 700;
-  color: #94a3b8;
+  color: var(--text-muted);
 }
 
 .history-toggle-btn {
   padding: 7px 14px;
   border-radius: 8px;
-  background: #182032;
+  background: var(--bg-elevated);
   border: 1px solid rgba(148, 163, 184, 0.28);
-  color: #e2e8f0;
+  color: var(--text-secondary);
   font-size: 13px;
   font-weight: 600;
   white-space: nowrap;
 }
 
 .history-toggle-btn:hover {
-  background: #243049;
+  background: var(--bg-elevated-hover);
   color: #ffffff;
 }
 
@@ -333,7 +333,7 @@
   border-radius: 999px;
   background: rgba(185, 28, 28, 0.18);
   border: 1px solid rgba(248, 113, 113, 0.35);
-  color: #fecaca;
+  color: var(--status-danger-text);
   font-size: 12px;
   font-weight: 600;
 }
@@ -362,7 +362,7 @@
   font-family: 'Chakra Petch', 'Be Vietnam Pro', sans-serif;
   font-size: 15px;
   font-weight: 700;
-  color: #e2e8f0;
+  color: var(--text-secondary);
 }
 
 .history-breakdown-grid {
@@ -374,7 +374,7 @@
 .history-breakdown-cell {
   padding: 8px 10px;
   border-radius: 8px;
-  background: #111622;
+  background: var(--bg-surface);
   border: 1px solid rgba(148, 163, 184, 0.16);
   display: flex;
   flex-direction: column;
@@ -383,13 +383,13 @@
 
 .history-breakdown-label {
   font-size: 11px;
-  color: #94a3b8;
+  color: var(--text-muted);
 }
 
 .history-breakdown-val {
   font-size: 14px;
   font-weight: 700;
-  color: #f8fafc;
+  color: var(--text-primary);
   font-variant-numeric: tabular-nums;
 }
 
@@ -402,7 +402,7 @@
 .history-node-label {
   font-size: 12px;
   font-weight: 700;
-  color: #cbd5e1;
+  color: var(--text-secondary);
 }
 
 .history-picks-grid {
@@ -417,8 +417,8 @@
   gap: 4px;
   padding: 8px;
   border-radius: 10px;
-  background: #111622;
-  border: 1px solid rgba(148, 163, 184, 0.2);
+  background: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
 }
 
 .history-pick-tile.rarity-5 {
@@ -436,14 +436,14 @@
   height: 36px;
   border-radius: 8px;
   object-fit: cover;
-  background: #0b0e14;
+  background: var(--bg-canvas);
   flex-shrink: 0;
 }
 
 .history-pick-name {
   font-size: 12px;
   font-weight: 700;
-  color: #f8fafc;
+  color: var(--text-primary);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -461,8 +461,8 @@
   border-radius: 5px;
   font-size: 11px;
   font-weight: 700;
-  background: #182032;
-  color: #fef08a;
+  background: var(--bg-elevated);
+  color: var(--accent-gold-text);
   border: 1px solid rgba(250, 204, 21, 0.35);
 }
 
@@ -474,8 +474,8 @@
   border-radius: 6px;
   font-size: 11px;
   font-weight: 700;
-  background: #182032;
-  color: #bfdbfe;
+  background: var(--bg-elevated);
+  color: var(--status-info-text);
   border: 1px solid rgba(96, 165, 250, 0.35);
 }
 
@@ -484,7 +484,7 @@
   height: 22px;
   border-radius: 4px;
   object-fit: cover;
-  background: #0b0e14;
+  background: var(--bg-canvas);
   flex-shrink: 0;
 }
 
@@ -520,8 +520,8 @@
 .history-empty {
   padding: 54px 24px;
   text-align: center;
-  background: #111622;
-  border: 1px solid rgba(148, 163, 184, 0.2);
+  background: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
   border-radius: 14px;
   display: flex;
   flex-direction: column;
@@ -537,7 +537,7 @@
 
 .history-empty p {
   margin: 0;
-  color: #cbd5e1;
+  color: var(--text-secondary);
   font-size: 14px;
   max-width: 52ch;
 }

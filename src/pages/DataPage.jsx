@@ -2,6 +2,7 @@ import "../styles/data.css";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import HsrFilterIcons from "../components/HsrFilterIcons";
+import ThemeToggleButton from "../components/ThemeToggleButton";
 import {
   getElementIcon,
   getElementLabel,
@@ -171,6 +172,7 @@ export default function DataPage() {
         </div>
 
         <nav className="data-nav-links" aria-label="Chuyển nhanh công cụ">
+          <ThemeToggleButton compact />
           <Link to="/calculator" className="data-nav-btn">
             Máy tính Cost
           </Link>

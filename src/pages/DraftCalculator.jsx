@@ -2,6 +2,7 @@ import "../styles/calculator.css";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import HsrFilterIcons from "../components/HsrFilterIcons";
+import ThemeToggleButton from "../components/ThemeToggleButton";
 import {
   filterAndSortLightCones,
   getCharPath,
@@ -435,6 +436,7 @@ export default function DraftCalculator() {
         </div>
 
         <nav className="calc-nav-links" aria-label="Chuyển nhanh công cụ">
+          <ThemeToggleButton compact />
           <Link to="/data" className="calc-nav-btn">
             Bảng điểm cân bằng
           </Link>

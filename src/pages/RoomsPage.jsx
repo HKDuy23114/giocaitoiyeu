@@ -1,12 +1,14 @@
 import { useEffect, useMemo, useState } from "react";
-import { onValue, ref, update } from "firebase/database";
+import { onValue, ref, remove, update } from "firebase/database";
 import { Link, useNavigate } from "react-router-dom";
 import { db } from "../firebase";
 import DiscordLoginButton from "../components/DiscordLoginButton";
+import ThemeToggleButton from "../components/ThemeToggleButton";
 import { useDiscordAuth } from "../context/useDiscordAuth";
 import {
   isDiscordRoomCreator,
   isDiscordUserAllowedInRoom,
+  isOfficialHostDiscord,
 } from "../utils/discordAuth";
 import {
   hashRoomPassword,
@@ -25,6 +27,27 @@ function formatDateTime(ts) {
     day: "2-digit",
     month: "2-digit",
   });
+}
+
+
+function getRoomCreatorInfo(room) {
+  if (!room) return null;
+  const fallbackAllowed =
+    room.creatorDiscordId && room.allowedDiscordIds
+      ? room.allowedDiscordIds[room.creatorDiscordId]
+      : null;
+  const name =
+    room.creatorDisplayName ||
+    room.creatorName ||
+    fallbackAllowed?.displayName ||
+    fallbackAllowed?.username ||
+    (room.creatorDiscordId ? `ID ${String(room.creatorDiscordId).slice(-6)}` : "");
+  if (!name) return null;
+  return {
+    name,
+    username: room.creatorUsername || fallbackAllowed?.username || "",
+    avatarUrl: room.creatorAvatarUrl || fallbackAllowed?.avatarUrl || "",
+  };
 }
 
 function getRoomStatus(room) {
@@ -56,9 +79,22 @@ export default function RoomsPage() {
   const [selectedRole, setSelectedRole] = useState("team1");
   const [passwordInput, setPasswordInput] = useState("");
   const [joinError, setJoinError] = useState("");
+  const [officialHostsMap, setOfficialHostsMap] = useState(null);
+  const [deleteTarget, setDeleteTarget] = useState(null);
+  const [isDeleting, setIsDeleting] = useState(false);
+  const [deleteError, setDeleteError] = useState("");
 
   useEffect(() => {
     document.title = "Phòng Đang Hoạt Động — Giỏ Cải Tôi Yêu";
+  }, []);
+
+  useEffect(() => {
+    const hostsRef = ref(db, "config/officialHosts");
+    const unsub = onValue(hostsRef, (snap) => {
+      const val = snap.val();
+      setOfficialHostsMap(val && typeof val === "object" ? val : null);
+    });
+    return () => unsub();
   }, []);
 
   useEffect(() => {
@@ -110,7 +146,8 @@ export default function RoomsPage() {
       const t1 = (room.team1Name || "").toLowerCase();
       const t2 = (room.team2Name || "").toLowerCase();
       const id = (room.roomID || "").toLowerCase();
-      return t1.includes(q) || t2.includes(q) || id.includes(q);
+      const creator = (getRoomCreatorInfo(room)?.name || "").toLowerCase();
+      return t1.includes(q) || t2.includes(q) || id.includes(q) || creator.includes(q);
     });
   }, [visibleRooms, search, statusFilter]);
 
@@ -120,6 +157,33 @@ export default function RoomsPage() {
     const base = `/draft?room=${encodeURIComponent(room.roomID)}&team1=${t1}&team2=${t2}`;
     if (role === "spectator") return base;
     return `${base}&role=${role}`;
+  };
+
+  const isOfficialHost = isOfficialHostDiscord(discordUser, officialHostsMap);
+
+  const canDeleteRoom = (room) => {
+    if (!room) return false;
+    if (isOfficialHost) return true;
+    return Boolean(room.isPrivate) && isDiscordRoomCreator(discordUser, room);
+  };
+
+  const openDeleteModal = (room) => {
+    setDeleteTarget(room);
+    setDeleteError("");
+  };
+
+  const handleConfirmDelete = async () => {
+    if (!deleteTarget || !canDeleteRoom(deleteTarget) || isDeleting) return;
+    setIsDeleting(true);
+    setDeleteError("");
+    try {
+      await remove(ref(db, `rooms/${deleteTarget.roomID}`));
+      setDeleteTarget(null);
+    } catch (err) {
+      setDeleteError(err?.message || "Không thể xóa phòng. Vui lòng thử lại.");
+    } finally {
+      setIsDeleting(false);
+    }
   };
 
   const openJoinModal = (room) => {
@@ -192,6 +256,7 @@ export default function RoomsPage() {
         </div>
 
         <nav className="rooms-nav-links" aria-label="Điều hướng">
+          <ThemeToggleButton compact />
           <DiscordLoginButton compact />
           <Link to="/" className="rooms-nav-btn primary">
             + Tạo phòng mới
@@ -262,6 +327,7 @@ export default function RoomsPage() {
           filteredRooms.map((room) => {
             const status = getRoomStatus(room);
             const hasPassword = Boolean(room.passwordHash || room.password);
+            const creatorInfo = getRoomCreatorInfo(room);
             const bosses = Array.isArray(room.bossPick)
               ? room.bossPick.map((b) => b?.name).filter(Boolean)
               : [];
@@ -301,10 +367,28 @@ export default function RoomsPage() {
                         style={{
                           background: "rgba(88, 101, 242, 0.22)",
                           borderColor: "rgba(129, 140, 248, 0.5)",
-                          color: "#e0e7ff",
+                          color: "var(--status-info-text)",
                         }}
                       >
                         Private
+                      </span>
+                    )}
+
+                    {creatorInfo && (
+                      <span
+                        className="rooms-badge creator"
+                        title={creatorInfo.username ? `@${creatorInfo.username}` : undefined}
+                      >
+                        {creatorInfo.avatarUrl && (
+                          <img
+                            src={creatorInfo.avatarUrl}
+                            alt=""
+                            className="rooms-creator-avatar"
+                          />
+                        )}
+                        <span>
+                          Người tạo: <strong>{creatorInfo.name}</strong>
+                        </span>
                       </span>
                     )}
 
@@ -333,12 +417,80 @@ export default function RoomsPage() {
                   >
                     Vào phòng
                   </button>
+                  {canDeleteRoom(room) && (
+                    <button
+                      type="button"
+                      className="rooms-action-btn danger"
+                      onClick={() => openDeleteModal(room)}
+                    >
+                      Xóa phòng
+                    </button>
+                  )}
                 </div>
               </div>
             );
           })
         )}
       </main>
+
+      {deleteTarget && (
+        <div
+          className="rooms-modal-backdrop"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="delete-modal-title"
+          onClick={() => {
+            if (!isDeleting) setDeleteTarget(null);
+          }}
+        >
+          <div className="rooms-modal-box" onClick={(e) => e.stopPropagation()}>
+            <div className="rooms-modal-header">
+              <div>
+                <h2 id="delete-modal-title" className="rooms-modal-title">
+                  Xác nhận xóa phòng #{deleteTarget.roomID.slice(-6)}
+                </h2>
+                <div style={{ fontSize: "13px", color: "var(--text-secondary)", marginTop: "4px" }}>
+                  {deleteTarget.team1Name || "Đội 1"} vs {deleteTarget.team2Name || "Đội 2"}
+                </div>
+              </div>
+              <button
+                type="button"
+                className="rooms-modal-close"
+                disabled={isDeleting}
+                onClick={() => setDeleteTarget(null)}
+                aria-label="Đóng hộp thoại"
+              >
+                ✕
+              </button>
+            </div>
+
+            <p style={{ margin: 0, fontSize: "14px", color: "var(--text-secondary)", lineHeight: 1.5 }}>
+              Bạn có chắc muốn xóa phòng này khỏi danh sách? Hành động này không thể hoàn tác.
+            </p>
+
+            {deleteError && <div className="rooms-modal-error">{deleteError}</div>}
+
+            <div className="rooms-modal-footer">
+              <button
+                type="button"
+                className="rooms-action-btn"
+                disabled={isDeleting}
+                onClick={() => setDeleteTarget(null)}
+              >
+                Hủy
+              </button>
+              <button
+                type="button"
+                className="rooms-action-btn danger solid"
+                disabled={isDeleting}
+                onClick={handleConfirmDelete}
+              >
+                {isDeleting ? "Đang xóa..." : "Xác nhận xóa"}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {joinTarget && (
         <div
@@ -358,7 +510,7 @@ export default function RoomsPage() {
                 <h2 id="join-modal-title" className="rooms-modal-title">
                   Vào phòng #{joinTarget.roomID.slice(-6)}
                 </h2>
-                <div style={{ fontSize: "13px", color: "#cbd5e1", marginTop: "4px" }}>
+                <div style={{ fontSize: "13px", color: "var(--text-secondary)", marginTop: "4px" }}>
                   {joinTarget.team1Name || "Đội 1"} vs {joinTarget.team2Name || "Đội 2"}
                 </div>
               </div>
@@ -398,7 +550,7 @@ export default function RoomsPage() {
               <div style={{ display: "flex", flexDirection: "column", gap: "6px" }}>
                 <label
                   htmlFor="join-room-password"
-                  style={{ fontSize: "13px", fontWeight: 600, color: "#cbd5e1" }}
+                  style={{ fontSize: "13px", fontWeight: 600, color: "var(--text-secondary)" }}
                 >
                   Mật khẩu phòng
                 </label>
@@ -422,7 +574,7 @@ export default function RoomsPage() {
               <div
                 style={{
                   fontSize: "12.5px",
-                  color: "#bbf7d0",
+                  color: "var(--status-success-text)",
                   background: "rgba(22, 101, 52, 0.35)",
                   border: "1px solid rgba(74, 222, 128, 0.4)",
                   borderRadius: "8px",
