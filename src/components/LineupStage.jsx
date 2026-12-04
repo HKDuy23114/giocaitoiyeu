@@ -41,6 +41,7 @@ export default function LineupStage({
   const [dragOverKey, setDragOverKey] = useState(null);
   const [failedVideos, setFailedVideos] = useState(() => new Set());
   const [hostEditMode, setHostEditMode] = useState(false);
+  const isCompactLc = role !== "team1" && role !== "team2";
 
   const markVideoFailed = (url) => {
     if (!url) return;
@@ -332,7 +333,7 @@ export default function LineupStage({
           <div className="lineup-card-bottom">
             {char.lightConeImage ? (
               <div
-                className={`lineup-lc-row ${canEditGear ? "is-clickable" : ""}`}
+                className={`lineup-lc-row ${isCompactLc ? "compact " : ""}${canEditGear ? "is-clickable" : ""}`}
                 onClick={(e) => {
                   if (!canEditGear) return;
                   e.stopPropagation();
@@ -349,11 +350,9 @@ export default function LineupStage({
                   src={resolveAssetUrl(char.lightConeImage)}
                   alt={char.lightCone?.lightConeName || "Light Cone"}
                 />
-                <div className="lineup-lc-info">
-                  <span className="lineup-lc-name">
-                    {char.lightCone?.lightConeName || "Nón Ánh Sáng"}
-                  </span>
-                  <div className="lineup-lc-sub-row">
+                {isCompactLc ? (
+                  <div className="lineup-lc-sub-row compact-stack">
+                    <span className="slot-lc-cost">+{lcPoint.toFixed(1)}</span>
                     <select
                       className="slot-tier-select"
                       aria-label={`Tích Tầng Nón của ${char.characterName}`}
@@ -368,9 +367,31 @@ export default function LineupStage({
                       <option value="S4">S4</option>
                       <option value="S5">S5</option>
                     </select>
-                    <span className="slot-lc-cost">+{lcPoint.toFixed(1)}</span>
                   </div>
-                </div>
+                ) : (
+                  <div className="lineup-lc-info">
+                    <span className="lineup-lc-name">
+                      {char.lightCone?.lightConeName || "Nón Ánh Sáng"}
+                    </span>
+                    <div className="lineup-lc-sub-row">
+                      <select
+                        className="slot-tier-select"
+                        aria-label={`Tích Tầng Nón của ${char.characterName}`}
+                        disabled={!canEditGear}
+                        value={char.superimposition || "S1"}
+                        onClick={(e) => e.stopPropagation()}
+                        onChange={(e) => onChangeSuperimposition(draftIndex, e.target.value)}
+                      >
+                        <option value="S1">S1</option>
+                        <option value="S2">S2</option>
+                        <option value="S3">S3</option>
+                        <option value="S4">S4</option>
+                        <option value="S5">S5</option>
+                      </select>
+                      <span className="slot-lc-cost">+{lcPoint.toFixed(1)}</span>
+                    </div>
+                  </div>
+                )}
               </div>
             ) : canEditGear ? (
               <button

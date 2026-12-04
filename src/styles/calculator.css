@@ -191,8 +191,11 @@
 .calc-tier-select {
   appearance: none;
   -webkit-appearance: none;
-  padding: 2px 7px;
+  -moz-appearance: none;
+  padding: 0;
+  width: 38px;
   height: 26px;
+  line-height: 24px;
   border-radius: 6px;
   background: rgba(9, 13, 22, 0.9);
   border: 1px solid rgba(248, 250, 252, 0.34);
@@ -202,7 +205,14 @@
   font-size: 12px;
   font-weight: 700;
   text-align: center;
+  text-align-last: center;
+  caret-color: transparent;
+  user-select: none;
   cursor: pointer;
+}
+
+.calc-tier-select option {
+  text-align: center;
 }
 
 .calc-cost-badge {
@@ -238,8 +248,8 @@
 }
 
 .calc-lc-trigger {
-  width: 44px;
-  height: 60px;
+  width: 54px;
+  height: 74px;
   padding: 0;
   border-radius: 6px;
   border: 1px solid rgba(250, 204, 21, 0.6);
