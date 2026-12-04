@@ -723,7 +723,7 @@
 .calc-toast-msg {
   font-size: 12px;
   font-weight: 600;
-  color: #86efac;
+  color: var(--status-success-text);
 }
 
 .calc-save-row {
@@ -808,7 +808,7 @@
   gap: 8px;
   padding: 7px 10px;
   border-radius: 8px;
-  background: rgba(13, 18, 29, 0.85);
+  background: var(--bg-input);
   border: 1px solid var(--border-subtle);
 }
 
@@ -874,7 +874,7 @@
 .calc-saved-lc-tier {
   font-size: 10px;
   font-weight: 700;
-  color: #fde047;
+  color: var(--accent-gold-text);
 }
 
 .calc-footer-actions {
@@ -925,7 +925,7 @@
   padding: 5px 10px;
   border-radius: 6px;
   border: 1px solid rgba(34, 197, 94, 0.5);
-  background: rgba(21, 128, 61, 0.35);
+  background: rgba(21, 128, 61, 0.16);
   color: var(--status-success-soft);
   font-size: 12px;
   font-weight: 700;
@@ -940,8 +940,8 @@
   padding: 5px 9px;
   border-radius: 6px;
   border: 1px solid rgba(96, 165, 250, 0.45);
-  background: rgba(29, 78, 216, 0.3);
-  color: #dbeafe;
+  background: var(--team1-tint);
+  color: var(--status-info-text);
   font-size: 12px;
   font-weight: 600;
   cursor: pointer;
@@ -955,7 +955,7 @@
   padding: 5px 8px;
   border-radius: 6px;
   border: 1px solid rgba(248, 113, 113, 0.4);
-  background: rgba(127, 29, 29, 0.3);
+  background: rgba(220, 38, 38, 0.14);
   color: var(--status-danger-text);
   font-size: 12px;
   font-weight: 600;

@@ -126,7 +126,7 @@ export default function HistoryPage() {
   const [expandedIds, setExpandedIds] = useState(() => new Set());
 
   useEffect(() => {
-    document.title = "Lịch Sử Đấu Giải — Giỏ Cải Tôi Yêu";
+    document.title = "Lịch Sử Đấu — Giỏ Cải Tôi Yêu";
   }, []);
 
   useEffect(() => {
@@ -180,19 +180,17 @@ export default function HistoryPage() {
     Object.entries(activeFinalizedRooms).forEach(([id, data]) => {
       const isOfficial = Boolean(data?.isOfficial || data?.matchResult?.isOfficial);
       if (!isOfficial) return;
-      if (data?.isPrivate && !isDiscordRoomCreator(discordUser, data)) return;
       mergedMap.set(id, normalizeMatchRecord(id, data));
     });
     Object.entries(archivedMatches).forEach(([id, data]) => {
       if (!data) return;
       if (data.isOfficial === false) return;
-      if (data.isPrivate && !isDiscordRoomCreator(discordUser, data)) return;
       mergedMap.set(id, normalizeMatchRecord(id, data));
     });
     const list = Array.from(mergedMap.values());
     list.sort((a, b) => b.finalizedAt - a.finalizedAt);
     return list;
-  }, [archivedMatches, activeFinalizedRooms, discordUser]);
+  }, [archivedMatches, activeFinalizedRooms]);
 
   const filteredMatches = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -307,7 +305,7 @@ export default function HistoryPage() {
     <div className="history-page">
       <header className="history-topbar">
         <div className="history-topbar-left">
-          <h1 className="history-title">Lịch Sử Đấu Giải</h1>
+          <h1 className="history-title">Lịch Sử Đấu</h1>
           <span className="history-count-pill">{matches.length} trận</span>
         </div>
 

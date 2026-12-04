@@ -360,7 +360,11 @@ export default function HomePage() {
 
         <main className="home-grid">
           {/* LEFT: TOURNAMENT ROOM MANAGEMENT */}
-          <section className="home-room-panel" aria-labelledby="room-panel-title">
+          <section className="home-left-col" aria-labelledby="room-col-heading">
+            <h2 id="room-col-heading" className="home-tools-heading">
+              Tạo Phòng
+            </h2>
+            <div className="home-room-panel" aria-labelledby="room-panel-title">
             <div>
               <h2 id="room-panel-title" className="home-panel-heading">
                 Phòng Thi Đấu Chính Thức
@@ -587,6 +591,7 @@ export default function HomePage() {
                 </div>
               </div>
             )}
+            </div>
           </section>
 
           {/* RIGHT: PUBLIC COMMUNITY TOOLS */}
@@ -610,7 +615,7 @@ export default function HomePage() {
 
             <Link to="/history" className="home-tool-link">
               <div className="home-tool-body">
-                <span className="home-tool-name">Lịch Sử Đấu Giải</span>
+                <span className="home-tool-name">Lịch Sử Đấu</span>
                 <span className="home-tool-desc">
                   Tra cứu kết quả các trận đã chốt, đội hình Ban/Pick, bậc E/S và điểm Cost —
                   Cycle chi tiết.

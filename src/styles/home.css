@@ -81,7 +81,7 @@
 /* ===== 2-COLUMN MAIN GRID ===== */
 .home-grid {
   display: grid;
-  grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.85fr);
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   gap: 24px;
   align-items: start;
 }
@@ -96,6 +96,7 @@
   display: flex;
   flex-direction: column;
   gap: 18px;
+  
 }
 
 .home-panel-heading {
@@ -117,6 +118,7 @@
   display: flex;
   flex-direction: column;
   gap: 14px;
+  
 }
 
 .home-field {
@@ -411,6 +413,7 @@
   align-items: center;
   gap: 10px;
   flex-wrap: wrap;
+  
 }
 
 .home-primary-btn {
@@ -506,10 +509,12 @@
 }
 
 /* Right Column: Open Community Tools */
+.home-left-col,
 .home-tools-col {
   display: flex;
   flex-direction: column;
   gap: 12px;
+  height: 100%;
 }
 
 .home-tools-heading {
@@ -533,6 +538,7 @@
   color: var(--text-primary);
   text-decoration: none;
   transition: transform 0.16s ease, border-color 0.16s ease, background-color 0.16s ease;
+  flex: 1;
 }
 
 .home-tool-link:hover {
@@ -540,7 +546,7 @@
   border-color: var(--accent-gold);
   background: var(--bg-elevated);
   text-decoration: none;
-  color: #ffffff;
+  color: var(--text-primary);
 }
 
 .home-tool-body {

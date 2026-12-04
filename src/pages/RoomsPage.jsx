@@ -83,6 +83,9 @@ export default function RoomsPage() {
   const [deleteTarget, setDeleteTarget] = useState(null);
   const [isDeleting, setIsDeleting] = useState(false);
   const [deleteError, setDeleteError] = useState("");
+  const [privacyTarget, setPrivacyTarget] = useState(null);
+  const [isUpdatingPrivacy, setIsUpdatingPrivacy] = useState(false);
+  const [privacyError, setPrivacyError] = useState("");
 
   useEffect(() => {
     document.title = "Phòng Đang Hoạt Động — Giỏ Cải Tôi Yêu";
@@ -120,13 +123,15 @@ export default function RoomsPage() {
 
   useEffect(() => {
     const onKeyDown = (e) => {
-      if (e.key === "Escape" && joinTarget) {
-        setJoinTarget(null);
+      if (e.key === "Escape") {
+        if (joinTarget) setJoinTarget(null);
+        if (deleteTarget && !isDeleting) setDeleteTarget(null);
+        if (privacyTarget && !isUpdatingPrivacy) setPrivacyTarget(null);
       }
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [joinTarget]);
+  }, [joinTarget, deleteTarget, isDeleting, privacyTarget, isUpdatingPrivacy]);
 
   const visibleRooms = useMemo(() => {
     return rooms.filter((room) => {
@@ -165,6 +170,33 @@ export default function RoomsPage() {
     if (!room) return false;
     if (isOfficialHost) return true;
     return Boolean(room.isPrivate) && isDiscordRoomCreator(discordUser, room);
+  };
+
+  const canTogglePrivacy = (room) => {
+    if (!room) return false;
+    return isOfficialHost || isDiscordRoomCreator(discordUser, room);
+  };
+
+  const openPrivacyModal = (room) => {
+    if (!canTogglePrivacy(room)) return;
+    setPrivacyTarget(room);
+    setPrivacyError("");
+  };
+
+  const handleConfirmPrivacy = async () => {
+    if (!privacyTarget || !canTogglePrivacy(privacyTarget) || isUpdatingPrivacy) return;
+    setIsUpdatingPrivacy(true);
+    setPrivacyError("");
+    try {
+      await update(ref(db, `rooms/${privacyTarget.roomID}`), {
+        isPrivate: !privacyTarget.isPrivate,
+      });
+      setPrivacyTarget(null);
+    } catch (err) {
+      setPrivacyError(err?.message || "Không thể đổi trạng thái phòng. Vui lòng thử lại.");
+    } finally {
+      setIsUpdatingPrivacy(false);
+    }
   };
 
   const openDeleteModal = (room) => {
@@ -361,18 +393,9 @@ export default function RoomsPage() {
                       {hasPassword ? "Có mật khẩu" : "Công khai"}
                     </span>
 
-                    {room.isPrivate && (
-                      <span
-                        className="rooms-badge"
-                        style={{
-                          background: "rgba(88, 101, 242, 0.22)",
-                          borderColor: "rgba(129, 140, 248, 0.5)",
-                          color: "var(--status-info-text)",
-                        }}
-                      >
-                        Private
-                      </span>
-                    )}
+                    <span className={`rooms-badge ${room.isPrivate ? "private-badge" : "public-badge"}`}>
+                      {room.isPrivate ? "Private" : "Public"}
+                    </span>
 
                     {creatorInfo && (
                       <span
@@ -404,6 +427,29 @@ export default function RoomsPage() {
                 </div>
 
                 <div className="rooms-actions-col">
+                  {canTogglePrivacy(room) && (
+                    <button
+                      type="button"
+                      className="rooms-action-btn"
+                      onClick={() => openPrivacyModal(room)}
+                      title={
+                        room.isPrivate
+                          ? "Chuyển phòng sang Công khai (Public)"
+                          : "Chuyển phòng sang Riêng tư (Private)"
+                      }
+                    >
+                      {room.isPrivate ? "Đặt Public" : "Đặt Private"}
+                    </button>
+                  )}
+                  {canDeleteRoom(room) && (
+                    <button
+                      type="button"
+                      className="rooms-action-btn danger"
+                      onClick={() => openDeleteModal(room)}
+                    >
+                      Xóa phòng
+                    </button>
+                  )}
                   <Link
                     to={buildDraftUrl(room, "spectator")}
                     className="rooms-action-btn"
@@ -417,21 +463,79 @@ export default function RoomsPage() {
                   >
                     Vào phòng
                   </button>
-                  {canDeleteRoom(room) && (
-                    <button
-                      type="button"
-                      className="rooms-action-btn danger"
-                      onClick={() => openDeleteModal(room)}
-                    >
-                      Xóa phòng
-                    </button>
-                  )}
                 </div>
               </div>
             );
           })
         )}
       </main>
+
+      {privacyTarget && (
+        <div
+          className="rooms-modal-backdrop"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="privacy-modal-title"
+          onClick={() => {
+            if (!isUpdatingPrivacy) setPrivacyTarget(null);
+          }}
+        >
+          <div className="rooms-modal-box" onClick={(e) => e.stopPropagation()}>
+            <div className="rooms-modal-header">
+              <div>
+                <h2 id="privacy-modal-title" className="rooms-modal-title">
+                  {privacyTarget.isPrivate
+                    ? `Chuyển phòng #${privacyTarget.roomID.slice(-6)} sang Public?`
+                    : `Chuyển phòng #${privacyTarget.roomID.slice(-6)} sang Private?`}
+                </h2>
+                <div style={{ fontSize: "13px", color: "var(--text-secondary)", marginTop: "4px" }}>
+                  {privacyTarget.team1Name || "Đội 1"} vs {privacyTarget.team2Name || "Đội 2"}
+                </div>
+              </div>
+              <button
+                type="button"
+                className="rooms-modal-close"
+                disabled={isUpdatingPrivacy}
+                onClick={() => setPrivacyTarget(null)}
+                aria-label="Đóng hộp thoại"
+              >
+                ✕
+              </button>
+            </div>
+
+            <p style={{ margin: 0, fontSize: "14px", color: "var(--text-secondary)", lineHeight: 1.5 }}>
+              {privacyTarget.isPrivate
+                ? "Phòng sẽ hiển thị công khai trong danh sách phòng để mọi người đều có thể nhìn thấy."
+                : "Phòng sẽ chuyển sang Riêng tư — chỉ người tạo phòng mới nhìn thấy trong danh sách phòng."}
+            </p>
+
+            {privacyError && <div className="rooms-modal-error">{privacyError}</div>}
+
+            <div className="rooms-modal-footer">
+              <button
+                type="button"
+                className="rooms-action-btn"
+                disabled={isUpdatingPrivacy}
+                onClick={() => setPrivacyTarget(null)}
+              >
+                Hủy
+              </button>
+              <button
+                type="button"
+                className="rooms-action-btn primary"
+                disabled={isUpdatingPrivacy}
+                onClick={handleConfirmPrivacy}
+              >
+                {isUpdatingPrivacy
+                  ? "Đang cập nhật..."
+                  : privacyTarget.isPrivate
+                  ? "Xác nhận đặt Public"
+                  : "Xác nhận đặt Private"}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {deleteTarget && (
         <div

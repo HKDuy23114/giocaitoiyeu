@@ -263,6 +263,18 @@
   color: var(--text-primary);
 }
 
+.rooms-badge.private-badge {
+  background: rgba(88, 101, 242, 0.18);
+  border-color: rgba(129, 140, 248, 0.45);
+  color: var(--status-info-text);
+}
+
+.rooms-badge.public-badge {
+  background: rgba(148, 163, 184, 0.14);
+  border-color: var(--border-subtle);
+  color: var(--text-secondary);
+}
+
 .rooms-creator-avatar {
   width: 16px;
   height: 16px;
