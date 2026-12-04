@@ -197,7 +197,7 @@ export default function HomePage() {
   );
   const { user: discordUser } = useDiscordAuth();
   const [usePassword, setUsePassword] = useState(false);
-  const [isPrivate, setIsPrivate] = useState(false);
+  const [isPrivate, setIsPrivate] = useState(true);
   const [createError, setCreateError] = useState("");
   const [roomPassword, setRoomPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
@@ -457,13 +457,13 @@ export default function HomePage() {
 
                   <div className="home-switch-row" style={{ marginTop: "6px" }}>
                     <span className="home-switch-label">
-                      Phòng riêng tư ({isPrivate ? "Private" : "Public"})
+                      Công khai phòng ({isPrivate ? "Đang là Private" : "Đang là Public"})
                     </span>
                     <button
                       type="button"
                       role="switch"
-                      aria-checked={isPrivate}
-                      className={`home-switch-btn ${isPrivate ? "is-on" : ""}`}
+                      aria-checked={!isPrivate}
+                      className={`home-switch-btn ${!isPrivate ? "is-on" : ""}`}
                       onClick={() => {
                         setCreateError("");
                         setIsPrivate((prev) => !prev);
@@ -473,7 +473,7 @@ export default function HomePage() {
                         <span className="home-switch-thumb" />
                       </span>
                       <span className="home-switch-text">
-                        {isPrivate ? "ON · Private" : "OFF · Public"}
+                        {!isPrivate ? "ON · Public" : "OFF · Private"}
                       </span>
                     </button>
                   </div>

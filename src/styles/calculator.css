@@ -317,7 +317,7 @@
   border: 1px solid var(--border-subtle);
   border-radius: 14px;
   padding: 18px 20px;
-  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.45);
+  box-shadow: none;
   display: flex;
   flex-direction: column;
   gap: 12px;

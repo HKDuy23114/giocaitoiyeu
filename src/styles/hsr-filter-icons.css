@@ -10,38 +10,38 @@
   align-items: center;
   flex-wrap: wrap;
   gap: 4px;
-  padding: 3px;
+  padding: 4px;
   border-radius: 10px;
-  background: rgba(13, 18, 29, 0.9);
-  border: 1px solid rgba(148, 163, 184, 0.22);
+  background: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
 }
 
 .hsr-icon-btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 30px;
-  height: 30px;
+  width: 32px;
+  height: 32px;
   padding: 0;
   border-radius: 7px;
   border: 1px solid transparent;
   background: transparent;
   cursor: pointer;
-  transition: background-color 140ms ease, border-color 140ms ease, transform 140ms ease;
+  transition: background-color 140ms ease, border-color 140ms ease, transform 140ms ease, box-shadow 140ms ease;
 }
 
 .hsr-icon-btn img {
-  width: 20px;
-  height: 20px;
+  width: 21px;
+  height: 21px;
   object-fit: contain;
   display: block;
-  opacity: 0.78;
-  transition: opacity 140ms ease, transform 140ms ease;
+  opacity: 0.62;
+  transition: opacity 140ms ease, transform 140ms ease, filter 140ms ease;
 }
 
 .hsr-icon-btn:hover {
-  background: #243049;
-  border-color: rgba(148, 163, 184, 0.35);
+  background: var(--bg-elevated-hover);
+  border-color: var(--border-strong);
 }
 
 .hsr-icon-btn:hover img {
@@ -51,35 +51,39 @@
 
 .hsr-icon-btn.active {
   background: #1d4ed8;
-  border-color: #60a5fa;
-  box-shadow: 0 2px 8px rgba(29, 78, 216, 0.4);
+  border: 2px solid #facc15;
+  box-shadow: 0 0 0 2px rgba(250, 204, 21, 0.35), 0 4px 10px rgba(29, 78, 216, 0.45);
+  transform: scale(1.06);
+  z-index: 1;
 }
 
 .hsr-icon-btn.active img {
   opacity: 1;
+  filter: drop-shadow(0 0 4px rgba(255, 255, 255, 0.7));
 }
 
 .hsr-icon-btn:focus-visible,
 .hsr-icon-reset:focus-visible {
-  outline: 2px solid #93c5fd;
+  outline: 2px solid var(--accent-gold);
   outline-offset: 2px;
 }
 
 .hsr-icon-reset {
   padding: 5px 10px;
   border-radius: 8px;
-  border: 1px solid rgba(248, 113, 113, 0.45);
-  background: rgba(127, 29, 29, 0.35);
+  border: 1px solid rgba(239, 68, 68, 0.45);
+  background: rgba(220, 38, 38, 0.14);
   color: var(--status-danger-text);
   font-size: 12px;
   font-weight: 600;
   cursor: pointer;
-  transition: background-color 140ms ease, border-color 140ms ease;
+  transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease;
 }
 
 .hsr-icon-reset:hover {
-  background: rgba(153, 27, 27, 0.55);
-  border-color: rgba(248, 113, 113, 0.75);
+  background: var(--btn-danger);
+  border-color: var(--btn-danger);
+  color: #ffffff;
 }
 
 .hsr-meta-inline {
@@ -100,5 +104,5 @@
   height: 15px;
   object-fit: contain;
   display: inline-block;
-  vertical-align: middle;
+  flex-shrink: 0;
 }

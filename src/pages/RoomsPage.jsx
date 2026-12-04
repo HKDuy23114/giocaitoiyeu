@@ -630,9 +630,9 @@ export default function RoomsPage() {
 
             <div className="rooms-role-grid">
               {[
+                { id: "host", title: "Trọng tài (Host)", sub: "Điều khiển & chấm điểm" },
                 { id: "team1", title: joinTarget.team1Name || "Đội 1", sub: "Tuyển thủ Đội Xanh" },
                 { id: "team2", title: joinTarget.team2Name || "Đội 2", sub: "Tuyển thủ Đội Đỏ" },
-                { id: "host", title: "Trọng tài (Host)", sub: "Điều khiển & chấm điểm" },
                 { id: "spectator", title: "Khán giả / Stream", sub: "Chỉ xem, không cần MK" },
               ].map((item) => (
                 <button
