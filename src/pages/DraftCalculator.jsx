@@ -97,7 +97,7 @@ export default function DraftCalculator() {
   });
 
   useEffect(() => {
-    document.title = "Máy Tính Cost Đội Hình — Giỏ Cải Tôi Yêu";
+    document.title = "Tính Cost Đội Hình — Giỏ Cải Tôi Yêu";
   }, []);
 
   const loadData = useCallback((signal) => {
@@ -432,7 +432,7 @@ export default function DraftCalculator() {
             </svg>
             Trang chủ
           </Link>
-          <h1 className="calc-title">Máy Tính Cost Đội Hình — Giỏ Cải Tôi Yêu</h1>
+          <h1 className="calc-title">Tính Cost Đội Hình — Giỏ Cải Tôi Yêu</h1>
         </div>
 
         <nav className="calc-nav-links" aria-label="Chuyển nhanh công cụ">

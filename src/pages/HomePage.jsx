@@ -630,7 +630,7 @@ export default function HomePage() {
 
             <Link to="/calculator" className="home-tool-link">
               <div className="home-tool-body">
-                <span className="home-tool-name">Máy Tính Cost Đội Hình</span>
+                <span className="home-tool-name">Tính Cost Đội Hình</span>
                 <span className="home-tool-desc">
                   Ráp nhanh đội hình 4 nhân vật (E0–E6), gắn Nón Ánh Sáng (S1–S5) và tính tổng
                   điểm quy đổi theo số Cycle.
