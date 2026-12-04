@@ -378,20 +378,15 @@ export default function RoomsPage() {
                     <span className="rooms-team-2">{room.team2Name || "Đội 2"}</span>
                   </div>
                   <div className="rooms-badges-line">
-                    <span className={`rooms-badge ${hasPassword ? "locked-pass" : "public-pass"}`}>
-                      {hasPassword ? (
+                    {hasPassword && (
+                      <span className="rooms-badge locked-pass">
                         <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                           <rect x="3" y="11" width="18" height="11" rx="2" ry="2" />
                           <path d="M7 11V7a5 5 0 0 1 10 0v4" />
                         </svg>
-                      ) : (
-                        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                          <circle cx="12" cy="12" r="10" />
-                          <path d="M8 12l2.5 2.5L16 9" />
-                        </svg>
-                      )}
-                      {hasPassword ? "Có mật khẩu" : "Công khai"}
-                    </span>
+                        Có mật khẩu
+                      </span>
+                    )}
 
                     <span className={`rooms-badge ${room.isPrivate ? "private-badge" : "public-badge"}`}>
                       {room.isPrivate ? "Private" : "Public"}
