@@ -1,0 +1,843 @@
+import { useState } from "react";
+
+/**
+ * LineupStage:
+ * - For team1 / team2 after the last draft pick: interactive workspace to arrange
+ *   8 picked characters into Node 1 (4 slots) and Node 2 (4 slots), and equip Light Cones.
+ * - For host / stream viewers: side-by-side showcase of both teams' arranged Node 1 & Node 2
+ *   with animated character video previews (e.g., Castorice).
+ */
+export default function LineupStage({
+  draft,
+  team1Name,
+  team2Name,
+  team1PickIndices,
+  team2PickIndices,
+  lineup,
+  lineupCommitted = { team1: false, team2: false },
+  bossPick,
+  role,
+  isLocked,
+  canEditTeam,
+  onUpdateTeamLineup,
+  onCommitTeamLineup,
+  onUncommitTeamLineup,
+  onOpenLCModal,
+  onChangeEidolon,
+  onChangeSuperimposition,
+  resolveAssetUrl,
+  getCharacterVideoUrl,
+  t1Stats,
+  t2Stats,
+  team1TotalPoint,
+  team2TotalPoint,
+  matchResult,
+  finalWinner,
+  isAdmin = false,
+  onUpdateMatchField,
+}) {
+  const [selectedItem, setSelectedItem] = useState(null);
+  const [dragItem, setDragItem] = useState(null);
+  const [dragOverKey, setDragOverKey] = useState(null);
+  const [failedVideos, setFailedVideos] = useState(() => new Set());
+  const [hostEditMode, setHostEditMode] = useState(false);
+
+  const markVideoFailed = (url) => {
+    if (!url) return;
+    setFailedVideos((prev) => {
+      if (prev.has(url)) return prev;
+      const next = new Set(prev);
+      next.add(url);
+      return next;
+    });
+  };
+
+  const isSingleTeamRole = role === "team1" || role === "team2";
+  const teamsToRender = isSingleTeamRole ? [role] : ["team1", "team2"];
+
+  const getTeamMeta = (teamKey) => {
+    if (teamKey === "team1") {
+      return {
+        name: team1Name,
+        pickIndices: team1PickIndices,
+        stats: t1Stats,
+        totalPoint: team1TotalPoint,
+        scoreData: matchResult.team1,
+        accentClass: "team-blue",
+      };
+    }
+    return {
+      name: team2Name,
+      pickIndices: team2PickIndices,
+      stats: t2Stats,
+      totalPoint: team2TotalPoint,
+      scoreData: matchResult.team2,
+      accentClass: "team-red",
+    };
+  };
+
+  const handleAssignToNode = (teamKey, draftIndex, targetNode) => {
+    if (!canEditTeam(teamKey)) return;
+    const current = lineup[teamKey] || { node1: [], node2: [] };
+    const otherNode = targetNode === "node1" ? "node2" : "node1";
+
+    const nextTarget = current[targetNode].filter((idx) => idx !== draftIndex);
+    if (nextTarget.length >= 4) return;
+    nextTarget.push(draftIndex);
+
+    const nextOther = current[otherNode].filter((idx) => idx !== draftIndex);
+
+    onUpdateTeamLineup(teamKey, {
+      ...current,
+      [targetNode]: nextTarget,
+      [otherNode]: nextOther,
+    });
+    setSelectedItem(null);
+  };
+
+  const handleRemoveFromNodes = (teamKey, draftIndex) => {
+    if (!canEditTeam(teamKey)) return;
+    const current = lineup[teamKey] || { node1: [], node2: [] };
+    onUpdateTeamLineup(teamKey, {
+      node1: current.node1.filter((idx) => idx !== draftIndex),
+      node2: current.node2.filter((idx) => idx !== draftIndex),
+    });
+    if (selectedItem?.draftIndex === draftIndex) {
+      setSelectedItem(null);
+    }
+  };
+
+  const handleReorderInNode = (teamKey, nodeKey, draftIndex, direction) => {
+    if (!canEditTeam(teamKey)) return;
+    const current = lineup[teamKey] || { node1: [], node2: [] };
+    const list = [...current[nodeKey]];
+    const pos = list.indexOf(draftIndex);
+    const swapPos = pos + direction;
+    if (pos === -1 || swapPos < 0 || swapPos >= list.length) return;
+    [list[pos], list[swapPos]] = [list[swapPos], list[pos]];
+    onUpdateTeamLineup(teamKey, {
+      ...current,
+      [nodeKey]: list,
+    });
+  };
+
+  const swapDraftIndices = (teamKey, sourceIdx, targetIdx) => {
+    if (!canEditTeam(teamKey) || sourceIdx === targetIdx) return;
+    const current = lineup[teamKey] || { node1: [], node2: [] };
+
+    const replaceInList = (list) =>
+      list.map((idx) => {
+        if (idx === sourceIdx) return targetIdx;
+        if (idx === targetIdx) return sourceIdx;
+        return idx;
+      });
+
+    const sourceInNode =
+      current.node1.includes(sourceIdx) || current.node2.includes(sourceIdx);
+    const targetInNode =
+      current.node1.includes(targetIdx) || current.node2.includes(targetIdx);
+
+    if (sourceInNode || targetInNode) {
+      onUpdateTeamLineup(teamKey, {
+        node1: replaceInList(current.node1),
+        node2: replaceInList(current.node2),
+      });
+    }
+  };
+
+  const handleSwapOrSelect = (teamKey, draftIndex) => {
+    if (!canEditTeam(teamKey)) return;
+
+    if (!selectedItem || selectedItem.teamKey !== teamKey) {
+      setSelectedItem({ teamKey, draftIndex });
+      return;
+    }
+
+    if (selectedItem.draftIndex === draftIndex) {
+      setSelectedItem(null);
+      return;
+    }
+
+    swapDraftIndices(teamKey, selectedItem.draftIndex, draftIndex);
+    setSelectedItem(null);
+  };
+
+  const clearDragState = () => {
+    setDragItem(null);
+    setDragOverKey(null);
+  };
+
+  const handleCardDragStart = (e, teamKey, draftIndex) => {
+    if (!canEditTeam(teamKey)) return;
+    setDragItem({ teamKey, draftIndex });
+    setSelectedItem(null);
+    e.dataTransfer.effectAllowed = "move";
+    e.dataTransfer.setData("text/plain", String(draftIndex));
+  };
+
+  const handleDropOnCard = (e, teamKey, targetDraftIndex) => {
+    e.preventDefault();
+    e.stopPropagation();
+    if (!dragItem || dragItem.teamKey !== teamKey) {
+      clearDragState();
+      return;
+    }
+    swapDraftIndices(teamKey, dragItem.draftIndex, targetDraftIndex);
+    clearDragState();
+  };
+
+  const handleDropOnNode = (e, teamKey, nodeKey) => {
+    e.preventDefault();
+    e.stopPropagation();
+    if (!dragItem || dragItem.teamKey !== teamKey) {
+      clearDragState();
+      return;
+    }
+    handleAssignToNode(teamKey, dragItem.draftIndex, nodeKey);
+    clearDragState();
+  };
+
+  const handleDropOnPool = (e, teamKey) => {
+    e.preventDefault();
+    e.stopPropagation();
+    if (!dragItem || dragItem.teamKey !== teamKey) {
+      clearDragState();
+      return;
+    }
+    handleRemoveFromNodes(teamKey, dragItem.draftIndex);
+    clearDragState();
+  };
+
+  const handleAutoFill = (teamKey, pickIndices) => {
+    if (!canEditTeam(teamKey)) return;
+    const current = lineup[teamKey] || { node1: [], node2: [] };
+    const placed = new Set([...current.node1, ...current.node2]);
+    const remaining = pickIndices.filter((idx) => draft[idx] && !placed.has(idx));
+
+    const nextN1 = [...current.node1];
+    const nextN2 = [...current.node2];
+    remaining.forEach((idx) => {
+      if (nextN1.length < 4) nextN1.push(idx);
+      else if (nextN2.length < 4) nextN2.push(idx);
+    });
+
+    onUpdateTeamLineup(teamKey, { node1: nextN1, node2: nextN2 });
+    setSelectedItem(null);
+  };
+
+  const handleClearNodes = (teamKey) => {
+    if (!canEditTeam(teamKey)) return;
+    onUpdateTeamLineup(teamKey, { node1: [], node2: [] });
+    setSelectedItem(null);
+  };
+
+  const renderCharacterCard = (teamKey, draftIndex, location, nodeLength = 0, posIndex = 0) => {
+    const char = draft[draftIndex];
+    if (!char) return null;
+
+    const editable =
+      role === "host" ? hostEditMode && canEditTeam(teamKey) : canEditTeam(teamKey);
+    const canEditGear = role === teamKey && editable;
+    const rarity = Number(char.rarity) === 5 ? 5 : 4;
+    const point = Number(char[`point${char.eidolon}`] ?? 0);
+    const lcPoint =
+      char.lightCone && char.superimposition
+        ? Number(char.lightCone[char.superimposition] ?? 0)
+        : 0;
+    const totalCharCost = point + lcPoint;
+
+    const rawVideoUrl = getCharacterVideoUrl(char);
+    const videoUrl = rawVideoUrl && !failedVideos.has(rawVideoUrl) ? rawVideoUrl : "";
+    const isSelected =
+      selectedItem?.teamKey === teamKey && selectedItem?.draftIndex === draftIndex;
+    const isDragging =
+      dragItem?.teamKey === teamKey && dragItem?.draftIndex === draftIndex;
+    const cardDropKey = `card-${teamKey}-${draftIndex}`;
+    const isDragOverCard = dragOverKey === cardDropKey && !isDragging;
+    const current = lineup[teamKey] || { node1: [], node2: [] };
+    const otherNode = location === "node1" ? "node2" : "node1";
+    const canMoveToOtherNode = (current[otherNode] || []).length < 4;
+
+    return (
+      <div
+        key={draftIndex}
+        draggable={editable}
+        onDragStart={(e) => handleCardDragStart(e, teamKey, draftIndex)}
+        onDragOver={(e) => {
+          if (!editable || !dragItem || dragItem.teamKey !== teamKey || isDragging) return;
+          e.preventDefault();
+          e.stopPropagation();
+          setDragOverKey(cardDropKey);
+        }}
+        onDragLeave={() => {
+          if (dragOverKey === cardDropKey) setDragOverKey(null);
+        }}
+        onDrop={(e) => editable && handleDropOnCard(e, teamKey, draftIndex)}
+        onDragEnd={clearDragState}
+        className={`lineup-char-card rarity-${rarity} ${editable ? "is-editable" : ""} ${
+          isSelected ? "is-selected" : ""
+        } ${isDragging ? "is-dragging" : ""} ${isDragOverCard ? "is-drag-over" : ""} ${
+          videoUrl ? "has-video" : ""
+        }`}
+        onClick={() => editable && handleSwapOrSelect(teamKey, draftIndex)}
+      >
+        <div className="lineup-media-wrap">
+          <img
+            className="lineup-card-portrait"
+            src={resolveAssetUrl(char.imageFull)}
+            alt={char.characterName}
+          />
+          {videoUrl && (
+            <video
+              className="lineup-card-video"
+              src={videoUrl}
+              poster={resolveAssetUrl(char.imageFull)}
+              autoPlay
+              loop
+              muted
+              playsInline
+              preload="metadata"
+              onError={() => markVideoFailed(videoUrl)}
+            />
+          )}
+
+          {/* Top HUD: Name (left) + Eidolon & Cost (right) */}
+          <div className="lineup-card-top">
+            <span className="lineup-card-top-name" title={char.characterName}>
+              {char.characterName}
+            </span>
+            <div className="lineup-card-top-right">
+              <select
+                className="slot-tier-select"
+                aria-label={`Tinh Hồn của ${char.characterName}`}
+                disabled={!canEditGear}
+                value={char.eidolon || "E0"}
+                onClick={(e) => e.stopPropagation()}
+                onChange={(e) => onChangeEidolon(draftIndex, e.target.value)}
+              >
+                <option value="E0">E0</option>
+                <option value="E1">E1</option>
+                <option value="E2">E2</option>
+                <option value="E3">E3</option>
+                <option value="E4">E4</option>
+                <option value="E5">E5</option>
+                <option value="E6">E6</option>
+              </select>
+
+              <span className="slot-cost-pill">{totalCharCost.toFixed(1)}</span>
+            </div>
+          </div>
+
+          {/* Bottom HUD: Light Cone + Name */}
+          <div className="lineup-card-bottom">
+            {char.lightConeImage ? (
+              <div
+                className={`lineup-lc-row ${canEditGear ? "is-clickable" : ""}`}
+                onClick={(e) => {
+                  if (!canEditGear) return;
+                  e.stopPropagation();
+                  onOpenLCModal(draftIndex);
+                }}
+                title={
+                  canEditGear
+                    ? `${char.lightCone?.lightConeName || "Light Cone"} — Nhấn để đổi Nón`
+                    : char.lightCone?.lightConeName || "Light Cone"
+                }
+              >
+                <img
+                  className="lineup-lc-thumb"
+                  src={resolveAssetUrl(char.lightConeImage)}
+                  alt={char.lightCone?.lightConeName || "Light Cone"}
+                />
+                <div className="lineup-lc-info">
+                  <span className="lineup-lc-name">
+                    {char.lightCone?.lightConeName || "Nón Ánh Sáng"}
+                  </span>
+                  <div className="lineup-lc-sub-row">
+                    <select
+                      className="slot-tier-select"
+                      aria-label={`Tích Tầng Nón của ${char.characterName}`}
+                      disabled={!canEditGear}
+                      value={char.superimposition || "S1"}
+                      onClick={(e) => e.stopPropagation()}
+                      onChange={(e) => onChangeSuperimposition(draftIndex, e.target.value)}
+                    >
+                      <option value="S1">S1</option>
+                      <option value="S2">S2</option>
+                      <option value="S3">S3</option>
+                      <option value="S4">S4</option>
+                      <option value="S5">S5</option>
+                    </select>
+                    <span className="slot-lc-cost">+{lcPoint.toFixed(1)}</span>
+                  </div>
+                </div>
+              </div>
+            ) : canEditGear ? (
+              <button
+                type="button"
+                className="lineup-add-lc-btn"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onOpenLCModal(draftIndex);
+                }}
+              >
+                + Chọn Nón Ánh Sáng
+              </button>
+            ) : null}
+          </div>
+        </div>
+
+        {/* Arrangement Action Bar (only when editable) */}
+        {editable && (
+          <div className="lineup-card-actions" onClick={(e) => e.stopPropagation()}>
+            {location === "pool" ? (
+              <>
+                <button
+                  type="button"
+                  className="lineup-act-btn"
+                  disabled={current.node1.length >= 4}
+                  onClick={() => handleAssignToNode(teamKey, draftIndex, "node1")}
+                >
+                  + Node 1
+                </button>
+                <button
+                  type="button"
+                  className="lineup-act-btn"
+                  disabled={current.node2.length >= 4}
+                  onClick={() => handleAssignToNode(teamKey, draftIndex, "node2")}
+                >
+                  + Node 2
+                </button>
+              </>
+            ) : (
+              <>
+                <button
+                  type="button"
+                  className="lineup-act-btn icon-only"
+                  disabled={posIndex === 0}
+                  title="Di chuyển sang trái"
+                  aria-label="Di chuyển sang trái"
+                  onClick={() => handleReorderInNode(teamKey, location, draftIndex, -1)}
+                >
+                  ‹
+                </button>
+                <button
+                  type="button"
+                  className="lineup-act-btn icon-only"
+                  disabled={posIndex >= nodeLength - 1}
+                  title="Di chuyển sang phải"
+                  aria-label="Di chuyển sang phải"
+                  onClick={() => handleReorderInNode(teamKey, location, draftIndex, 1)}
+                >
+                  ›
+                </button>
+                <button
+                  type="button"
+                  className="lineup-act-btn"
+                  disabled={!canMoveToOtherNode}
+                  title={
+                    canMoveToOtherNode
+                      ? `Chuyển sang ${otherNode === "node1" ? "Node 1" : "Node 2"}`
+                      : `${otherNode === "node1" ? "Node 1" : "Node 2"} đã đủ 4/4`
+                  }
+                  onClick={() => handleAssignToNode(teamKey, draftIndex, otherNode)}
+                >
+                  → {otherNode === "node1" ? "N1" : "N2"}
+                </button>
+                <button
+                  type="button"
+                  className="lineup-act-btn danger icon-only"
+                  title="Bỏ khỏi Node"
+                  aria-label="Bỏ khỏi Node"
+                  onClick={() => handleRemoveFromNodes(teamKey, draftIndex)}
+                >
+                  ×
+                </button>
+              </>
+            )}
+          </div>
+        )}
+      </div>
+    );
+  };
+
+  const renderNodeBlock = (teamKey, nodeKey, nodeTitle, bossItem, nodeIndices) => {
+    const editable =
+      role === "host" ? hostEditMode && canEditTeam(teamKey) : canEditTeam(teamKey);
+    const hasSelectionForTeam = selectedItem?.teamKey === teamKey;
+    const hasDragForTeam = dragItem?.teamKey === teamKey;
+    const nodeDropKey = `node-${teamKey}-${nodeKey}`;
+    const isDragOverNode = dragOverKey === nodeDropKey;
+    const emptySlotCount = Math.max(0, 4 - nodeIndices.length);
+
+    return (
+      <div
+        className={`lineup-node-panel ${isDragOverNode ? "is-drag-over" : ""}`}
+        onDragOver={(e) => {
+          if (!editable || !hasDragForTeam || nodeIndices.length >= 4) return;
+          e.preventDefault();
+          setDragOverKey(nodeDropKey);
+        }}
+        onDragLeave={(e) => {
+          if (!e.currentTarget.contains(e.relatedTarget) && dragOverKey === nodeDropKey) {
+            setDragOverKey(null);
+          }
+        }}
+        onDrop={(e) => editable && handleDropOnNode(e, teamKey, nodeKey)}
+      >
+        <div className="lineup-node-header">
+          <div className="lineup-node-title-group">
+            <h3 className="lineup-node-title">{nodeTitle}</h3>
+            <span className={`lineup-count-pill ${nodeIndices.length === 4 ? "is-full" : ""}`}>
+              {nodeIndices.length}/4
+            </span>
+          </div>
+
+          {bossItem && (
+            <div className="lineup-node-boss">
+              <img src={resolveAssetUrl(bossItem.image)} alt={bossItem.name} />
+              <span>{bossItem.name}</span>
+            </div>
+          )}
+        </div>
+
+        <div className="lineup-node-slots">
+          {nodeIndices.map((draftIdx, posIdx) =>
+            renderCharacterCard(teamKey, draftIdx, nodeKey, nodeIndices.length, posIdx)
+          )}
+
+          {Array.from({ length: emptySlotCount }).map((_, emptyIdx) => {
+            const slotNumber = nodeIndices.length + emptyIdx + 1;
+            const canClickEmpty = editable && hasSelectionForTeam;
+            return (
+              <button
+                key={`empty-${nodeKey}-${emptyIdx}`}
+                type="button"
+                disabled={!canClickEmpty}
+                className={`lineup-empty-slot ${
+                  canClickEmpty || (editable && hasDragForTeam) ? "is-drop-ready" : ""
+                }`}
+                onClick={() =>
+                  canClickEmpty &&
+                  handleAssignToNode(teamKey, selectedItem.draftIndex, nodeKey)
+                }
+              >
+                <span className="lineup-empty-pos">Vị trí {slotNumber}</span>
+                <span className="lineup-empty-hint">
+                  {hasDragForTeam
+                    ? "Thả vào đây"
+                    : canClickEmpty
+                    ? "Nhấn để đặt vào đây"
+                    : editable
+                    ? "Kéo thả hoặc chọn"
+                    : "Trống"}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+      </div>
+    );
+  };
+
+  return (
+    <section
+      className={`lineup-stage ${isSingleTeamRole ? "is-single-team" : "is-dual-team"}`}
+      aria-label="Sắp xếp đội hình Node 1 và Node 2"
+    >
+      {finalWinner && (
+        <div className="lineup-winner-banner">
+          {finalWinner === "DRAW"
+            ? `HÒA ĐIỂM (${team1TotalPoint.toFixed(2)} - ${team2TotalPoint.toFixed(2)})`
+            : `${finalWinner} CHIẾN THẮNG! (${team1TotalPoint.toFixed(
+                2
+              )} - ${team2TotalPoint.toFixed(2)})`}
+        </div>
+      )}
+
+      <div className={`lineup-teams-grid ${isSingleTeamRole ? "single" : "dual"}`}>
+        {teamsToRender.map((teamKey) => {
+          const meta = getTeamMeta(teamKey);
+          const teamLineup = lineup[teamKey] || { node1: [], node2: [] };
+          const placedSet = new Set([...teamLineup.node1, ...teamLineup.node2]);
+          const unassignedIndices = meta.pickIndices.filter(
+            (idx) => draft[idx] && !placedSet.has(idx)
+          );
+          const editable =
+            role === "host" ? hostEditMode && canEditTeam(teamKey) : canEditTeam(teamKey);
+          const placedTotal = teamLineup.node1.length + teamLineup.node2.length;
+          const isCommitted = Boolean(lineupCommitted?.[teamKey]);
+          const isHiddenFromViewer = !isCommitted && role !== teamKey;
+
+          return (
+            <article
+              key={teamKey}
+              className={`lineup-team-board ${meta.accentClass}`}
+              aria-label={`Đội hình ${meta.name}`}
+            >
+              <header className="lineup-team-header">
+                <div className="lineup-team-identity">
+                  <h2>{meta.name}</h2>
+                  <span className="lineup-progress-pill">
+                    Đã xếp {placedTotal}/8
+                  </span>
+                  <span
+                    className={`lineup-commit-pill ${isCommitted ? "is-committed" : "is-pending"}`}
+                  >
+                    {isCommitted ? "Đã chốt" : "Chưa chốt"}
+                  </span>
+                </div>
+
+                <div className="lineup-team-telemetry">
+                  <span className="telemetry-pill">
+                    Cost: <strong>{meta.stats.totalCost.toFixed(1)}</strong>
+                  </span>
+                  <span className="telemetry-pill">
+                    Chấp:{" "}
+                    <strong>
+                      {meta.stats.basePoint >= 0 ? "+" : ""}
+                      {meta.stats.basePoint.toFixed(2)}
+                    </strong>
+                  </span>
+                  <span className="telemetry-pill highlight">
+                    Tổng: <strong>{meta.totalPoint.toFixed(2)}</strong>
+                  </span>
+                </div>
+              </header>
+
+              {(isAdmin || matchResult?.isFinalized) && (
+                <div className="lineup-cycle-strip" aria-label={`Điểm Cycle ${meta.name}`}>
+                  {isAdmin && onUpdateMatchField ? (
+                    <>
+                      <label className="lineup-cycle-field">
+                        <span>Nửa 1</span>
+                        <input
+                          type="number"
+                          min="0"
+                          step="1"
+                          value={meta.scoreData?.firstHalf ?? 0}
+                          onChange={(e) =>
+                            onUpdateMatchField(teamKey, "firstHalf", e.target.value)
+                          }
+                        />
+                      </label>
+                      <label className="lineup-cycle-field">
+                        <span>Nửa 2</span>
+                        <input
+                          type="number"
+                          min="0"
+                          step="1"
+                          value={meta.scoreData?.secondHalf ?? 0}
+                          onChange={(e) =>
+                            onUpdateMatchField(teamKey, "secondHalf", e.target.value)
+                          }
+                        />
+                      </label>
+                      <label className="lineup-cycle-field">
+                        <span>Deaths</span>
+                        <input
+                          type="number"
+                          min="0"
+                          step="1"
+                          value={meta.scoreData?.deaths ?? 0}
+                          onChange={(e) =>
+                            onUpdateMatchField(teamKey, "deaths", e.target.value)
+                          }
+                        />
+                      </label>
+                      <label className="lineup-cycle-field">
+                        <span>Phạt</span>
+                        <input
+                          type="number"
+                          min="0"
+                          step="0.25"
+                          value={meta.scoreData?.penalty ?? 0}
+                          onChange={(e) =>
+                            onUpdateMatchField(teamKey, "penalty", e.target.value)
+                          }
+                        />
+                      </label>
+                    </>
+                  ) : (
+                    <div className="lineup-cycle-readonly">
+                      <span>Nửa 1: <strong>{meta.scoreData?.firstHalf ?? 0}</strong></span>
+                      <span>Nửa 2: <strong>{meta.scoreData?.secondHalf ?? 0}</strong></span>
+                      <span>Deaths: <strong>{meta.scoreData?.deaths ?? 0}</strong></span>
+                      <span>Phạt: <strong>{meta.scoreData?.penalty ?? 0}</strong></span>
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {editable && (
+                <div className="lineup-toolbar">
+                  {role !== "host" && (
+                    <p className="lineup-instruction">
+                      {isLocked
+                        ? "Bàn Draft đang bị khóa bởi Trọng tài."
+                        : selectedItem?.teamKey === teamKey
+                        ? "Đang chọn 1 nhân vật — nhấn vào ô trống hoặc nhân vật khác để đặt / đổi chỗ."
+                        : "Xếp 8 nhân vật vào Node 1 & Node 2, nhấn vào nhân vật để đổi vị trí hoặc chọn Nón Ánh Sáng."}
+                    </p>
+                  )}
+                  <div className="lineup-toolbar-btns">
+                    {unassignedIndices.length > 0 && (
+                      <button
+                        type="button"
+                        className="lineup-tool-btn"
+                        onClick={() => handleAutoFill(teamKey, meta.pickIndices)}
+                      >
+                        Tự xếp nhanh
+                      </button>
+                    )}
+                    {placedTotal > 0 && (
+                      <button
+                        type="button"
+                        className="lineup-tool-btn subtle"
+                        onClick={() => handleClearNodes(teamKey)}
+                      >
+                        Xếp lại
+                      </button>
+                    )}
+                    {onCommitTeamLineup && !isCommitted && role !== "host" && (
+                      <button
+                        type="button"
+                        className="lineup-commit-btn"
+                        disabled={isLocked}
+                        onClick={() => onCommitTeamLineup(teamKey)}
+                      >
+                        Chốt đội hình &amp; Nón
+                      </button>
+                    )}
+                  </div>
+                </div>
+              )}
+
+              {isHiddenFromViewer ? (
+                <div className="lineup-hidden-notice">
+                  <strong>{meta.name} đang xếp đội hình &amp; lắp Nón Ánh Sáng</strong>
+                  <p>
+                    Cách chia Node 1 / Node 2 và Nón Ánh Sáng đang được ẩn. Sau khi đội bấm{" "}
+                    <strong>Chốt đội hình &amp; Nón</strong>, toàn bộ thông tin sẽ hiện lên tại đây.
+                  </p>
+                </div>
+              ) : (
+                <div
+                  className={`lineup-workspace-split ${
+                    unassignedIndices.length > 0 ||
+                    (editable && dragItem?.teamKey === teamKey)
+                      ? "has-pool"
+                      : ""
+                  }`}
+                >
+
+              {/* Unassigned Pool (visible on left for easy left-to-right drag into Node 1 / Node 2) */}
+              {(unassignedIndices.length > 0 ||
+                (editable && dragItem?.teamKey === teamKey)) && (
+                <div
+                  className={`lineup-pool-panel ${
+                    dragOverKey === `pool-${teamKey}` ? "is-drag-over" : ""
+                  }`}
+                  onDragOver={(e) => {
+                    if (!editable || dragItem?.teamKey !== teamKey) return;
+                    e.preventDefault();
+                    setDragOverKey(`pool-${teamKey}`);
+                  }}
+                  onDragLeave={(e) => {
+                    if (
+                      !e.currentTarget.contains(e.relatedTarget) &&
+                      dragOverKey === `pool-${teamKey}`
+                    ) {
+                      setDragOverKey(null);
+                    }
+                  }}
+                  onDrop={(e) => editable && handleDropOnPool(e, teamKey)}
+                >
+                  <div className="lineup-pool-header">
+                    <span>Nhân vật chưa xếp ({unassignedIndices.length})</span>
+                    {editable && (
+                      <span className="lineup-pool-tip">
+                        Kéo thả nhân vật vào Node 1 / Node 2 hoặc nhấn + Node
+                      </span>
+                    )}
+                  </div>
+                  {unassignedIndices.length > 0 ? (
+                    <div className="lineup-pool-grid">
+                      {unassignedIndices.map((draftIdx) =>
+                        renderCharacterCard(teamKey, draftIdx, "pool")
+                      )}
+                    </div>
+                  ) : (
+                    <div className="lineup-pool-drop-hint">
+                      Thả nhân vật vào đây để bỏ khỏi Node
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {/* Node 1 & Node 2 */}
+              <div className="lineup-nodes-stack">
+                {renderNodeBlock(
+                  teamKey,
+                  "node1",
+                  "Node 1 · Nửa 1",
+                  bossPick[0] || null,
+                  teamLineup.node1
+                )}
+                {renderNodeBlock(
+                  teamKey,
+                  "node2",
+                  "Node 2 · Nửa 2",
+                  bossPick[1] || null,
+                  teamLineup.node2
+                )}
+              </div>
+                </div>
+              )}
+            </article>
+          );
+        })}
+      </div>
+
+      {role === "host" && !isLocked && (
+        <div className="lineup-host-edit-footer">
+          <div className="lineup-host-slot-left">
+            {onUncommitTeamLineup && Boolean(lineupCommitted?.team1) && (
+              <button
+                type="button"
+                className="lineup-tool-btn subtle"
+                onClick={() => onUncommitTeamLineup("team1")}
+              >
+                Mở chốt {team1Name}
+              </button>
+            )}
+          </div>
+
+          <div className="lineup-host-slot-center">
+            <button
+              type="button"
+              className={`lineup-tool-btn ${hostEditMode ? "active" : ""}`}
+              onClick={() => setHostEditMode((v) => !v)}
+            >
+              {hostEditMode
+                ? "Xong chỉnh sửa đội hình (Thu gọn để chụp)"
+                : "Chỉnh sửa đội hình (Host)"}
+            </button>
+          </div>
+
+          <div className="lineup-host-slot-right">
+            {onUncommitTeamLineup && Boolean(lineupCommitted?.team2) && (
+              <button
+                type="button"
+                className="lineup-tool-btn subtle"
+                onClick={() => onUncommitTeamLineup("team2")}
+              >
+                Mở chốt {team2Name}
+              </button>
+            )}
+          </div>
+        </div>
+      )}
+    </section>
+  );
+}

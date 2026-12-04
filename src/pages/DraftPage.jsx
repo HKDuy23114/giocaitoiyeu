@@ -1,1561 +1,2889 @@
-import {useState, useEffect} from "react";
+import { memo, useCallback, useEffect, useMemo, useState } from "react";
 import "../styles/draft.css";
-import "../js/draft.js";
-import {ref, set, onValue, remove} from "firebase/database";
-import {db} from "../firebase";
-import {useSearchParams} from "react-router-dom";
+import { onValue, ref, remove, set, update } from "firebase/database";
+import { db } from "../firebase";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
+import PickRevealOverlay from "../components/PickRevealOverlay";
+import LineupStage from "../components/LineupStage";
+import HsrFilterIcons from "../components/HsrFilterIcons";
+import DiscordLoginButton from "../components/DiscordLoginButton";
+import { useDiscordAuth } from "../context/useDiscordAuth";
+import {
+  isDiscordUserAllowedInRoom,
+  isOfficialHostDiscord,
+} from "../utils/discordAuth";
+import {
+  filterAndSortLightCones,
+  getCharPath,
+  isSignatureLightCone,
+  matchesElementAndPath,
+} from "../utils/hsrMeta";
+import {
+  hashRoomPassword,
+  isRoomSessionAuthorized,
+  resolveRoleFromToken,
+  saveRoomSessionAuth,
+} from "../utils/roomPassword";
+import { loadBalanceSheet } from "../utils/balanceSheet";
+
+const DRAFT_ORDER = [
+  // Phase 1 Ban: mỗi bên 2
+  "team1", // #1 (Ban 1)
+  "team2", // #2 (Ban 1)
+  "team1", // #3 (Ban 2)
+  "team2", // #4 (Ban 2)
+  // Phase 1 Pick: mỗi bên 4
+  "team1", // #5 (Pick 1)
+  "team2", // #6 (Pick 1)
+  "team2", // #7 (Pick 2)
+  "team1", // #8 (Pick 2)
+  "team1", // #9 (Pick 3)
+  "team2", // #10 (Pick 3)
+  "team2", // #11 (Pick 4)
+  "team1", // #12 (Pick 4)
+  // Phase 2 Ban: mỗi bên 1
+  "team2", // #13 (Ban 3)
+  "team1", // #14 (Ban 3)
+  // Phase 2 Pick: mỗi bên 4
+  "team2", // #15 (Pick 5)
+  "team1", // #16 (Pick 5)
+  "team1", // #17 (Pick 6)
+  "team2", // #18 (Pick 6)
+  "team2", // #19 (Pick 7)
+  "team1", // #20 (Pick 7)
+  "team1", // #21 (Pick 8)
+  "team2", // #22 (Pick 8)
+];
+
+const BAN_SLOTS_LIST = [0, 1, 2, 3, 12, 13];
+const BAN_SLOTS_SET = new Set(BAN_SLOTS_LIST);
+const CLOCK_START_INDEX = 4;
+
+const TEAM1_SLOTS = [
+  { cls: "slot slot-1", index: 0 },
+  { cls: "slot slot-3", index: 2 },
+  { cls: "slot-half pick-slot-5", index: 4 },
+  { cls: "slot-half pick-slot-8", index: 7 },
+  { cls: "slot-half pick-slot-9", index: 8 },
+  { cls: "slot-half pick-slot-12", index: 11 },
+  { cls: "slot slot-14", index: 13 },
+  { cls: "slot-half pick-slot-16", index: 15 },
+  { cls: "slot-half pick-slot-17", index: 16 },
+  { cls: "slot-half pick-slot-20", index: 19 },
+  { cls: "slot-half pick-slot-21", index: 20 },
+];
+
+const TEAM2_SLOTS = [
+  { cls: "slot slot-2", index: 1 },
+  { cls: "slot slot-4", index: 3 },
+  { cls: "slot-half pick-slot-6", index: 5 },
+  { cls: "slot-half pick-slot-7", index: 6 },
+  { cls: "slot-half pick-slot-10", index: 9 },
+  { cls: "slot-half pick-slot-11", index: 10 },
+  { cls: "slot slot-13", index: 12 },
+  { cls: "slot-half pick-slot-15", index: 14 },
+  { cls: "slot-half pick-slot-18", index: 17 },
+  { cls: "slot-half pick-slot-19", index: 18 },
+  { cls: "slot-half pick-slot-22", index: 21 },
+];
+
+const TEAM1_SLOT_INDICES = new Set(TEAM1_SLOTS.map((s) => s.index));
+const TEAM2_SLOT_INDICES = new Set(TEAM2_SLOTS.map((s) => s.index));
+const TEAM1_PICK_INDICES = TEAM1_SLOTS.filter((s) => !BAN_SLOTS_SET.has(s.index)).map((s) => s.index);
+const TEAM2_PICK_INDICES = TEAM2_SLOTS.filter((s) => !BAN_SLOTS_SET.has(s.index)).map((s) => s.index);
+const TEAM1_PICK_SET = new Set(TEAM1_PICK_INDICES);
+const TEAM2_PICK_SET = new Set(TEAM2_PICK_INDICES);
+
+function getCharacterVideoUrl(char) {
+  if (!char) return "";
+  if (typeof char === "string") {
+    const slug = char.trim().replace(/\s+/g, "");
+    return slug ? `/HSR_Videos/${slug}.webm` : "";
+  }
+  const imageFull = typeof char.imageFull === "string" ? char.imageFull.trim() : "";
+  if (imageFull) {
+    const fileName = imageFull.split("/").pop() || "";
+    const slugFromFull = fileName.replace(/Full\.(png|jpg|jpeg|webp)$/i, "").replace(/\.(png|jpg|jpeg|webp)$/i, "");
+    if (slugFromFull) return `/HSR_Videos/${slugFromFull}.webm`;
+  }
+  const slug = (char.characterName || "").trim().replace(/\s+/g, "");
+  return slug ? `/HSR_Videos/${slug}.webm` : "";
+}
+
+const DEFAULT_LINEUP = {
+  team1: { node1: [], node2: [] },
+  team2: { node1: [], node2: [] },
+};
+
+const DEFAULT_LINEUP_PRIVATE = {
+  team1: { node1: [], node2: [], slotGear: {} },
+  team2: { node1: [], node2: [], slotGear: {} },
+};
+
+const DEFAULT_LINEUP_COMMITTED = {
+  team1: false,
+  team2: false,
+};
+
+function sanitizeTeamLineup(rawTeam, allowedPickSet, draftLength) {
+  const seen = new Set();
+  const cleanList = (arr) => {
+    if (!Array.isArray(arr)) return [];
+    const out = [];
+    for (const rawIdx of arr) {
+      const idx = Number(rawIdx);
+      if (
+        Number.isInteger(idx) &&
+        idx >= 0 &&
+        idx < draftLength &&
+        allowedPickSet.has(idx) &&
+        !seen.has(idx) &&
+        out.length < 4
+      ) {
+        seen.add(idx);
+        out.push(idx);
+      }
+    }
+    return out;
+  };
+  return {
+    node1: cleanList(rawTeam?.node1),
+    node2: cleanList(rawTeam?.node2),
+  };
+}
+
+const BOSSES = [
+  {
+    name: "Flame Reaver",
+    image: "/images/HGTL2.png",
+    showImage: "/images/HGTL.png",
+  },
+  {
+    name: "Graphia",
+    image: "/images/Graphia2.png",
+    showImage: "/images/Graphia.png",
+  },
+  {
+    name: "SparxieCon",
+    image: "/images/SparxieCon2.png",
+    showImage: "/images/SparxieCon.png",
+  },
+];
+
+const DEFAULT_MATCH_RESULT = {
+  team1: { firstHalf: 0, secondHalf: 0, deaths: 0, penalty: 0 },
+  team2: { firstHalf: 0, secondHalf: 0, deaths: 0, penalty: 0 },
+  isFinalized: false,
+};
+
+function resolveAssetUrl(src) {
+  if (!src || typeof src !== "string") return "";
+  const trimmed = src.trim();
+  if (!trimmed) return "";
+  if (trimmed.startsWith("http://") || trimmed.startsWith("https://") || trimmed.startsWith("/")) {
+    return trimmed;
+  }
+  return `/${trimmed}`;
+}
+
+function formatClock(totalSeconds) {
+  const safe = Math.max(0, Math.floor(Number(totalSeconds) || 0));
+  const m = Math.floor(safe / 60);
+  const s = safe % 60;
+  return `${m}:${s.toString().padStart(2, "0")}`;
+}
+
+function computeLiveTeamClock(timerData, teamKey, nowMs) {
+  const baseReserve = Number(timerData?.[teamKey]?.reserve ?? 600);
+  const basePenalty = Number(timerData?.[teamKey]?.penalty ?? 0);
+  const startedAt = Number(timerData?.turnStartedAt || 0);
+  const isTicking = Boolean(
+    startedAt > 0 && !timerData?.paused && timerData?.activeTeam === teamKey
+  );
+
+  if (!isTicking) {
+    return { reserve: Math.max(0, baseReserve), penalty: Math.max(0, basePenalty), isTicking: false };
+  }
+
+  const elapsed = Math.max(0, Math.floor((nowMs - startedAt) / 1000));
+  const reserve = Math.max(0, baseReserve - elapsed);
+  const overflow = Math.max(0, elapsed - baseReserve);
+  return {
+    reserve,
+    penalty: Math.max(0, basePenalty + overflow),
+    isTicking: true,
+  };
+}
+
+function settleTimerSnapshot(timerData, nowMs = Date.now()) {
+  const t1 = computeLiveTeamClock(timerData, "team1", nowMs);
+  const t2 = computeLiveTeamClock(timerData, "team2", nowMs);
+  return {
+    activeTeam: timerData?.activeTeam || "team1",
+    paused: Boolean(timerData?.paused),
+    turnStartedAt: null,
+    team1: { reserve: t1.reserve, penalty: t1.penalty },
+    team2: { reserve: t2.reserve, penalty: t2.penalty },
+  };
+}
+
+const TeamClockPair = memo(function TeamClockPair({ timerData, teamKey }) {
+  const [nowMs, setNowMs] = useState(() => Date.now());
+  const shouldTick = Boolean(
+    timerData?.turnStartedAt && !timerData?.paused && timerData?.activeTeam === teamKey
+  );
+
+  useEffect(() => {
+    if (!shouldTick) return undefined;
+    const tick = () => setNowMs(Date.now());
+    const initId = setTimeout(tick, 0);
+    const id = setInterval(tick, 500);
+    return () => {
+      clearTimeout(initId);
+      clearInterval(id);
+    };
+  }, [shouldTick, timerData?.turnStartedAt]);
+
+  const { reserve, penalty, isTicking } = computeLiveTeamClock(
+    timerData,
+    teamKey,
+    nowMs
+  );
+
+  return (
+    <div className="team-times" aria-label={`Đồng hồ ${teamKey === "team1" ? "Đội 1" : "Đội 2"}`}>
+      <div className={`time-box ${isTicking ? "is-ticking" : ""}`}>
+        <div className="label">Dự trữ</div>
+        <div className="value">{formatClock(reserve)}</div>
+      </div>
+      <div className={`time-box ${penalty > 0 ? "has-penalty" : ""}`}>
+        <div className="label">Quá giờ</div>
+        <div className="value">{formatClock(penalty)}</div>
+      </div>
+    </div>
+  );
+});
+
+const CharacterTile = memo(function CharacterTile({
+  character,
+  isPicked,
+  isBanned,
+  canPick,
+  isStaged,
+  isBanTurn,
+  onSelect,
+}) {
+  const rarity = Number(character.rarity) === 5 ? 5 : 4;
+  const disabled = isPicked || isBanned || !canPick;
+
+  return (
+    <button
+      type="button"
+      className={`tile rarity-${rarity} ${
+        isStaged ? `is-staged ${isBanTurn ? "is-ban-turn" : ""}` : ""
+      } ${disabled ? "is-unavailable" : ""}`}
+      disabled={disabled}
+      title={`${character.characterName} (${rarity}★)`}
+      onClick={() => onSelect(character)}
+    >
+      <img
+        src={resolveAssetUrl(character.imageIcon)}
+        alt={character.characterName}
+        loading="lazy"
+      />
+      {isBanned ? (
+        <span className="tile-status-tag">ĐÃ CẤM</span>
+      ) : isPicked ? (
+        <span className="tile-status-tag picked">ĐÃ CHỌN</span>
+      ) : null}
+      <span className="tile-name">{character.characterName}</span>
+    </button>
+  );
+});
 
 export default function DraftPage() {
-    const [banMode, setBanMode] = useState("global");
-// "global" | "team"
-    const [showBossModal, setShowBossModal] = useState(false);
-    const [bossPick, setBossPick] = useState([]);
-    const [showBanModeModal, setShowBanModeModal] = useState(false);
+  const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
 
-    const [teamBans, setTeamBans] = useState({
-        team1: [],
-        team2: []
+  const roomID = (searchParams.get("room") || "").trim();
+  const rawRole = (searchParams.get("role") || "").trim().toLowerCase();
+  const urlToken = (searchParams.get("token") || "").trim();
+  const [roleTokenHashes, setRoleTokenHashes] = useState(undefined);
+  const [verifiedTokenRole, setVerifiedTokenRole] = useState("spectator");
+
+  const legacyRole =
+    rawRole === "host" || rawRole === "team1" || rawRole === "team2"
+      ? rawRole
+      : "spectator";
+  const role =
+    roleTokenHashes === undefined
+      ? "spectator"
+      : urlToken && roleTokenHashes
+      ? verifiedTokenRole
+      : legacyRole;
+  const isAdmin = role === "host";
+
+  const team1Param = (searchParams.get("team1") || "").trim();
+  const team2Param = (searchParams.get("team2") || "").trim();
+  const [roomTeamNames, setRoomTeamNames] = useState({ team1: "", team2: "" });
+
+  const team1 =
+    (team1Param && team1Param !== "null" ? team1Param : "") ||
+    roomTeamNames.team1 ||
+    "Đội 1";
+  const team2 =
+    (team2Param && team2Param !== "null" ? team2Param : "") ||
+    roomTeamNames.team2 ||
+    "Đội 2";
+
+  const [banMode, setBanMode] = useState("global");
+  const [bossPick, setBossPick] = useState([]);
+  const [bannedCharacters, setBannedCharacters] = useState([]);
+  const [teamBans, setTeamBans] = useState({ team1: [], team2: [] });
+  const [draft, setDraft] = useState([]);
+  const [isDraftHydrated, setIsDraftHydrated] = useState(false);
+  const [isLocked, setIsLocked] = useState(false);
+  const [timerData, setTimerData] = useState(null);
+  const [matchResult, setMatchResult] = useState(DEFAULT_MATCH_RESULT);
+  const [rawLineup, setRawLineup] = useState(DEFAULT_LINEUP);
+  const [rawLineupPrivate, setRawLineupPrivate] = useState(DEFAULT_LINEUP_PRIVATE);
+  const [lineupCommitted, setLineupCommitted] = useState(DEFAULT_LINEUP_COMMITTED);
+  const [hostShowcaseMode, setHostShowcaseMode] = useState(false);
+  const [teamPeekBanPick, setTeamPeekBanPick] = useState(false);
+  const [roomCreatedAt, setRoomCreatedAt] = useState(null);
+  const { user: discordUser } = useDiscordAuth();
+  const [roomPasswordHash, setRoomPasswordHash] = useState("");
+  const [roomLegacyPassword, setRoomLegacyPassword] = useState("");
+  const [creatorDiscordId, setCreatorDiscordId] = useState("");
+  const [allowedDiscordIds, setAllowedDiscordIds] = useState(null);
+  const [officialHostsMap, setOfficialHostsMap] = useState(null);
+  const [roomAuthInput, setRoomAuthInput] = useState("");
+  const [roomAuthError, setRoomAuthError] = useState("");
+  const [roomUnlockedVersion, setRoomUnlockedVersion] = useState(0);
+
+  const [characters, setCharacters] = useState([]);
+  const [lightcones, setLightcones] = useState([]);
+  const [isLoadingData, setIsLoadingData] = useState(true);
+  const [usingFallbackData, setUsingFallbackData] = useState(false);
+
+  const [search, setSearch] = useState("");
+  const [rarityFilter, setRarityFilter] = useState("all");
+  const [elementFilter, setElementFilter] = useState("all");
+  const [pathFilter, setPathFilter] = useState("all");
+  const [hideUnavailable, setHideUnavailable] = useState(false);
+  const [sortBy, setSortBy] = useState("name");
+
+  const [stagedChar, setStagedChar] = useState(null);
+  const [remoteStagedPick, setRemoteStagedPick] = useState(null);
+  const [streamCompactMode, setStreamCompactMode] = useState(false);
+
+  const [showBossModal, setShowBossModal] = useState(false);
+  const [showBanModeModal, setShowBanModeModal] = useState(false);
+  const [showBanModal, setShowBanModal] = useState(false);
+  const [banSearch, setBanSearch] = useState("");
+  const [showLCModal, setShowLCModal] = useState(false);
+  const [lcSearch, setLcSearch] = useState("");
+  const [selectedSlot, setSelectedSlot] = useState(null);
+  const [selectedLC, setSelectedLC] = useState(null);
+  const [confirmDialog, setConfirmDialog] = useState(null); // "reset" | "close" | null
+
+  const nextPickIndex = draft.length;
+  const isDraftComplete = nextPickIndex >= DRAFT_ORDER.length;
+  const currentTurn = isDraftComplete ? null : DRAFT_ORDER[nextPickIndex];
+  const isCurrentTurnBan = !isDraftComplete && BAN_SLOTS_SET.has(nextPickIndex);
+  const isClockEligible = nextPickIndex >= CLOCK_START_INDEX && !isDraftComplete;
+
+  const isTeamRole = role === "team1" || role === "team2";
+  const activeScreen = !isDraftComplete
+    ? "ban-pick"
+    : isTeamRole
+    ? teamPeekBanPick
+      ? "ban-pick"
+      : "lineup"
+    : hostShowcaseMode
+    ? "lineup"
+    : "ban-pick";
+
+  const lineup = useMemo(() => {
+    const publicT1 = sanitizeTeamLineup(rawLineup.team1, TEAM1_PICK_SET, draft.length);
+    const publicT2 = sanitizeTeamLineup(rawLineup.team2, TEAM2_PICK_SET, draft.length);
+    const privT1 = sanitizeTeamLineup(
+      rawLineupPrivate.team1,
+      TEAM1_PICK_SET,
+      draft.length
+    );
+    const privT2 = sanitizeTeamLineup(
+      rawLineupPrivate.team2,
+      TEAM2_PICK_SET,
+      draft.length
+    );
+
+    const resolveTeamLineup = (teamKey, pub, priv) => {
+      if (lineupCommitted[teamKey]) return pub;
+      if (role === teamKey) return priv;
+      return { node1: [], node2: [] };
+    };
+
+    return {
+      team1: resolveTeamLineup("team1", publicT1, privT1),
+      team2: resolveTeamLineup("team2", publicT2, privT2),
+    };
+  }, [rawLineup, rawLineupPrivate, lineupCommitted, role, draft.length]);
+
+  const lineupDraft = useMemo(() => {
+    return draft.map((char, idx) => {
+      if (!char) return char;
+      const ownerTeam = TEAM1_PICK_SET.has(idx)
+        ? "team1"
+        : TEAM2_PICK_SET.has(idx)
+        ? "team2"
+        : null;
+      if (!ownerTeam) return char;
+      if (lineupCommitted[ownerTeam]) return char;
+      if (role === ownerTeam) {
+        const gear = rawLineupPrivate[ownerTeam]?.slotGear?.[idx];
+        if (!gear) return char;
+        if (gear.hasLightCone === false) {
+          return {
+            ...char,
+            eidolon: gear.eidolon || char.eidolon || "E0",
+            lightCone: null,
+            lightConeImage: null,
+            superimposition: null,
+          };
+        }
+        return { ...char, ...gear };
+      }
+      return char;
     });
+  }, [draft, rawLineupPrivate, lineupCommitted, role]);
 
-    const draftOrder = [
-        "team1", //1
-        "team2", //2
-        "team1", //3
-        "team2", //4
-        "team2", //5
-        "team1", //6
-        "team2", //7
-        "team1", //8
-        "team2", //9
-        "team1", //10
-        "team1", //11
-        "team2", //12
-        "team2", //13
-        "team1", //14
-        "team1", //15
-        "team2", //16
-        "team2", //17
-        "team1", //18
-        "team1", //19
-        "team2"  //20
-    ];
-    const [searchParams] = useSearchParams();
-    const role = searchParams.get("role");
-    const isAdmin = role === "host";
-    const [lcSearch, setLcSearch] = useState("");
-    const [selectedSlot, setSelectedSlot] = useState(null);
-    const [showLCModal, setShowLCModal] = useState(false);
-    const [selectedLC, setSelectedLC] = useState(null);
-    const [characters, setCharacters] = useState([]);
-    const [lightcones, setLightcones] = useState([]);
-    const [draft, setDraft] = useState([]);
-    const [isLocked, setIsLocked] = useState(false);
-    const nextPickIndex = draft.length;
-    const currentTurn = draftOrder[nextPickIndex];
-    const [bannedCharacters, setBannedCharacters] = useState([]); // global
-    const [showBanModal, setShowBanModal] = useState(false);
+  const canEditTeamLineup = useCallback(
+    (teamKey) => {
+      if (!roomID || isLocked) return false;
+      if (isAdmin) return true;
+      if (role !== teamKey) return false;
+      return !lineupCommitted[teamKey];
+    },
+    [roomID, isLocked, isAdmin, role, lineupCommitted]
+  );
 
-    const viewerTeam =
-        role === "team1" ? "team1" :
-            role === "team2" ? "team2" :
-                currentTurn;
-    const viewerTeamBans = teamBans[viewerTeam] || [];
-    const enemyBans =
-        currentTurn === "team1"
-            ? (teamBans.team2 || [])
-            : (teamBans.team1 || []);
-    const closeDraft = () => {
+  const viewerTeam =
+    role === "team1" ? "team1" : role === "team2" ? "team2" : currentTurn || "team1";
 
-        if (!confirm("Close draft and delete this room?")) return;
+  const canPick =
+    Boolean(roomID) &&
+    !isLocked &&
+    !isDraftComplete &&
+    !timerData?.paused &&
+    (isAdmin ||
+      (role === "team1" && currentTurn === "team1") ||
+      (role === "team2" && currentTurn === "team2"));
 
-        const roomRef = ref(db, "rooms/" + roomID);
+  const canEditSlot = useCallback(
+    (index) => {
+      if (!roomID || isLocked) return false;
+      if (role === "team1") return TEAM1_SLOT_INDICES.has(index);
+      if (role === "team2") return TEAM2_SLOT_INDICES.has(index);
+      return false;
+    },
+    [roomID, isLocked, role]
+  );
 
-        remove(roomRef);
+  // Dynamic page title for Caster / Browser tabs
+  useEffect(() => {
+    document.title = roomID
+      ? `${team1} vs ${team2} — Draft | Giỏ Cải Tôi Yêu`
+      : "Phòng Draft — Giỏ Cải Tôi Yêu";
+  }, [team1, team2, roomID]);
 
-        window.location.href = "/";
+  // Load Google Sheets balance data with localStorage SWR cache, 4.5s timeout & local JSON fallback
+  const loadBalanceData = useCallback((signal) => {
+    return loadBalanceSheet({
+      signal,
+      onLoadingChange: setIsLoadingData,
+      onData: ({ characters: nextChars, lightcones: nextLcs, usingFallback }) => {
+        setCharacters(nextChars);
+        setLightcones(nextLcs);
+        setUsingFallbackData(usingFallback);
+      },
+    });
+  }, []);
 
-    };
-    const canPick =
-        !isLocked &&
-        (
-            isAdmin ||
-            (role === "team1" && currentTurn === "team1") ||
-            (role === "team2" && currentTurn === "team2")
-        );
+  useEffect(() => {
+    const controller = new AbortController();
+    loadBalanceData(controller.signal);
+    return () => controller.abort();
+  }, [loadBalanceData]);
 
-    const canEditSlot = (index) => {
+  // Subscribe to Firebase room data safely (only when roomID is non-empty)
+  useEffect(() => {
+    if (!roomID) return undefined;
 
-        if (isAdmin) return true;
-
-        if (role === "team1") {
-            return team1Slots.some(s => s.index === index);
+    const roomMetaUnsubs = [
+      onValue(ref(db, `rooms/${roomID}/team1Name`), (snap) => {
+        const val = snap.val();
+        if (val) setRoomTeamNames((prev) => ({ ...prev, team1: String(val) }));
+      }),
+      onValue(ref(db, `rooms/${roomID}/team2Name`), (snap) => {
+        const val = snap.val();
+        if (val) setRoomTeamNames((prev) => ({ ...prev, team2: String(val) }));
+      }),
+      onValue(ref(db, `rooms/${roomID}/createdAt`), (snap) => {
+        const val = snap.val();
+        if (val) setRoomCreatedAt(Number(val));
+      }),
+      onValue(ref(db, `rooms/${roomID}/passwordHash`), (snap) => {
+        const val = snap.val();
+        setRoomPasswordHash(val ? String(val) : "");
+      }),
+      onValue(ref(db, `rooms/${roomID}/password`), (snap) => {
+        const val = snap.val();
+        setRoomLegacyPassword(val ? String(val) : "");
+      }),
+      onValue(ref(db, `rooms/${roomID}/roleTokenHashes`), (snap) => {
+        const val = snap.val();
+        setRoleTokenHashes(val && typeof val === "object" ? val : null);
+      }),
+      onValue(ref(db, `rooms/${roomID}/creatorDiscordId`), (snap) => {
+        const val = snap.val();
+        setCreatorDiscordId(val ? String(val) : "");
+      }),
+      onValue(ref(db, `rooms/${roomID}/allowedDiscordIds`), (snap) => {
+        const val = snap.val();
+        setAllowedDiscordIds(val && typeof val === "object" ? val : null);
+      }),
+      onValue(ref(db, "config/officialHosts"), (snap) => {
+        const val = snap.val();
+        setOfficialHostsMap(val && typeof val === "object" ? val : null);
+      }),
+      onValue(ref(db, `rooms/${roomID}/draft`), (snap) => {
+        setDraft(snap.val() || []);
+        setIsDraftHydrated(true);
+      }),
+      onValue(ref(db, `rooms/${roomID}/bans`), (snap) => {
+        setBannedCharacters(snap.val() || []);
+      }),
+      onValue(ref(db, `rooms/${roomID}/bossPick`), (snap) => {
+        setBossPick(snap.val() || []);
+      }),
+      onValue(ref(db, `rooms/${roomID}/banMode`), (snap) => {
+        const val = snap.val();
+        if (val) {
+          setBanMode(val);
+        } else if (isAdmin) {
+          set(ref(db, `rooms/${roomID}/banMode`), "global");
         }
-
-        if (role === "team2") {
-            return team2Slots.some(s => s.index === index);
-        }
-
-        return false;
-    };
-
-    const isSlot2Banned = draft.length > 1;
-    const roomID = searchParams.get("room");
-
-
-    const params = new URLSearchParams(window.location.search);
-
-    const team1 = decodeURIComponent(params.get("team1"));
-    const team2 = decodeURIComponent(params.get("team2"));
-
-
-
-    const [search, setSearch] = useState("");
-
-    const [team1FirstHalf, setTeam1FirstHalf] = useState(0);
-    const [team1SecondHalf, setTeam1SecondHalf] = useState(0);
-    const [team1Deaths, setTeam1Deaths] = useState(0);
-    const [team1Penalty, setTeam1Penalty] = useState(0);
-
-    const [team2FirstHalf, setTeam2FirstHalf] = useState(0);
-    const [team2SecondHalf, setTeam2SecondHalf] = useState(0);
-    const [team2Deaths, setTeam2Deaths] = useState(0);
-    const [team2Penalty, setTeam2Penalty] = useState(0);
-
-    const [timerData, setTimerData] = useState(null);
-    useEffect(() => {
-        const banRef = ref(db, "rooms/" + roomID + "/bans");
-
-        onValue(banRef, (snapshot) => {
-            const data = snapshot.val();
-            setBannedCharacters(data || []);
-        });
-    }, [roomID]);
-
-    const toggleBanCharacter = (character) => {
-
-        if (!isAdmin) return;
-
-        let newBan = [...bannedCharacters];
-
-        const exists = newBan.find(c => c.characterName === character.characterName);
-
-        if (exists) {
-            newBan = newBan.filter(c => c.characterName !== character.characterName);
+      }),
+      onValue(ref(db, `rooms/${roomID}/teamBans`), (snap) => {
+        const data = snap.val();
+        if (data) {
+          setTeamBans({
+            team1: data.team1 || [],
+            team2: data.team2 || [],
+          });
         } else {
-            if (newBan.length >= 2) return; // chỉ 2 ban
-            newBan.push(character);
+          setTeamBans({ team1: [], team2: [] });
         }
-
-        set(ref(db, "rooms/" + roomID + "/bans"), newBan);
-    };
-
-    useEffect(() => {
-
-        const timerRef = ref(db, "rooms/" + roomID + "/timer");
-
-        onValue(timerRef, (snapshot) => {
-
-            const data = snapshot.val();
-
-            if (!data) {
-
-                const defaultTimer = {
-                    activeTeam: "team1",
-                    team1: {
-                        reserve: 600,
-                        penalty: 0
-                    },
-                    team2: {
-                        reserve: 600,
-                        penalty: 0
-                    }
-                };
-
-                set(timerRef, defaultTimer);
-
-            }
-
-        }, { onlyOnce: true });
-
-    }, [roomID]);
-    const formatTime = (sec) => {
-
-        const m = Math.floor(sec / 60);
-        const s = sec % 60;
-
-        return `${m}:${s.toString().padStart(2,"0")}`;
-
-    };
-
-    useEffect(() => {
-
-        const lockRef = ref(db, "rooms/" + roomID + "/locked");
-
-        onValue(lockRef, (snapshot) => {
-
-            const data = snapshot.val();
-
-            if (data === null) {
-                set(lockRef, false);
-            } else {
-                setIsLocked(data);
-            }
-
-        });
-
-    }, [roomID]);
-
-    useEffect(() => {
-
-        const timerRef = ref(db, "rooms/" + roomID + "/timer");
-
-        onValue(timerRef, (snapshot) => {
-
-            const data = snapshot.val();
-
-            if (data) {
-                setTimerData(data);
-            }
-
-        });
-
-    }, [roomID]);
-
-    useEffect(() => {
-
-        if (!isAdmin || !timerData || !isSlot2Banned) return;
-
-        // ❗ nếu draft đã đủ 20 thì dừng timer
-        if (draft.length >= 20) return;
-
-        const timerRef = ref(db, "rooms/" + roomID + "/timer");
-
-        const interval = setInterval(() => {
-
-            // nếu đủ 20 thì dừng luôn
-            if (draft.length >= 20) return;
-
-            let newTimer = {...timerData};
-
-            if (newTimer.activeTeam === "team1") {
-
-                if (newTimer.team1.reserve > 0) {
-                    newTimer.team1.reserve -= 1;
-                } else {
-                    newTimer.team1.penalty += 1;
-                }
-
-            } else {
-
-                if (newTimer.team2.reserve > 0) {
-                    newTimer.team2.reserve -= 1;
-                } else {
-                    newTimer.team2.penalty += 1;
-                }
-
-            }
-
-            set(timerRef, newTimer);
-
-        }, 1000);
-
-        return () => clearInterval(interval);
-
-    }, [timerData, isAdmin, isSlot2Banned, draft.length]);
-
-    useEffect(() => {
-
-        const CHAR_URL = "https://opensheet.elk.sh/1xxdHGKmcdNwWaVKMFCGRpKvFGnPqjVv8pQCvLofQGss/characters";
-        const LC_URL = "https://opensheet.elk.sh/1xxdHGKmcdNwWaVKMFCGRpKvFGnPqjVv8pQCvLofQGss/lightcones";
-
-        const normalize = (data) => {
-            return data.map(item => {
-                let obj = {};
-                Object.keys(item).forEach(key => {
-                    obj[key.trim()] = item[key];
-                });
-                return obj;
-            });
-        };
-
-        const loadData = async () => {
-            try {
-                const [charRes, lcRes] = await Promise.all([
-                    fetch(CHAR_URL),
-                    fetch(LC_URL)
-                ]);
-
-                const charDataRaw = await charRes.json();
-                const lcDataRaw = await lcRes.json();
-
-                if (!Array.isArray(charDataRaw) || !Array.isArray(lcDataRaw)) {
-                    console.error("API lỗi:", charDataRaw, lcDataRaw);
-                    return;
-                }
-
-                setCharacters(normalize(charDataRaw));
-                setLightcones(normalize(lcDataRaw));
-
-            } catch (err) {
-                console.error(err);
-            }
-        };
-
-        loadData();
-
-    }, []);
-
-    // REALTIME FIREBASE
-    useEffect(() => {
-
-        const draftRef = ref(db, "rooms/" + roomID + "/draft");
-
-        const unsubscribe = onValue(draftRef, (snapshot) => {
-            const data = snapshot.val();
-            setDraft(data || []);
-        });
-
-        return () => unsubscribe();
-
-    }, [roomID]);
-
-    useEffect(() => {
-        const bossRef = ref(db, "rooms/" + roomID + "/bossPick");
-
-        onValue(bossRef, (snapshot) => {
-            const data = snapshot.val();
-            setBossPick(data || []);
-        });
-    }, [roomID]);
-    const bosses = [
-        {
-            name: "Flame Reaver",
-            image: "/images/HGTL2.png",
-            showImage: "/images/HGTL.png"
-        },
-        {
-            name: "Graphia",
-            image: "/images/Graphia2.png",
-            showImage: "/images/Graphia.png"
-        },
-        {
-            name: "SparxieCon",
-            image: "/images/SparxieCon2.png",
-            showImage: "/images/SparxieCon.png"
-        }
-    ];
-
-    const toggleBossPick = (boss) => {
-        if (!isAdmin) return;
-
-        let newPick = [...bossPick];
-
-        const exists = newPick.find(b => b.name === boss.name);
-
-        if (exists) {
-            newPick = newPick.filter(b => b.name !== boss.name);
+      }),
+      onValue(ref(db, `rooms/${roomID}/locked`), (snap) => {
+        const val = snap.val();
+        if (val === null) {
+          if (isAdmin) set(ref(db, `rooms/${roomID}/locked`), false);
         } else {
-            if (newPick.length >= 2) return;
-            newPick.push(boss);
+          setIsLocked(Boolean(val));
         }
-
-        set(ref(db, "rooms/" + roomID + "/bossPick"), newPick);
-    };
-    const switchTurn = () => {
-        if (draft.length >= 19) return;
-
-        const nextIndex = draft.length + 1;
-
-        if(nextIndex >= draftOrder.length) return;
-
-        const nextTeam = draftOrder[nextIndex];
-
-        const timerRef = ref(db, "rooms/" + roomID + "/timer");
-
-        set(timerRef,{
-            ...timerData,
-            activeTeam: nextTeam
-        });
-
-    };
-
-    const openLCModal = (index) => {
-
-        if (isLocked) return;
-
-        if (!canEditSlot(index)) return;
-
-        const char = draft[index];
-
-        if (!char) return;
-
-        if (banSlots.includes(index)) return;
-
-        setSelectedSlot(index);
-        setSelectedLC(null);
-        setShowLCModal(true);
-
-    };
-    const changeSuperimposition = (index, value) => {
-
-        if (!canEditSlot(index)) return;
-
-        const newDraft = [...draft];
-
-        newDraft[index].superimposition = value;
-
-        saveDraft(newDraft);
-    };
-    const confirmLC = () => {
-
-        if (selectedSlot === null || !selectedLC) return;
-
-        const newDraft = [...draft];
-
-        if (selectedLC.lightConeName === "none") {
-            newDraft[selectedSlot].lightCone = null;
-            newDraft[selectedSlot].lightConeImage = null;
-            newDraft[selectedSlot].superimposition = null;
+      }),
+      onValue(ref(db, `rooms/${roomID}/timer`), (snap) => {
+        const val = snap.val();
+        if (val) {
+          setTimerData(val);
+        } else if (isAdmin) {
+          set(ref(db, `rooms/${roomID}/timer`), {
+            activeTeam: "team1",
+            paused: false,
+            turnStartedAt: null,
+            team1: { reserve: 600, penalty: 0 },
+            team2: { reserve: 600, penalty: 0 },
+          });
+        }
+      }),
+      onValue(ref(db, `rooms/${roomID}/matchResult`), (snap) => {
+        const val = snap.val();
+        if (val) {
+          setMatchResult({
+            team1: {
+              firstHalf: Number(val.team1?.firstHalf ?? 0),
+              secondHalf: Number(val.team1?.secondHalf ?? 0),
+              deaths: Number(val.team1?.deaths ?? 0),
+              penalty: Number(val.team1?.penalty ?? 0),
+            },
+            team2: {
+              firstHalf: Number(val.team2?.firstHalf ?? 0),
+              secondHalf: Number(val.team2?.secondHalf ?? 0),
+              deaths: Number(val.team2?.deaths ?? 0),
+              penalty: Number(val.team2?.penalty ?? 0),
+            },
+            isFinalized: Boolean(val.isFinalized),
+          });
         } else {
-            newDraft[selectedSlot].lightCone = selectedLC;
-            newDraft[selectedSlot].lightConeImage = selectedLC.imageUrl;
-            newDraft[selectedSlot].superimposition = "S1";
+          setMatchResult(DEFAULT_MATCH_RESULT);
         }
-        saveDraft(newDraft);
-
-        setShowLCModal(false);
-    };
-
-    // SAVE FIREBASE
-    const saveDraft = (data) => {
-        set(ref(db, "rooms/" + roomID + "/draft"), data);
-    };
-
-    // PICK CHARACTER
-    const pickCharacter = (character) => {
-        const nextIndex = draft.length;
-        const isBanPhase = banSlots.includes(nextIndex);
-
-        if (isLocked) return;
-        if (!canPick) return;
-
-        // ❌ không cho trùng
-        if (draft.find(c => c.characterName === character.characterName)) return;
-
-        // ✅ GLOBAL BAN: luôn cấm
-        const isGloballyBanned = bannedCharacters.some(
-            c => c.characterName === character.characterName
-        );
-
-        if (!isBanPhase && isGloballyBanned) return;
-
-        // ✅ TEAM BAN: CHỈ áp dụng ở PICK
-        if (!isBanPhase && banMode === "team") {
-            const isTeamBanned =
-                currentTurn === "team1"
-                    ? (teamBans.team1 || []).some(c => c.characterName === character.characterName)
-                    : (teamBans.team2 || []).some(c => c.characterName === character.characterName);
-
-            if (isTeamBanned) return;
+      }),
+      onValue(ref(db, `rooms/${roomID}/lineup`), (snap) => {
+        const val = snap.val();
+        if (val) {
+          setRawLineup({
+            team1: {
+              node1: Array.isArray(val.team1?.node1) ? val.team1.node1 : [],
+              node2: Array.isArray(val.team1?.node2) ? val.team1.node2 : [],
+            },
+            team2: {
+              node1: Array.isArray(val.team2?.node1) ? val.team2.node1 : [],
+              node2: Array.isArray(val.team2?.node2) ? val.team2.node2 : [],
+            },
+          });
+        } else {
+          setRawLineup(DEFAULT_LINEUP);
         }
-
-        if (draft.length >= 20) return;
-
-        const picked = {
-            characterName: character.characterName,
-            imageFull: character.imageFull,
-            rarity: Number(character.rarity) || 4,
-            pointE0: character.E0,
-            pointE1: character.E1,
-            pointE2: character.E2,
-            pointE3: character.E3,
-            pointE4: character.E4,
-            pointE5: character.E5,
-            pointE6: character.E6,
-            eidolon: "E0"
-        };
-
-        const newDraft = [...draft, picked];
-
-        saveDraft(newDraft);
-        switchTurn();
-    };
-
-//Function đổi Eidolon
-    const changeEidolon = (index, value) => {
-
-        if (!canEditSlot(index)) return;
-
-        const newDraft = [...draft];
-
-        newDraft[index].eidolon = value;
-
-        saveDraft(newDraft);
-    };
-
-
-    // RESET
-    const resetDraft = () => {
-
-        saveDraft([]);
-
-        set(ref(db, "rooms/" + roomID + "/bans"), []);
-        set(ref(db, "rooms/" + roomID + "/bossPick"), []);
-        set(ref(db, "rooms/" + roomID + "/teamBans"), {
-            team1: [],
-            team2: []
-        });
-        set(ref(db, "rooms/" + roomID + "/banMode"), "global");
-        const timerRef = ref(db, "rooms/" + roomID + "/timer");
-
-        set(timerRef,{
-            activeTeam:"team1",
-            team1:{reserve:600,penalty:0},
-            team2:{reserve:600,penalty:0}
-        });
-
-    };
-
-    const toggleLock = () => {
-
-        const lockRef = ref(db, "rooms/" + roomID + "/locked");
-
-        set(lockRef, !isLocked);
-
-    };
-    const filteredCharacters = characters.filter((c) =>
-        c.characterName.toLowerCase().includes(search.toLowerCase())
-    );
-
-    const calculateTeamScore = (slots) => {
-
-        let total = 0;
-
-        slots.forEach((s) => {
-
-            // ❌ bỏ slot ban
-            if (banSlots.includes(s.index)) return;
-
-            const char = draft[s.index];
-
-            if (!char) return;
-
-            const charPoint = char["point" + char.eidolon] || 0;
-
-            const lcPoint =
-                char.lightCone && char.superimposition
-                    ? char.lightCone[char.superimposition] || 0
-                    : 0;
-
-            total += Number(charPoint) + Number(lcPoint);
-
-        });
-
-        return total;
-
-    };
-
-
-
-    // SLOT RENDER
-    const renderSlot = (index) => {
-
-        const char = draft[index];
-
-        if (!char) return null;
-
-        const isBan = banSlots.includes(index);
-
-        const bgColor =
-            char.rarity === 5
-                ? "#e6b741"
-                : "#9b59b6";
-        const point = Number(char["point" + char.eidolon]) || 0;
-        const lcPoint =
-            char.lightCone && char.superimposition
-                ? char.lightCone[char.superimposition] || 0
-                : 0;
-        return (
-            <div
-
-                style={{
-                    width: "100%",
-                    height: "100%",
-                    background: bgColor,
-                    borderRadius: "10px",
-                    overflow: "hidden",
-                    position: "relative",
-                    filter: isBan ? "grayscale(100%) brightness(100%)" : "none"
-                }}
-            >
-                <img
-                    src={char.imageFull}
-                    alt={char.characterName}
-                    style={{
-                        width: "100%",
-                        height: "100%",
-                        objectFit: "cover"
-                    }}
-                />
-                {char.lightConeImage && (
-                    <img
-                        src={char.lightConeImage}
-                        alt="LC"
-                        style={{
-                            position: "absolute",
-                            bottom: "3px",
-                            left: "3px",
-                            width: "50px",
-                            height: "70px",
-                            borderRadius: "5px",
-                            border: "2px solid black"
-                        }}
-                    />
-                )}
-                {char.lightCone && (
-                    <div
-                        style={{
-                            position:"absolute",
-                            bottom:"6px",
-                            right:"6px",
-                            background:"rgba(0,0,0,0.7)",
-                            color:"#ffd700",
-                            fontSize:"13px",
-                            padding:"1px 5px",
-                            borderRadius:"4px",
-                            width:"35px",
-                            textAlign:"center"
-                        }}
-                    >
-                        {lcPoint}
-                    </div>
-                )}
-                {char.lightConeImage && !isBan && (
-                    <select
-                        disabled={isLocked || !canEditSlot(index)}
-                        value={char.superimposition || "S1"}
-                        onClick={(e) => e.stopPropagation()}
-                        onChange={(e) => changeSuperimposition(index, e.target.value)}
-                        style={{
-                            position:"absolute",
-                            bottom:"30px",
-                            right:"5px",
-                            width:"36px",
-                            height:"22px",
-                            fontSize:"12px",
-                            borderRadius:"4px"
-                        }}
-                    >
-                        <option>S1</option>
-                        <option>S2</option>
-                        <option>S3</option>
-                        <option>S4</option>
-                        <option>S5</option>
-                    </select>
-                )}
-                {/* SELECT EIDOLON */}
-                {!isBan && (
-                    <select
-                        disabled={isLocked || !canEditSlot(index)}
-                        value={char.eidolon}
-                        onClick={(e) => e.stopPropagation()}
-                        onChange={(e) => changeEidolon(index, e.target.value)}
-                        style={{
-                            position: "absolute",
-                            top: "2px",
-                            left: "2px",
-                            fontSize: "14px",
-                            borderRadius: "5px",
-                            width: "55px",
-                            height: "24px",
-                            textAlign: "center"
-                        }}
-                    >
-                        <option>E0</option>
-                        <option>E1</option>
-                        <option>E2</option>
-                        <option>E3</option>
-                        <option>E4</option>
-                        <option>E5</option>
-                        <option>E6</option>
-                    </select>
-                )}
-                {/* POINT */}
-                {!isBan && (
-                    <div
-                        style={{
-                            position: "absolute",
-                            bottom: "172.5px",
-                            top: "3px",
-                            right: "4px",
-                            background: "rgba(0,0,0,0.6)",
-                            color: "white",
-                            fontSize: "14px",
-                            padding: "1px 5px",
-                            borderRadius: "4px",
-                            width: "35px",
-                            textAlign: "center"
-                        }}
-                    >
-                        {(point || 0).toFixed(1)}
-                    </div>
-                )}
-            </div>
-        );
-    };
-
-    const banSlots = [0, 1, 6, 7];
-
-    const team1Slots = [
-        {cls: "slot slot-1", index: 0},
-        {cls: "slot-half pick-slot-3", index: 2},
-        {cls: "slot-half pick-slot-6", index: 5},
-        {cls: "slot slot-8", index: 7},
-        {cls: "slot-half pick-slot-10", index: 9},
-        {cls: "slot-half pick-slot-11", index: 10},
-        {cls: "slot-half pick-slot-14", index: 13},
-        {cls: "slot-half pick-slot-15", index: 14},
-        {cls: "slot-half pick-slot-18", index: 17},
-        {cls: "slot-half pick-slot-19", index: 18}
+      }),
+      onValue(ref(db, `rooms/${roomID}/hostShowcaseMode`), (snap) => {
+        setHostShowcaseMode(Boolean(snap.val()));
+      }),
+      onValue(ref(db, `rooms/${roomID}/lineupPrivate`), (snap) => {
+        const val = snap.val();
+        if (val && typeof val === "object") {
+          setRawLineupPrivate({
+            team1: {
+              node1: Array.isArray(val.team1?.node1) ? val.team1.node1 : [],
+              node2: Array.isArray(val.team1?.node2) ? val.team1.node2 : [],
+              slotGear:
+                val.team1?.slotGear && typeof val.team1.slotGear === "object"
+                  ? val.team1.slotGear
+                  : {},
+            },
+            team2: {
+              node1: Array.isArray(val.team2?.node1) ? val.team2.node1 : [],
+              node2: Array.isArray(val.team2?.node2) ? val.team2.node2 : [],
+              slotGear:
+                val.team2?.slotGear && typeof val.team2.slotGear === "object"
+                  ? val.team2.slotGear
+                  : {},
+            },
+          });
+        } else {
+          setRawLineupPrivate(DEFAULT_LINEUP_PRIVATE);
+        }
+      }),
+      onValue(ref(db, `rooms/${roomID}/lineupCommitted`), (snap) => {
+        const val = snap.val();
+        if (val && typeof val === "object") {
+          setLineupCommitted({
+            team1: Boolean(val.team1),
+            team2: Boolean(val.team2),
+          });
+        } else {
+          setLineupCommitted(DEFAULT_LINEUP_COMMITTED);
+        }
+      }),
+      onValue(ref(db, `rooms/${roomID}/stagedPick`), (snap) => {
+        const val = snap.val();
+        setRemoteStagedPick(val && typeof val === "object" ? val : null);
+      }),
     ];
 
-    const team2Slots = [
-        {cls: "slot slot-2", index: 1},
-        {cls: "slot-half pick-slot-4", index: 3},
-        {cls: "slot-half pick-slot-5", index: 4},
-        {cls: "slot slot-7", index: 6},
-        {cls: "slot-half pick-slot-9", index: 8},
-        {cls: "slot-half pick-slot-12", index: 11},
-        {cls: "slot-half pick-slot-13", index: 12},
-        {cls: "slot-half pick-slot-16", index: 15},
-        {cls: "slot-half pick-slot-17", index: 16},
-        {cls: "slot-half pick-slot-20", index: 19}
-    ];
-    const team1Score = calculateTeamScore(team1Slots);
-    const team2Score = calculateTeamScore(team2Slots);
-
-    const team1BasePoint = (team1Score - 30) / 5;
-    const team2BasePoint = (team2Score - 30) / 5;
-
-    const team1Extra =
-        Number(team1FirstHalf) +
-        Number(team1SecondHalf) +
-        Number(team1Deaths) +
-        Number(team1Penalty);
-
-    const team2Extra =
-        Number(team2FirstHalf) +
-        Number(team2SecondHalf) +
-        Number(team2Deaths) +
-        Number(team2Penalty);
-
-    const undoPick = () => {
-
-        if (draft.length === 0) return;
-
-        const newDraft = draft.slice(0,-1);
-
-        saveDraft(newDraft);
-
-        const team = draftOrder[newDraft.length];
-
-        const timerRef = ref(db,"rooms/"+roomID+"/timer");
-
-        set(timerRef,{
-            ...timerData,
-            activeTeam: team
-        });
-
+    return () => {
+      roomMetaUnsubs.forEach((unsub) => {
+        if (typeof unsub === "function") unsub();
+      });
     };
+  }, [roomID, isAdmin]);
 
-    const filteredLC = lightcones.filter(lc =>
-        lc.characterName.toLowerCase().includes(lcSearch.toLowerCase())
-    );
+  useEffect(() => {
+    let cancelled = false;
+    if (!roomID || !urlToken || !roleTokenHashes) {
+      setVerifiedTokenRole("spectator");
+      return undefined;
+    }
+    resolveRoleFromToken(roomID, urlToken, roleTokenHashes).then((resolved) => {
+      if (!cancelled) setVerifiedTokenRole(resolved);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [roomID, urlToken, roleTokenHashes]);
 
-    const team1TotalPoint = team1BasePoint + team1Extra;
-    const team2TotalPoint = team2BasePoint + team2Extra;
-    let winner = null;
+  const expectedRoomSecret = roomPasswordHash || roomLegacyPassword;
+  const isDiscordAllowed = isDiscordUserAllowedInRoom(discordUser, {
+    creatorDiscordId,
+    allowedDiscordIds,
+  });
+  const isPlayerMatchLink =
+    Boolean(urlToken) && (verifiedTokenRole === "team1" || verifiedTokenRole === "team2");
+  const isRoomAuthorized =
+    !expectedRoomSecret ||
+    role === "spectator" ||
+    isDiscordAllowed ||
+    isPlayerMatchLink ||
+    isRoomSessionAuthorized(roomID, expectedRoomSecret);
 
-    if (draft.length >= 20) {
+  useEffect(() => {
+    if (!roomID || !discordUser?.id || !isRoomAuthorized || role === "spectator") {
+      return;
+    }
+    update(ref(db, `rooms/${roomID}/participants/${discordUser.id}`), {
+      id: discordUser.id,
+      displayName: discordUser.displayName,
+      username: discordUser.username,
+      avatarUrl: discordUser.avatarUrl,
+      role,
+      lastSeen: Date.now(),
+    }).catch(() => {});
 
-        if (team1TotalPoint < team2TotalPoint) {
-            winner = team1;
-        }
-        else if (team2TotalPoint < team1TotalPoint) {
-            winner = team2;
-        }
-        else {
-            winner = "DRAW";
-        }
+    if (isPlayerMatchLink && !allowedDiscordIds?.[discordUser.id]) {
+      update(ref(db, `rooms/${roomID}/allowedDiscordIds/${discordUser.id}`), {
+        id: discordUser.id,
+        displayName: discordUser.displayName,
+        username: discordUser.username,
+        avatarUrl: discordUser.avatarUrl,
+        role,
+        addedAt: Date.now(),
+      }).catch(() => {});
+    }
+  }, [roomID, discordUser, isRoomAuthorized, role, isPlayerMatchLink, allowedDiscordIds]);
 
+  // Fallback to matchHistory when viewing a closed archived match as spectator
+  useEffect(() => {
+    if (!roomID || role !== "spectator" || !isDraftHydrated || draft.length > 0) {
+      return undefined;
     }
 
-    const toggleTeamBan = (team, character) => {
+    const unsub = onValue(ref(db, `matchHistory/${roomID}`), (snap) => {
+      const val = snap.val();
+      if (!val) return;
+      if (val.team1Name || val.team2Name) {
+        setRoomTeamNames((prev) => ({
+          team1: val.team1Name ? String(val.team1Name) : prev.team1,
+          team2: val.team2Name ? String(val.team2Name) : prev.team2,
+        }));
+      }
+      if (Array.isArray(val.draft) && val.draft.length > 0) {
+        setDraft(val.draft);
+      }
+      if (Array.isArray(val.bans)) setBannedCharacters(val.bans);
+      if (Array.isArray(val.bossPick)) setBossPick(val.bossPick);
+      if (val.banMode) setBanMode(val.banMode);
+      if (val.teamBans) {
+        setTeamBans({
+          team1: val.teamBans.team1 || [],
+          team2: val.teamBans.team2 || [],
+        });
+      }
+      if (val.lineup) {
+        setRawLineup({
+          team1: {
+            node1: Array.isArray(val.lineup.team1?.node1) ? val.lineup.team1.node1 : [],
+            node2: Array.isArray(val.lineup.team1?.node2) ? val.lineup.team1.node2 : [],
+          },
+          team2: {
+            node1: Array.isArray(val.lineup.team2?.node1) ? val.lineup.team2.node1 : [],
+            node2: Array.isArray(val.lineup.team2?.node2) ? val.lineup.team2.node2 : [],
+          },
+        });
+      }
+      if (val.matchResult) {
+        setMatchResult({
+          team1: {
+            firstHalf: Number(val.matchResult.team1?.firstHalf ?? 0),
+            secondHalf: Number(val.matchResult.team1?.secondHalf ?? 0),
+            deaths: Number(val.matchResult.team1?.deaths ?? 0),
+            penalty: Number(val.matchResult.team1?.penalty ?? 0),
+          },
+          team2: {
+            firstHalf: Number(val.matchResult.team2?.firstHalf ?? 0),
+            secondHalf: Number(val.matchResult.team2?.secondHalf ?? 0),
+            deaths: Number(val.matchResult.team2?.deaths ?? 0),
+            penalty: Number(val.matchResult.team2?.penalty ?? 0),
+          },
+          isFinalized: Boolean(val.matchResult.isFinalized),
+        });
+      }
+      setIsLocked(true);
+    });
 
-        if (!isAdmin) return;
+    return () => unsub();
+  }, [roomID, role, isDraftHydrated, draft.length]);
 
-        let newData = { ...teamBans };
+  // Upgrade legacy timer state (without turnStartedAt) once when clock becomes eligible
+  useEffect(() => {
+    if (!roomID || !isAdmin || !timerData) return;
+    if (isClockEligible && !isLocked && !timerData.paused && !timerData.turnStartedAt) {
+      set(ref(db, `rooms/${roomID}/timer`), {
+        ...timerData,
+        activeTeam: currentTurn || timerData.activeTeam || "team1",
+        paused: false,
+        turnStartedAt: Date.now(),
+      });
+    }
+  }, [roomID, isAdmin, timerData, isClockEligible, isLocked, currentTurn]);
 
-        const exists = newData[team].find(
-            c => c.characterName === character.characterName
-        );
+  // Fast O(1) lookup sets
+  const pickedSet = useMemo(
+    () => new Set(draft.map((c) => c?.characterName).filter(Boolean)),
+    [draft]
+  );
+  const draftBanSet = useMemo(() => {
+    const setObj = new Set();
+    draft.forEach((c, idx) => {
+      if (c?.characterName && BAN_SLOTS_SET.has(idx)) {
+        setObj.add(c.characterName);
+      }
+    });
+    return setObj;
+  }, [draft]);
+  const draftPickSet = useMemo(() => {
+    const setObj = new Set();
+    draft.forEach((c, idx) => {
+      if (c?.characterName && !BAN_SLOTS_SET.has(idx)) {
+        setObj.add(c.characterName);
+      }
+    });
+    return setObj;
+  }, [draft]);
+  const globalBanSet = useMemo(
+    () => new Set(bannedCharacters.map((c) => c?.characterName).filter(Boolean)),
+    [bannedCharacters]
+  );
+  const team1BanSet = useMemo(
+    () => new Set((teamBans.team1 || []).map((c) => c?.characterName).filter(Boolean)),
+    [teamBans.team1]
+  );
+  const team2BanSet = useMemo(
+    () => new Set((teamBans.team2 || []).map((c) => c?.characterName).filter(Boolean)),
+    [teamBans.team2]
+  );
 
-        if (exists) {
-            newData[team] = newData[team].filter(
-                c => c.characterName !== character.characterName
-            );
-        } else {
-            if (newData[team].length >= 2) return;
-            newData[team].push(character);
-        }
+  const isCharBannedForCurrentTurn = useCallback(
+    (charName) => {
+      if (globalBanSet.has(charName)) return !isCurrentTurnBan;
+      if (!isCurrentTurnBan && banMode === "team") {
+        return currentTurn === "team1"
+          ? team1BanSet.has(charName)
+          : team2BanSet.has(charName);
+      }
+      return false;
+    },
+    [globalBanSet, isCurrentTurnBan, banMode, currentTurn, team1BanSet, team2BanSet]
+  );
 
-        // 🔥 SAVE FIREBASE
-        set(ref(db, "rooms/" + roomID + "/teamBans"), newData);
+  // Clear staged character whenever turn changes, draft locks, or character becomes invalid
+  useEffect(() => {
+    if (!stagedChar) return;
+    if (
+      !canPick ||
+      pickedSet.has(stagedChar.characterName) ||
+      isCharBannedForCurrentTurn(stagedChar.characterName)
+    ) {
+      setStagedChar(null);
+    }
+  }, [stagedChar, canPick, pickedSet, isCharBannedForCurrentTurn, nextPickIndex]);
+
+  // Global Escape shortcut for modals & staged character
+  useEffect(() => {
+    const onKeyDown = (e) => {
+      if (e.key !== "Escape") return;
+      if (confirmDialog) {
+        setConfirmDialog(null);
+      } else if (showLCModal) {
+        setShowLCModal(false);
+      } else if (showBanModal) {
+        setShowBanModal(false);
+      } else if (showBossModal) {
+        setShowBossModal(false);
+      } else if (showBanModeModal) {
+        setShowBanModeModal(false);
+      } else if (stagedChar) {
+        setStagedChar(null);
+      }
     };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [
+    confirmDialog,
+    showLCModal,
+    showBanModal,
+    showBossModal,
+    showBanModeModal,
+    stagedChar,
+  ]);
 
-    useEffect(() => {
-        const teamBanRef = ref(db, "rooms/" + roomID + "/teamBans");
+  const saveDraft = useCallback(
+    (newDraft) => {
+      if (!roomID) return;
+      set(ref(db, `rooms/${roomID}/draft`), newDraft);
+    },
+    [roomID]
+  );
 
-        onValue(teamBanRef, (snapshot) => {
-            const data = snapshot.val();
+  const commitCharacterPick = useCallback(
+    (character) => {
+      if (!roomID || !character || !canPick) return;
+      if (draft.length >= DRAFT_ORDER.length) return;
+      if (pickedSet.has(character.characterName)) return;
+      if (isCharBannedForCurrentTurn(character.characterName)) return;
 
-            if (data) {
-                setTeamBans({
-                    team1: data.team1 || [],
-                    team2: data.team2 || []
-                });
-            } else {
-                setTeamBans({ team1: [], team2: [] });
-            }
+      const picked = {
+        characterName: character.characterName,
+        imageFull: character.imageFull,
+        rarity: Number(character.rarity) || 4,
+        pointE0: Number(character.E0 ?? 0),
+        pointE1: Number(character.E1 ?? 0),
+        pointE2: Number(character.E2 ?? 0),
+        pointE3: Number(character.E3 ?? 0),
+        pointE4: Number(character.E4 ?? 0),
+        pointE5: Number(character.E5 ?? 0),
+        pointE6: Number(character.E6 ?? 0),
+        eidolon: "E0",
+      };
+
+      const newDraft = [...draft, picked];
+      const newLen = newDraft.length;
+      const now = Date.now();
+      const settled = settleTimerSnapshot(timerData, now);
+
+      saveDraft(newDraft);
+      setStagedChar(null);
+      remove(ref(db, `rooms/${roomID}/stagedPick`)).catch(() => {});
+
+      if (newLen >= DRAFT_ORDER.length) {
+        set(ref(db, `rooms/${roomID}/timer`), {
+          ...settled,
+          activeTeam: DRAFT_ORDER[DRAFT_ORDER.length - 1],
+          paused: false,
+          turnStartedAt: null,
         });
-    }, [roomID]);
-
-    useEffect(() => {
-        const teamBanRef = ref(db, "rooms/" + roomID + "/teamBans");
-
-        onValue(teamBanRef, (snapshot) => {
-            const data = snapshot.val();
-
-            if (data) {
-                setTeamBans({
-                    team1: data.team1 || [],
-                    team2: data.team2 || []
-                });
-            } else {
-                // 👇 INIT luôn trên firebase
-                const defaultData = { team1: [], team2: [] };
-                set(teamBanRef, defaultData);
-                setTeamBans(defaultData);
-            }
+        set(ref(db, `rooms/${roomID}/hostShowcaseMode`), true);
+      } else {
+        const nextTeam = DRAFT_ORDER[newLen];
+        const nextClockRuns =
+          newLen >= CLOCK_START_INDEX && !isLocked && !settled.paused;
+        set(ref(db, `rooms/${roomID}/timer`), {
+          ...settled,
+          activeTeam: nextTeam,
+          turnStartedAt: nextClockRuns ? now : null,
         });
-    }, [roomID]);
-
-    useEffect(() => {
-        const banModeRef = ref(db, "rooms/" + roomID + "/banMode");
-
-        onValue(banModeRef, (snapshot) => {
-            const data = snapshot.val();
-
-            if (data) {
-                setBanMode(data);
-            } else {
-                set(banModeRef, "global");
-                setBanMode("global");
-            }
-        });
-    }, [roomID]);
-    return (
-        <div>
-            {/* toàn bộ code draft của bạn */}
-            {showBanModeModal && (
-                <div className="lc-modal" onClick={() => setShowBanModeModal(false)}>
-                    <div className="lc-box" onClick={(e) => e.stopPropagation()}>
-
-                        <h3>Select Ban Mode</h3>
-
-                        <div className="lc-buttons">
-
-                            <button
-                                onClick={() => {
-                                    set(ref(db, "rooms/" + roomID + "/banMode"), "global");
-                                    setShowBanModeModal(false);
-                                    setShowBanModal(true);
-                                }}
-                            >
-                                Global Ban (2 bans chung)
-                            </button>
-
-                            <button
-                                onClick={() => {
-                                    set(ref(db, "rooms/" + roomID + "/banMode"), "team");
-                                    setShowBanModeModal(false);
-                                    setShowBanModal(true);
-                                }}
-                            >
-                                Team Ban (mỗi team 2 bans)
-                            </button>
-
-                        </div>
-
-                    </div>
-                </div>
-            )}
-            {showBossModal && (
-                <div className="lc-modal" onClick={() => setShowBossModal(false)}>
-                    <div className="lc-box" onClick={(e) => e.stopPropagation()}>
-
-                        <h3>Select 2 Boss</h3>
-
-                        <div className="boss-grid">
-                            {bosses.map((b, i) => {
-                                const isActive = bossPick.some(x => x.name === b.name);
-
-                                return (
-                                    <div
-                                        key={i}
-                                        className={`boss-tile ${isActive ? "active" : ""}`}
-                                        onClick={() => toggleBossPick(b)}
-                                    >
-                                        <div className="boss-image">
-                                            <img src={b.image} />
-                                            <span className="boss-name">{b.name}</span>
-                                        </div>
-                                    </div>
-                                );
-                            })}
-                        </div>
-
-                        <div className="lc-buttons">
-                            <button onClick={() => setShowBossModal(false)}>
-                                Close
-                            </button>
-                        </div>
-
-                    </div>
-                </div>
-            )}
-            {showBanModal && (
-                <div className="lc-modal" onClick={() => setShowBanModal(false)}>
-
-                    <div className="lc-box" onClick={(e) => e.stopPropagation()}>
-
-                        {banMode === "global" && (
-                            <>
-                                <h3>Select 2 Banned Characters</h3>
-
-                                <div className="lc-grid">
-
-                                    {characters.map((c, i) => {
-
-                                        const isActive = bannedCharacters.some(
-                                            b => b.characterName === c.characterName
-                                        );
-
-                                        return (
-                                            <div
-                                                key={i}
-                                                className={`lc-tile ${isActive ? "active" : ""}`}
-                                                onClick={() => toggleBanCharacter(c)}
-                                                style={{
-                                                    opacity: isActive || bannedCharacters.length < 2 ? 1 : 0.3
-                                                }}
-                                            >
-                                                <img src={c.imageIcon}/>
-                                                <p>{c.characterName}</p>
-                                            </div>
-                                        );
-                                    })}
-
-                                </div>
-                            </>
-                        )}
-
-                        {banMode === "team" && (
-                            <>
-                                <h3>Team 1 Ban</h3>
-
-                                <div className="lc-grid">
-                                    {characters.map((c, i) => {
-
-                                        const isActive = (teamBans.team1 || []).some(
-                                            b => b.characterName === c.characterName
-                                        )|| false;
-
-                                        return (
-                                            <div
-                                                key={i}
-                                                className={`lc-tile ${isActive ? "active" : ""}`}
-                                                onClick={() => toggleTeamBan("team1", c)}
-                                                style={{
-                                                    opacity: isActive || (teamBans.team1 || []).length < 2 ? 1 : 0.3,
-                                                    pointerEvents:
-                                                        isAdmin || viewerTeam === "team1"
-                                                            ? "auto"
-                                                            : "none"
-                                                }}
-                                            >
-                                                <img src={c.imageIcon}/>
-                                                <p>{c.characterName}</p>
-                                            </div>
-                                        );
-                                    })}
-                                </div>
-
-                                <h3>Team 2 Ban</h3>
-
-                                <div className="lc-grid">
-                                    {characters.map((c, i) => {
-
-                                        const isActive = (teamBans.team2 || []).some(
-                                            b => b.characterName === c.characterName
-                                        ) || false;
-
-                                        return (
-                                            <div
-                                                key={i}
-                                                className={`lc-tile ${isActive ? "active" : ""}`}
-                                                onClick={() => toggleTeamBan("team2", c)}
-                                                style={{
-                                                    opacity: isActive || (teamBans.team2 || []).length < 2 ? 1 : 0.3,
-                                                    pointerEvents:
-                                                        isAdmin || viewerTeam === "team2"
-                                                            ? "auto"
-                                                            : "none"
-                                                }}
-                                            >
-                                                <img src={c.imageIcon}/>
-                                                <p>{c.characterName}</p>
-                                            </div>
-                                        );
-                                    })}
-                                </div>
-                            </>
-                        )}
-
-                        {/* ✅ nút Close đặt ngoài để dùng chung */}
-                        <div className="lc-buttons">
-                            <button onClick={() => setShowBanModal(false)}>
-                                Close
-                            </button>
-                        </div>
-
-                    </div>
-                </div>
-            )}
-            {showLCModal && (
-
-                <div
-                    className="lc-modal"
-                    onClick={() => setShowLCModal(false)}   // click ngoài sẽ đóng
-                >
-
-                    <div
-                        className="lc-box"
-                        onClick={(e) => e.stopPropagation()} // ngăn click bên trong đóng
-                    >
-
-                        <h3>Select Lightcone</h3>
-                        <input
-                            className="lc-search"
-                            placeholder="Search lightcone..."
-                            value={lcSearch}
-                            onChange={(e) => setLcSearch(e.target.value)}
-                        />
-                        <div className="lc-grid">
-                            <div
-                                className={`lc-tile blank ${selectedLC?.lightConeName === "none" ? "active" : ""}`}
-                                onClick={() => setSelectedLC({ lightConeName: "none", imageUrl: "" })}
-                            >
-                                <p>None</p>
-                            </div>
-                            {filteredLC.map((lc, i) => (
-
-                                <div
-                                    key={i}
-                                    className={`lc-tile ${selectedLC?.lightConeName === lc.lightConeName ? "active" : ""}`}
-                                    onClick={() => setSelectedLC(lc)}
-                                >
-
-                                    <img src={lc.imageUrl} />
-
-                                    <p>{lc.characterName}</p>
-
-                                </div>
-
-                            ))}
-
-                        </div>
-
-                        <div className="lc-buttons">
-
-                            <button onClick={() => setShowLCModal(false)}>
-                                Cancel
-                            </button>
-
-                            <button onClick={confirmLC}>
-                                Confirm
-                            </button>
-
-                        </div>
-
-                    </div>
-
-                </div>
-
-            )}
-            <div className="draft-page">
-                <div className="draft-container">
-
-                {/* TEAM 1 SCORE */}
-                <div className="team-section">
-
-                    <div className="score-panel">
-
-                        <h2>{team1}</h2>
-
-                        <p>Total cost:
-                            <span>{team1Score.toFixed(1)}</span>
-                        </p>
-
-                        <label>First Half Cycle:</label>
-                        <input
-                            type="number"
-                            value={team1FirstHalf}
-                            onChange={(e)=>setTeam1FirstHalf(e.target.value)}
-                        />
-
-                        <label>Second Half Cycle:</label>
-                        <input
-                            type="number"
-                            value={team1SecondHalf}
-                            onChange={(e)=>setTeam1SecondHalf(e.target.value)}
-                        />
-
-                        <label>Deaths:</label>
-                        <input
-                            type="number"
-                            value={team1Deaths}
-                            onChange={(e)=>setTeam1Deaths(e.target.value)}
-                        />
-
-                        <label>Time penalty:</label>
-                        <input
-                            type="number"
-                            value={team1Penalty}
-                            onChange={(e)=>setTeam1Penalty(e.target.value)}
-                        />
-
-                        <p>Total Point:
-                            <span>{team1TotalPoint.toFixed(4)}</span>
-                        </p>
-
-                    </div>
-
-                </div>
-
-
-                {/* CENTER PICK AREA */}
-
-                <div className="team-slots-center">
-
-                    {/* TEAM 1 SLOT */}
-
-                    <div className="team-col">
-
-                        <div className="team-top-row">
-
-                            <div className={`team-header blue ${timerData?.activeTeam === "team1"?"active-turn":""}`}>
-                                {team1}
-                            </div>
-                            {banMode === "team" && (
-                                <div className="team-ban-row">
-                                    {[0,1].map((slot) => {
-
-                                        const c = (teamBans.team1 || [])[slot];
-
-                                        return (
-                                            <div key={slot} className="ban-card">
-                                                {c ? (
-                                                    <>
-                                                        <img src={c.imageIcon}/>
-                                                        <div className="ban-overlay">BAN</div>
-                                                    </>
-                                                ) : (
-                                                    <div className="ban-placeholder">?</div>
-                                                )}
-                                            </div>
-                                        );
-                                    })}
-                                </div>
-                                )}
-                            <div className="team-times">
-
-
-                                <div className="time-box">
-                                    <div className="label">Reserve</div>
-                                    <div className="value">
-                                        {formatTime(timerData?.team1?.reserve ?? 0)}
-                                    </div>
-                                </div>
-
-                                <div className="time-box">
-                                    <div className="label">Penalty</div>
-                                    <div className="value">
-                                        {formatTime(timerData?.team1?.penalty ?? 0)}
-                                    </div>
-                                </div>
-
-                            </div>
-
-                        </div>
-
-                        <div className="team-slots">
-                            <div className="slot-row">
-
-                                {team1Slots.map((s, i) => (
-                                    <div
-                                        key={i}
-                                        className={`${s.cls} ${nextPickIndex === s.index ? "blink-slot" : ""}`}
-                                        onClick={() => openLCModal(s.index)}
-                                    >
-                                        {renderSlot(s.index)}
-                                    </div>
-                                ))}
-
-                            </div>
-                        </div>
-
-                    </div>
-
-                    <div className="top-center-row">
-
-                        <div className="boss-container">
-                            <div className="boss-list">
-
-                                {[0,1].map((slot) => {
-                                    const b = bossPick[slot];
-
-                                    return (
-                                        <div key={slot} className="boss-card">
-                                            {b ? (
-                                                <>
-                                                    <img src={b.showImage || b.image} />
-                                                    <div className="boss-label">BOSS</div>
-                                                </>
-                                            ) : (
-                                                <div className="boss-placeholder">?</div>
-                                            )}
-                                        </div>
-                                    );
-                                })}
-
-                            </div>
-                        </div>
-
-                        {/* WINNER */}
-                        <div className="winner-container">
-                            <div className="winner">
-                                <div className="label" style={{fontSize:"28px", fontWeight:"bold"}}>
-                                    {winner && (
-                                        winner === "DRAW"
-                                            ? "DRAW"
-                                            : `${winner} WIN!`
-                                    )}
-                                </div>
-                            </div>
-                        </div>
-                        {/* BAN */}
-                        {banMode === "global" && (
-                            <div className="ban-container">
-                                <div className="ban-list">
-
-                                    {[0,1].map((slot) => {
-
-                                        const c = bannedCharacters[slot];
-
-                                        return (
-                                            <div key={slot} className="ban-card">
-
-                                                {c ? (
-                                                    <>
-                                                        <img src={c.imageIcon} />
-                                                        <div className="ban-overlay">BAN</div>
-                                                    </>
-                                                ) : (
-                                                    <div className="ban-placeholder">?</div>
-                                                )}
-
-                                            </div>
-                                        );
-                                    })}
-
-                                </div>
-                            </div>
-                        )}
-                    </div>
-
-
-                    {/* TEAM 2 SLOT */}
-
-                    <div className="team-col">
-
-                        <div className="team-top-row">
-
-                            <div className={`team-header red ${timerData?.activeTeam === "team2"?"active-turn":""}`}>
-                                {team2}
-                            </div>
-                            {banMode === "team" && (
-                                <div className="team-ban-row">
-                                    {[0,1].map((slot) => {
-
-                                        const c = (teamBans.team2 || [])[slot];
-
-                                        return (
-                                            <div key={slot} className="ban-card">
-                                                {c ? (
-                                                    <>
-                                                        <img src={c.imageIcon}/>
-                                                        <div className="ban-overlay">BAN</div>
-                                                    </>
-                                                ) : (
-                                                    <div className="ban-placeholder">?</div>
-                                                )}
-                                            </div>
-                                        );
-                                    })}
-                                </div>
-                                )}
-                            <div className="team-times">
-
-                                <div className="time-box">
-                                    <div className="label">Reserve</div>
-                                    <div className="value">
-                                        {formatTime(timerData?.team2?.reserve ?? 0)}
-                                    </div>
-                                </div>
-
-                                <div className="time-box">
-                                    <div className="label">Penalty</div>
-                                    <div className="value">
-                                        {formatTime(timerData?.team2?.penalty ?? 0)}
-                                    </div>
-                                </div>
-
-                            </div>
-
-                        </div>
-
-                        <div className="team-slots">
-                            <div className="slot-row">
-
-                                {team2Slots.map((s, i) => (
-                                    <div
-                                        key={i}
-                                        className={`${s.cls} ${nextPickIndex === s.index ? "blink-slot" : ""}`}
-                                        onClick={() => openLCModal(s.index)}
-                                    >
-                                        {renderSlot(s.index)}
-                                    </div>
-                                ))}
-
-                            </div>
-                        </div>
-
-                    </div>
-
-                </div>
-
-
-                {/* TEAM 2 SCORE */}
-
-                <div className="team-section">
-
-                    <div className="score-panel">
-
-                        <h2>{team2}</h2>
-
-                        <p>Total cost:
-                            <span>{team2Score.toFixed(1)}</span>
-                        </p>
-
-                        <label>First Half Cycle:</label>
-                        <input
-                            type="number"
-                            value={team2FirstHalf}
-                            onChange={(e)=>setTeam2FirstHalf(e.target.value)}
-                        />
-
-                        <label>Second Half Cycle:</label>
-                        <input
-                            type="number"
-                            value={team2SecondHalf}
-                            onChange={(e)=>setTeam2SecondHalf(e.target.value)}
-                        />
-
-                        <label>Deaths:</label>
-                        <input
-                            type="number"
-                            value={team2Deaths}
-                            onChange={(e)=>setTeam2Deaths(e.target.value)}
-                        />
-
-                        <label>Time penalty:</label>
-                        <input
-                            type="number"
-                            value={team2Penalty}
-                            onChange={(e)=>setTeam2Penalty(e.target.value)}
-                        />
-
-                        <p>Total Point:
-                            <span>{team2TotalPoint.toFixed(4)}</span>
-                        </p>
-
-                    </div>
-
-                </div>
-
-            </div>
-            </div>
-
-            {/* CHARACTER GRID */}
-
-            <div className="grid-wrap">
-
-                <div className="search-container">
-
-                    <input
-                        className="search-bar"
-                        placeholder="Search characters"
-                        value={search}
-                        onChange={(e) => setSearch(e.target.value)}
-                    />
-
-                    <div className="button-group">
-
-                        {isAdmin && (
-                            <button
-                                className="custom-btn"
-                                onClick={toggleLock}
-                                style={{
-                                    background: isLocked ? "#e74c3c" : "#2ecc71"
-                                }}
-                            >
-                                {isLocked ? "Unlock Draft" : "Lock Draft"}
-                            </button>
-                        )}
-                        {isAdmin && (
-                            <button
-                                className="custom-btn btn-undo"
-                                onClick={undoPick}
-                            >
-                                Undo
-                            </button>
-                        )}
-
-                        {isAdmin && (
-                            <button
-                                className="custom-btn btn-reset"
-                                onClick={resetDraft}
-                            >
-                                Reset
-                            </button>
-                        )}
-                        {isAdmin && (
-                            <button
-                                className="custom-btn"
-                                onClick={closeDraft}
-                                style={{
-                                    background:"#2c3e50",
-                                    color:"white"
-                                }}
-                            >
-                                Close Draft
-                            </button>
-                        )}
-                        {isAdmin && (
-                            <button
-                                className="custom-btn"
-                                onClick={() => setShowBanModeModal(true)}
-                                style={{background:"#8e44ad"}}
-                            >
-                                Ban Character
-                            </button>
-                        )}
-                        {isAdmin && (
-                            <button
-                                className="custom-btn"
-                                onClick={() => setShowBossModal(true)}
-                                style={{ background: "#c0392b" }}
-                            >
-                                Select Boss
-                            </button>
-                        )}
-
-                    </div>
-
-                </div>
-
-
-                {/* GRID */}
-
-                <div className="grid">
-
-                    {filteredCharacters.map((character, index) => {
-
-                        const isPicked = draft.some(
-                            c => c.characterName === character.characterName
-                        );
-
-                        const isGloballyBanned = bannedCharacters.some(
-                            c => c.characterName === character.characterName
-                        );
-
-
-                        const nextIndex = draft.length;
-                        const isBanPhase = banSlots.includes(nextIndex);
-
-                        const isTeamBanned =
-                            currentTurn === "team1"
-                                ? (teamBans.team1 || []).some(c => c.characterName === character.characterName)
-                                : (teamBans.team2 || []).some(c => c.characterName === character.characterName);
-
-                        const isBanned =
-                            isGloballyBanned ||
-                            (!isBanPhase && banMode === "team" && isTeamBanned);
-
-                        return (
-
-                            <div
-                                key={index}
-                                className="tile"
-                                onClick={() => {
-                                    if (isPicked || isBanned || !canPick) return;
-                                    pickCharacter(character);
-                                }}
-                                style={{
-                                    background: Number(character.rarity) === 5 ? "#e6b741" : "#9b59b6",
-                                    opacity: (isPicked || isBanned || !canPick) ? 0.35 : 1,
-                                    pointerEvents: (isPicked || isBanned || !canPick) ? "none" : "auto",
-                                    filter: (isPicked || isBanned) ? "grayscale(100%) brightness(100%)" : "none"
-                                }}
-                            >
-
-                                <img
-                                    src={character.imageIcon}
-                                    alt={character.characterName}
-                                />
-
-                            </div>
-
-                        );
-
-                    })}
-
-                </div>
-
-            </div>
-
-        </div>
+      }
+    },
+    [
+      roomID,
+      canPick,
+      draft,
+      pickedSet,
+      isCharBannedForCurrentTurn,
+      timerData,
+      saveDraft,
+      isLocked,
+    ]
+  );
+
+  const handleStageCharacter = useCallback(
+    (character) => {
+      if (!canPick) return;
+      setStagedChar((prev) => {
+        const next = prev?.characterName === character.characterName ? null : character;
+        if (roomID) {
+          if (next) {
+            set(ref(db, `rooms/${roomID}/stagedPick`), {
+              characterName: next.characterName,
+              imageIcon: next.imageIcon || "",
+              imageFull: next.imageFull || "",
+              rarity: Number(next.rarity) === 5 ? 5 : 4,
+              team: currentTurn,
+              isBan: isCurrentTurnBan,
+              turnIndex: nextPickIndex,
+            }).catch(() => {});
+          } else {
+            remove(ref(db, `rooms/${roomID}/stagedPick`)).catch(() => {});
+          }
+        }
+        return next;
+      });
+    },
+    [canPick, roomID, currentTurn, isCurrentTurnBan, nextPickIndex]
+  );
+
+  useEffect(() => {
+    if (!roomID || !canPick) return;
+    if (!stagedChar) {
+      remove(ref(db, `rooms/${roomID}/stagedPick`)).catch(() => {});
+    }
+  }, [roomID, canPick, stagedChar]);
+
+  const togglePauseClock = () => {
+    if (!isAdmin || !roomID || !timerData) return;
+    const now = Date.now();
+    const settled = settleTimerSnapshot(timerData, now);
+    const nextPaused = !settled.paused;
+    set(ref(db, `rooms/${roomID}/timer`), {
+      ...settled,
+      activeTeam: currentTurn || settled.activeTeam,
+      paused: nextPaused,
+      turnStartedAt: !nextPaused && isClockEligible && !isLocked ? now : null,
+    });
+  };
+
+  const toggleLock = () => {
+    if (!isAdmin || !roomID) return;
+    const nextLocked = !isLocked;
+    set(ref(db, `rooms/${roomID}/locked`), nextLocked);
+    if (timerData) {
+      const now = Date.now();
+      const settled = settleTimerSnapshot(timerData, now);
+      set(ref(db, `rooms/${roomID}/timer`), {
+        ...settled,
+        activeTeam: currentTurn || settled.activeTeam,
+        turnStartedAt: !nextLocked && !settled.paused && isClockEligible ? now : null,
+      });
+    }
+  };
+
+  const updateTeamLineup = useCallback(
+    (teamKey, nextTeamLineup) => {
+      if (!roomID || !canEditTeamLineup(teamKey)) return;
+      const sanitized = sanitizeTeamLineup(
+        nextTeamLineup,
+        teamKey === "team1" ? TEAM1_PICK_SET : TEAM2_PICK_SET,
+        draft.length
+      );
+      if (role === teamKey && !lineupCommitted[teamKey]) {
+        update(ref(db, `rooms/${roomID}/lineupPrivate/${teamKey}`), sanitized);
+      } else {
+        set(ref(db, `rooms/${roomID}/lineup/${teamKey}`), sanitized);
+      }
+    },
+    [roomID, canEditTeamLineup, draft.length, role, lineupCommitted]
+  );
+
+  const commitTeamLineup = useCallback(
+    (teamKey) => {
+      if (!roomID || isLocked) return;
+      if (!isAdmin && role !== teamKey) return;
+      const pickSet = teamKey === "team1" ? TEAM1_PICK_SET : TEAM2_PICK_SET;
+      const priv = rawLineupPrivate[teamKey] || { node1: [], node2: [], slotGear: {} };
+      const sanitized = sanitizeTeamLineup(priv, pickSet, draft.length);
+
+      const newDraft = [...draft];
+      const slotGear = priv.slotGear || {};
+      Object.entries(slotGear).forEach(([idxStr, gear]) => {
+        const idx = Number(idxStr);
+        if (!pickSet.has(idx) || !newDraft[idx] || !gear) return;
+        const removed = gear.hasLightCone === false;
+        newDraft[idx] = {
+          ...newDraft[idx],
+          eidolon: gear.eidolon || newDraft[idx].eidolon || "E0",
+          lightCone: removed
+            ? null
+            : gear.lightCone !== undefined
+            ? gear.lightCone
+            : newDraft[idx].lightCone ?? null,
+          lightConeImage: removed
+            ? null
+            : gear.lightConeImage !== undefined
+            ? gear.lightConeImage
+            : newDraft[idx].lightConeImage ?? null,
+          superimposition: removed
+            ? null
+            : gear.superimposition !== undefined
+            ? gear.superimposition
+            : newDraft[idx].superimposition ?? null,
+        };
+      });
+
+      saveDraft(newDraft);
+      set(ref(db, `rooms/${roomID}/lineup/${teamKey}`), sanitized);
+      set(ref(db, `rooms/${roomID}/lineupCommitted/${teamKey}`), true);
+    },
+    [roomID, isLocked, isAdmin, role, rawLineupPrivate, draft, saveDraft]
+  );
+
+  const uncommitTeamLineup = useCallback(
+    (teamKey) => {
+      if (!roomID || isLocked || !isAdmin) return;
+      const pickSet = teamKey === "team1" ? TEAM1_PICK_SET : TEAM2_PICK_SET;
+      const pub = sanitizeTeamLineup(rawLineup[teamKey], pickSet, draft.length);
+      const slotGear = {};
+      pickSet.forEach((idx) => {
+        const c = draft[idx];
+        if (!c) return;
+        slotGear[idx] = {
+          eidolon: c.eidolon || "E0",
+          hasLightCone: Boolean(c.lightCone),
+          lightCone: c.lightCone || null,
+          lightConeImage: c.lightConeImage || null,
+          superimposition: c.superimposition || null,
+        };
+      });
+      set(ref(db, `rooms/${roomID}/lineupPrivate/${teamKey}`), {
+        ...pub,
+        slotGear,
+      });
+      set(ref(db, `rooms/${roomID}/lineupCommitted/${teamKey}`), false);
+    },
+    [roomID, isLocked, isAdmin, rawLineup, draft]
+  );
+
+  const toggleHostShowcaseMode = useCallback(() => {
+    if (!isAdmin || !roomID || !isDraftComplete) return;
+    set(ref(db, `rooms/${roomID}/hostShowcaseMode`), !hostShowcaseMode);
+  }, [isAdmin, roomID, isDraftComplete, hostShowcaseMode]);
+
+  const undoPick = () => {
+    if (!isAdmin || !roomID || draft.length === 0) return;
+    const newDraft = draft.slice(0, -1);
+    const nextTeam = DRAFT_ORDER[newDraft.length] || "team1";
+    const now = Date.now();
+    const settled = settleTimerSnapshot(timerData, now);
+
+    saveDraft(newDraft);
+    setStagedChar(null);
+    remove(ref(db, `rooms/${roomID}/stagedPick`)).catch(() => {});
+    setTeamPeekBanPick(false);
+    if (hostShowcaseMode) {
+      set(ref(db, `rooms/${roomID}/hostShowcaseMode`), false);
+    }
+    set(ref(db, `rooms/${roomID}/timer`), {
+      ...settled,
+      activeTeam: nextTeam,
+      turnStartedAt:
+        newDraft.length >= CLOCK_START_INDEX && !isLocked && !settled.paused
+          ? now
+          : null,
+    });
+  };
+
+  const executeResetRoom = () => {
+    if (!isAdmin || !roomID) return;
+    saveDraft([]);
+    setStagedChar(null);
+    remove(ref(db, `rooms/${roomID}/stagedPick`)).catch(() => {});
+    setTeamPeekBanPick(false);
+    set(ref(db, `rooms/${roomID}/bans`), []);
+    set(ref(db, `rooms/${roomID}/bossPick`), []);
+    set(ref(db, `rooms/${roomID}/teamBans`), { team1: [], team2: [] });
+    set(ref(db, `rooms/${roomID}/banMode`), "global");
+    set(ref(db, `rooms/${roomID}/locked`), false);
+    set(ref(db, `rooms/${roomID}/matchResult`), DEFAULT_MATCH_RESULT);
+    set(ref(db, `rooms/${roomID}/lineup`), DEFAULT_LINEUP);
+    set(ref(db, `rooms/${roomID}/lineupPrivate`), DEFAULT_LINEUP_PRIVATE);
+    set(ref(db, `rooms/${roomID}/lineupCommitted`), DEFAULT_LINEUP_COMMITTED);
+    set(ref(db, `rooms/${roomID}/hostShowcaseMode`), false);
+    set(ref(db, `rooms/${roomID}/timer`), {
+      activeTeam: "team1",
+      paused: false,
+      turnStartedAt: null,
+      team1: { reserve: 600, penalty: 0 },
+      team2: { reserve: 600, penalty: 0 },
+    });
+    setConfirmDialog(null);
+  };
+
+  const executeCloseRoom = () => {
+    if (!isAdmin || !roomID) return;
+    remove(ref(db, `rooms/${roomID}`));
+    setConfirmDialog(null);
+    navigate("/");
+  };
+
+  const toggleBossPick = (boss) => {
+    if (!isAdmin || !roomID) return;
+    const exists = bossPick.some((b) => b.name === boss.name);
+    let newPick = [...bossPick];
+    if (exists) {
+      newPick = newPick.filter((b) => b.name !== boss.name);
+    } else {
+      if (newPick.length >= 2) return;
+      newPick.push(boss);
+    }
+    set(ref(db, `rooms/${roomID}/bossPick`), newPick);
+  };
+
+  const toggleGlobalBan = (character) => {
+    if (!isAdmin || !roomID) return;
+    const exists = bannedCharacters.some(
+      (c) => c.characterName === character.characterName
+    );
+    let next = [...bannedCharacters];
+    if (exists) {
+      next = next.filter((c) => c.characterName !== character.characterName);
+    } else {
+      if (next.length >= 2) return;
+      next.push(character);
+    }
+    set(ref(db, `rooms/${roomID}/bans`), next);
+  };
+
+  const toggleTeamBan = (teamKey, character) => {
+    if (!roomID) return;
+    if (!isAdmin && viewerTeam !== teamKey) return;
+    const currentList = teamBans[teamKey] || [];
+    const exists = currentList.some(
+      (c) => c.characterName === character.characterName
+    );
+    let nextTeamList = [...currentList];
+    if (exists) {
+      nextTeamList = nextTeamList.filter(
+        (c) => c.characterName !== character.characterName
+      );
+    } else {
+      if (nextTeamList.length >= 2) return;
+      nextTeamList.push(character);
+    }
+    set(ref(db, `rooms/${roomID}/teamBans`), {
+      ...teamBans,
+      [teamKey]: nextTeamList,
+    });
+  };
+
+  const openLCModal = (index) => {
+    if (isLocked || !canEditSlot(index) || BAN_SLOTS_SET.has(index)) return;
+    const char = lineupDraft[index];
+    if (!char) return;
+    setSelectedSlot(index);
+    setSelectedLC(char.lightCone || { lightConeName: "none", imageUrl: "" });
+    setLcSearch("");
+    setShowLCModal(true);
+  };
+
+  const getSlotOwnerTeam = (index) =>
+    TEAM1_PICK_SET.has(index) ? "team1" : TEAM2_PICK_SET.has(index) ? "team2" : null;
+
+  const isPrivateLineupEdit = (index) => {
+    const owner = getSlotOwnerTeam(index);
+    return Boolean(
+      activeScreen === "lineup" &&
+        owner &&
+        role === owner &&
+        !lineupCommitted[owner]
+    );
+  };
+
+  const applyLightConeToSlot = (lcObj) => {
+    if (selectedSlot === null || !lcObj || !canEditSlot(selectedSlot)) return;
+    const baseChar = lineupDraft[selectedSlot];
+    if (!baseChar) return;
+    const nextLightCone = lcObj.lightConeName === "none" ? null : lcObj;
+    const nextLightConeImage = lcObj.lightConeName === "none" ? null : lcObj.imageUrl;
+    const nextSuperimposition =
+      lcObj.lightConeName === "none" ? null : baseChar.superimposition || "S1";
+
+    if (isPrivateLineupEdit(selectedSlot)) {
+      const owner = getSlotOwnerTeam(selectedSlot);
+      update(ref(db, `rooms/${roomID}/lineupPrivate/${owner}/slotGear/${selectedSlot}`), {
+        eidolon: baseChar.eidolon || "E0",
+        hasLightCone: Boolean(nextLightCone),
+        lightCone: nextLightCone,
+        lightConeImage: nextLightConeImage,
+        superimposition: nextSuperimposition,
+      });
+      setShowLCModal(false);
+      return;
+    }
+
+    const newDraft = [...draft];
+    newDraft[selectedSlot] = {
+      ...newDraft[selectedSlot],
+      lightCone: nextLightCone,
+      lightConeImage: nextLightConeImage,
+      superimposition: nextSuperimposition,
+    };
+    saveDraft(newDraft);
+    setShowLCModal(false);
+  };
+
+  const changeEidolon = (index, value) => {
+    if (!canEditSlot(index) || !lineupDraft[index]) return;
+    if (isPrivateLineupEdit(index)) {
+      const owner = getSlotOwnerTeam(index);
+      const baseChar = lineupDraft[index];
+      update(ref(db, `rooms/${roomID}/lineupPrivate/${owner}/slotGear/${index}`), {
+        eidolon: value,
+        hasLightCone: Boolean(baseChar.lightCone),
+        lightCone: baseChar.lightCone || null,
+        lightConeImage: baseChar.lightConeImage || null,
+        superimposition: baseChar.superimposition || null,
+      });
+      return;
+    }
+    const newDraft = [...draft];
+    newDraft[index] = { ...newDraft[index], eidolon: value };
+    saveDraft(newDraft);
+  };
+
+  const changeSuperimposition = (index, value) => {
+    if (!canEditSlot(index) || !lineupDraft[index]) return;
+    if (isPrivateLineupEdit(index)) {
+      const owner = getSlotOwnerTeam(index);
+      const baseChar = lineupDraft[index];
+      update(ref(db, `rooms/${roomID}/lineupPrivate/${owner}/slotGear/${index}`), {
+        eidolon: baseChar.eidolon || "E0",
+        hasLightCone: Boolean(baseChar.lightCone),
+        lightCone: baseChar.lightCone || null,
+        lightConeImage: baseChar.lightConeImage || null,
+        superimposition: value,
+      });
+      return;
+    }
+    const newDraft = [...draft];
+    newDraft[index] = { ...newDraft[index], superimposition: value };
+    saveDraft(newDraft);
+  };
+
+  const updateMatchField = (teamKey, field, rawValue) => {
+    if (!isAdmin || !roomID) return;
+    const parsed = rawValue === "" ? 0 : Math.max(0, Number(rawValue) || 0);
+    const next = {
+      ...matchResult,
+      [teamKey]: {
+        ...matchResult[teamKey],
+        [field]: parsed,
+      },
+    };
+    setMatchResult(next);
+    set(ref(db, `rooms/${roomID}/matchResult`), next);
+  };
+
+  const isOfficialBtc = isOfficialHostDiscord(discordUser, officialHostsMap);
+
+  const toggleFinalizeResult = () => {
+    if (!isAdmin || !roomID) return;
+    const nextFinalized = !matchResult.isFinalized;
+    const nextOfficial = nextFinalized ? isOfficialBtc : false;
+    const next = {
+      ...matchResult,
+      isFinalized: nextFinalized,
+      isOfficial: nextOfficial,
+    };
+    setMatchResult(next);
+    set(ref(db, `rooms/${roomID}/matchResult`), next);
+    set(ref(db, `rooms/${roomID}/isOfficial`), nextOfficial);
+
+    if (nextFinalized && isOfficialBtc) {
+      const winnerName =
+        team1TotalPoint < team2TotalPoint
+          ? team1
+          : team2TotalPoint < team1TotalPoint
+          ? team2
+          : "DRAW";
+      const historyPayload = JSON.parse(
+        JSON.stringify({
+          roomID,
+          isOfficial: true,
+          publishedByDiscordId: discordUser?.id || "",
+          team1Name: team1,
+          team2Name: team2,
+          createdAt: roomCreatedAt || Date.now(),
+          finalizedAt: Date.now(),
+          bossPick: bossPick || [],
+          banMode: banMode || "global",
+          bans: bannedCharacters || [],
+          teamBans: teamBans || { team1: [], team2: [] },
+          draft: draft || [],
+          lineup: rawLineup || DEFAULT_LINEUP,
+          matchResult: next,
+          team1Stats: {
+            totalCost: Number(t1Stats.totalCost.toFixed(1)),
+            basePoint: Number(t1Stats.basePoint.toFixed(2)),
+            totalPoint: Number(team1TotalPoint.toFixed(2)),
+          },
+          team2Stats: {
+            totalCost: Number(t2Stats.totalCost.toFixed(1)),
+            basePoint: Number(t2Stats.basePoint.toFixed(2)),
+            totalPoint: Number(team2TotalPoint.toFixed(2)),
+          },
+          winner: winnerName,
+        })
+      );
+      set(ref(db, `matchHistory/${roomID}`), historyPayload);
+    }
+  };
+
+  // Filtered & sorted character list
+  const filteredCharacters = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    return characters
+      .filter((c) => {
+        const name = (c.characterName || "").toLowerCase();
+        if (q && !name.includes(q)) return false;
+
+        const rarity = Number(c.rarity) === 5 ? 5 : 4;
+        if (rarityFilter === "5" && rarity !== 5) return false;
+        if (rarityFilter === "4" && rarity !== 4) return false;
+
+        if (!matchesElementAndPath(c, elementFilter, pathFilter)) return false;
+
+        if (hideUnavailable) {
+          if (
+            pickedSet.has(c.characterName) ||
+            isCharBannedForCurrentTurn(c.characterName)
+          ) {
+            return false;
+          }
+        }
+        return true;
+      })
+      .toSorted((a, b) => {
+        if (sortBy === "cost-asc") return Number(a.E0 ?? 0) - Number(b.E0 ?? 0);
+        if (sortBy === "cost-desc") return Number(b.E0 ?? 0) - Number(a.E0 ?? 0);
+        return (a.characterName || "").localeCompare(b.characterName || "");
+      });
+  }, [
+    characters,
+    search,
+    rarityFilter,
+    elementFilter,
+    pathFilter,
+    hideUnavailable,
+    sortBy,
+    pickedSet,
+    isCharBannedForCurrentTurn,
+  ]);
+
+  // Filtered Light Cones (same Path as character, matches name, pins signature LC first)
+  const slotOwnerObj = selectedSlot !== null ? draft[selectedSlot] : null;
+  const slotOwnerName = slotOwnerObj?.characterName || "";
+  const slotOwnerPath =
+    getCharPath(slotOwnerObj) ||
+    getCharPath(
+      characters.find(
+        (c) => (c.characterName || "").trim().toLowerCase() === slotOwnerName.trim().toLowerCase()
+      )
     );
 
+  const filteredLC = useMemo(
+    () => filterAndSortLightCones(lightcones, lcSearch, slotOwnerName, slotOwnerPath),
+    [lightcones, lcSearch, slotOwnerName, slotOwnerPath]
+  );
+
+  const filteredBanCharacters = useMemo(() => {
+    const q = banSearch.trim().toLowerCase();
+    if (!q) return characters;
+    return characters.filter((c) =>
+      (c.characterName || "").toLowerCase().includes(q)
+    );
+  }, [characters, banSearch]);
+
+  // Team Cost & Match Score calculations
+  const computeTeamStats = (slots) => {
+    let totalCost = 0;
+    let pickedCount = 0;
+    let bannedCount = 0;
+
+    slots.forEach((s) => {
+      const char = lineupDraft[s.index];
+      if (!char) return;
+      if (BAN_SLOTS_SET.has(s.index)) {
+        bannedCount += 1;
+        return;
+      }
+      pickedCount += 1;
+      const charPoint = Number(char[`point${char.eidolon}`] ?? 0);
+      const lcPoint =
+        char.lightCone && char.superimposition
+          ? Number(char.lightCone[char.superimposition] ?? 0)
+          : 0;
+      totalCost += charPoint + lcPoint;
+    });
+
+    const basePoint = (totalCost - 30) / 5;
+    return { totalCost, basePoint, pickedCount, bannedCount };
+  };
+
+  const t1Stats = computeTeamStats(TEAM1_SLOTS);
+  const t2Stats = computeTeamStats(TEAM2_SLOTS);
+
+  const team1Extra =
+    Number(matchResult.team1.firstHalf || 0) +
+    Number(matchResult.team1.secondHalf || 0) +
+    Number(matchResult.team1.deaths || 0) +
+    Number(matchResult.team1.penalty || 0);
+
+  const team2Extra =
+    Number(matchResult.team2.firstHalf || 0) +
+    Number(matchResult.team2.secondHalf || 0) +
+    Number(matchResult.team2.deaths || 0) +
+    Number(matchResult.team2.penalty || 0);
+
+  const team1TotalPoint = t1Stats.basePoint + team1Extra;
+  const team2TotalPoint = t2Stats.basePoint + team2Extra;
+
+  let finalWinner = null;
+  if (isDraftComplete && matchResult.isFinalized) {
+    if (team1TotalPoint < team2TotalPoint) finalWinner = team1;
+    else if (team2TotalPoint < team1TotalPoint) finalWinner = team2;
+    else finalWinner = "DRAW";
+  }
+
+  // Missing Room ID guard state
+  if (!roomID) {
+    return (
+      <div className="draft-page">
+        <div
+          className="lc-box compact-modal"
+          style={{ margin: "80px auto", textAlign: "center", alignItems: "center" }}
+        >
+          <h3>Chưa có mã phòng thi đấu</h3>
+          <p className="modal-desc">
+            Đường dẫn hiện tại thiếu tham số phòng (<code>?room=...</code>). Vui lòng mở
+            đúng đường dẫn do Trọng tài gửi hoặc quay về Trang chủ để tạo phòng mới.
+          </p>
+          <div className="lc-buttons" style={{ justifyContent: "center", width: "100%" }}>
+            <Link to="/rooms" className="custom-btn btn-undo" style={{ textDecoration: "none" }}>
+              Xem phòng đang có
+            </Link>
+            <Link to="/" className="custom-btn btn-setup-boss" style={{ textDecoration: "none" }}>
+              Về Trang chủ
+            </Link>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  // Reference roomUnlockedVersion so React re-evaluates after unlock
+  void roomUnlockedVersion;
+
+  if (!isRoomAuthorized) {
+    const handleUnlockRoom = async (e) => {
+      e.preventDefault();
+      const typed = roomAuthInput.trim();
+      let matched = false;
+      if (roomPasswordHash) {
+        const typedHash = await hashRoomPassword(roomID, typed);
+        matched = typedHash === roomPasswordHash;
+      } else if (roomLegacyPassword) {
+        matched = typed === roomLegacyPassword;
+      }
+
+      if (matched) {
+        saveRoomSessionAuth(roomID, expectedRoomSecret);
+        if (discordUser?.id) {
+          update(ref(db, `rooms/${roomID}/allowedDiscordIds/${discordUser.id}`), {
+            id: discordUser.id,
+            displayName: discordUser.displayName,
+            username: discordUser.username,
+            avatarUrl: discordUser.avatarUrl,
+            role,
+            addedAt: Date.now(),
+          }).catch(() => {});
+        }
+        setRoomAuthError("");
+        setRoomUnlockedVersion((v) => v + 1);
+      } else {
+        setRoomAuthError("Mật khẩu phòng không đúng. Vui lòng kiểm tra lại.");
+      }
+    };
+
+    const spectatorUrl = `/draft?room=${encodeURIComponent(roomID)}&team1=${encodeURIComponent(
+      team1
+    )}&team2=${encodeURIComponent(team2)}`;
+
+    return (
+      <div className="draft-page">
+        <form
+          onSubmit={handleUnlockRoom}
+          className="lc-box compact-modal"
+          style={{ margin: "80px auto", maxWidth: "460px", gap: "14px" }}
+        >
+          <h3>Phòng có mật khẩu bảo vệ</h3>
+          <p className="modal-desc">
+            Phòng <strong>#{roomID.slice(-6)}</strong> ({team1} vs {team2}) yêu cầu mật khẩu
+            để truy cập với vai trò điều khiển. Nếu tài khoản Discord của bạn có trong trận,
+            hãy đăng nhập Discord để vào thẳng không cần mật khẩu.
+          </p>
+          <div style={{ display: "flex", justifyContent: "flex-start", width: "100%" }}>
+            <DiscordLoginButton compact />
+          </div>
+          <input
+            type="password"
+            className="search-input"
+            placeholder="Nhập mật khẩu phòng..."
+            value={roomAuthInput}
+            onChange={(e) => {
+              setRoomAuthInput(e.target.value);
+              if (roomAuthError) setRoomAuthError("");
+            }}
+            autoFocus
+          />
+          {roomAuthError && (
+            <div style={{ color: "#fecaca", fontSize: "13px", fontWeight: 600 }}>
+              {roomAuthError}
+            </div>
+          )}
+          <div className="lc-buttons" style={{ justifyContent: "flex-end", width: "100%" }}>
+            <Link to={spectatorUrl} className="custom-btn btn-undo" style={{ textDecoration: "none" }}>
+              Xem chế độ Khán giả
+            </Link>
+            <button type="submit" className="custom-btn btn-setup-boss">
+              Mở khóa phòng
+            </button>
+          </div>
+        </form>
+      </div>
+    );
+  }
+
+  const roleLabel =
+    role === "host"
+      ? "Trọng tài (Host)"
+      : role === "team1"
+      ? `Tuyển thủ · ${team1}`
+      : role === "team2"
+      ? `Tuyển thủ · ${team2}`
+      : "Chế độ Xem / Stream";
+
+  const activeTeamDisplayName = currentTurn === "team2" ? team2 : team1;
+  const activeStagedPick =
+    canPick && stagedChar
+      ? stagedChar
+      : remoteStagedPick && remoteStagedPick.turnIndex === nextPickIndex
+      ? remoteStagedPick
+      : null;
+
+  const renderSlotContent = (index) => {
+    const char = draft[index];
+    const isBan = BAN_SLOTS_SET.has(index);
+
+    if (!char) {
+      if (index === nextPickIndex && activeStagedPick) {
+        return (
+          <div className={`staged-slot-preview ${isBan ? "is-ban" : ""}`}>
+            <img
+              className="staged-slot-portrait"
+              src={resolveAssetUrl(activeStagedPick.imageFull || activeStagedPick.imageIcon)}
+              alt={activeStagedPick.characterName}
+            />
+            <div className="staged-slot-overlay" />
+            <span className="staged-slot-tag">
+              {isBan ? "Đang cấm..." : "Đang chọn..."}
+            </span>
+            <span className="staged-slot-name" title={activeStagedPick.characterName}>
+              {activeStagedPick.characterName}
+            </span>
+          </div>
+        );
+      }
+
+      return (
+        <div className="empty-slot-placeholder">
+          <span className="empty-slot-turn">
+            {isBan ? `#${index + 1}` : `Pick #${index + 1}`}
+          </span>
+          {isBan && <span className="empty-slot-kind ban">BAN</span>}
+        </div>
+      );
+    }
+
+    const rarity = Number(char.rarity) === 5 ? 5 : 4;
+    const editable = !isLocked && canEditSlot(index) && !isBan;
+
+    return (
+      <div
+        className={`filled-slot-card rarity-${rarity} ${isBan ? "is-banned-card" : ""}`}
+      >
+        <img
+          className="filled-slot-portrait"
+          src={resolveAssetUrl(char.imageFull)}
+          alt={char.characterName}
+        />
+
+        <div className="slot-top-hud">
+          {isBan ? (
+            <span className="slot-ban-tag">BAN #{index + 1}</span>
+          ) : (
+            <select
+              className="slot-tier-select"
+              aria-label={`Tinh Hồn của ${char.characterName}`}
+              disabled={!editable}
+              value={char.eidolon || "E0"}
+              onClick={(e) => e.stopPropagation()}
+              onChange={(e) => changeEidolon(index, e.target.value)}
+            >
+              <option value="E0">E0</option>
+              <option value="E1">E1</option>
+              <option value="E2">E2</option>
+              <option value="E3">E3</option>
+              <option value="E4">E4</option>
+              <option value="E5">E5</option>
+              <option value="E6">E6</option>
+            </select>
+          )}
+        </div>
+
+        <div className="slot-bottom-hud">
+          <div className="slot-char-name" title={char.characterName}>
+            {char.characterName}
+          </div>
+        </div>
+      </div>
+    );
+  };
+
+  return (
+    <div className="draft-page draft-live">
+      {/* ===== BROADCAST TOP BAR ===== */}
+      <header className="draft-topbar">
+        <div className="topbar-brand">
+          <Link to="/" className="back-home-link">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <path d="M15 18l-6-6 6-6" />
+            </svg>
+            Trang chủ
+          </Link>
+          <h1 className="draft-title">Giỏ Cải Tôi Yêu</h1>
+          <span className="meta-pill mono">Phòng #{roomID.slice(-6)}</span>
+          <span className="meta-pill">
+            {banMode === "team" ? "Cấm Theo Đội (2/đội)" : "Cấm Chung (2 tướng)"}
+          </span>
+        </div>
+
+        <div
+          className={`turn-status-banner ${
+            isLocked || timerData?.paused
+              ? "turn-paused"
+              : isDraftComplete
+              ? "turn-complete"
+              : currentTurn === "team2"
+              ? "turn-team2"
+              : "turn-team1"
+          }`}
+          aria-live="polite"
+        >
+          {isLocked ? (
+            <span>Bàn Draft đang khóa chỉnh sửa</span>
+          ) : timerData?.paused && !isDraftComplete ? (
+            <span>
+              Đồng hồ đang tạm dừng · Lượt #{nextPickIndex + 1}/{DRAFT_ORDER.length}
+            </span>
+          ) : isDraftComplete ? (
+            <span>
+              {matchResult.isFinalized
+                ? "Đã công bố kết quả trận đấu"
+                : `Hoàn tất ${DRAFT_ORDER.length} lượt Ban/Pick · Chờ chấm Cycle`}
+            </span>
+          ) : (
+            <>
+              <span className="turn-step-tag">
+                Lượt {nextPickIndex + 1}/{DRAFT_ORDER.length}
+              </span>
+              <span>
+                {activeTeamDisplayName} đang {isCurrentTurnBan ? "CẤM (BAN)" : "CHỌN (PICK)"}
+              </span>
+            </>
+          )}
+        </div>
+
+        <div className="topbar-actions">
+          <DiscordLoginButton compact />
+          <span className={`meta-pill role-${role}`}>{roleLabel}</span>
+
+          {isDraftComplete && isAdmin && (
+            <button
+              type="button"
+              className={`screen-switch-btn ${hostShowcaseMode ? "active" : ""}`}
+              onClick={toggleHostShowcaseMode}
+            >
+              {hostShowcaseMode ? "Xem bảng Ban/Pick" : "Xem đội hình 2 đội"}
+            </button>
+          )}
+
+          {isDraftComplete && isTeamRole && (
+            <button
+              type="button"
+              className={`screen-switch-btn ${!teamPeekBanPick ? "active" : ""}`}
+              onClick={() => setTeamPeekBanPick((v) => !v)}
+            >
+              {teamPeekBanPick ? "Về xếp đội hình" : "Xem lại Ban/Pick"}
+            </button>
+          )}
+
+          {activeScreen === "ban-pick" && (
+            <button
+              type="button"
+              className={`ghost-toggle-btn ${streamCompactMode ? "active" : ""}`}
+              onClick={() => setStreamCompactMode((v) => !v)}
+            >
+              {streamCompactMode ? "Hiện kho tướng" : "Chế độ Stream"}
+            </button>
+          )}
+        </div>
+      </header>
+
+      {usingFallbackData && (
+        <div className="data-notice-bar" role="status">
+          <span>
+            Không kết nối được Google Sheets trực tuyến — đang hiển thị bảng điểm dự phòng cục bộ.
+          </span>
+          <button type="button" onClick={loadBalanceData}>
+            Thử tải lại
+          </button>
+        </div>
+      )}
+
+      {/* ===== LINEUP ARRANGEMENT & SHOWCASE STAGE ===== */}
+      {activeScreen === "lineup" ? (
+        <>
+          <LineupStage
+            draft={lineupDraft}
+            team1Name={team1}
+            team2Name={team2}
+            team1PickIndices={TEAM1_PICK_INDICES}
+            team2PickIndices={TEAM2_PICK_INDICES}
+            lineup={lineup}
+            lineupCommitted={lineupCommitted}
+            bossPick={bossPick}
+            role={role}
+            isLocked={isLocked}
+            canEditTeam={canEditTeamLineup}
+            onUpdateTeamLineup={updateTeamLineup}
+            onCommitTeamLineup={commitTeamLineup}
+            onUncommitTeamLineup={uncommitTeamLineup}
+            onOpenLCModal={openLCModal}
+            onChangeEidolon={changeEidolon}
+            onChangeSuperimposition={changeSuperimposition}
+            resolveAssetUrl={resolveAssetUrl}
+            getCharacterVideoUrl={getCharacterVideoUrl}
+            t1Stats={t1Stats}
+            t2Stats={t2Stats}
+            team1TotalPoint={team1TotalPoint}
+            team2TotalPoint={team2TotalPoint}
+            matchResult={matchResult}
+            finalWinner={finalWinner}
+            isAdmin={isAdmin}
+            onUpdateMatchField={updateMatchField}
+          />
+
+          {isAdmin && (
+            <div className="lineup-host-bar">
+              <div className="button-group">
+                <button
+                  type="button"
+                  className={`finalize-result-btn ${
+                    matchResult.isFinalized ? "reopen" : ""
+                  }`}
+                  onClick={toggleFinalizeResult}
+                  title={
+                    isOfficialBtc
+                      ? "BTC Chính thức — công bố và lưu vào Lịch sử giải đấu"
+                      : "Phòng tự tạo — chỉ hiện kết quả trong phòng, không lưu lên Lịch sử giải đấu"
+                  }
+                >
+                  {matchResult.isFinalized
+                    ? "Mở lại chỉnh sửa điểm"
+                    : isOfficialBtc
+                    ? "Chốt & Công bố (Lưu Lịch sử Giải)"
+                    : "Chốt & Công bố Kết quả"}
+                </button>
+                <button
+                  type="button"
+                  className="custom-btn btn-setup-boss"
+                  onClick={() => setShowBossModal(true)}
+                >
+                  Chọn Boss ({bossPick.length}/2)
+                </button>
+                <button
+                  type="button"
+                  className={`custom-btn ${
+                    isLocked ? "btn-unlock-warn" : "btn-lock-safe"
+                  }`}
+                  onClick={toggleLock}
+                >
+                  {isLocked ? "Mở khóa chỉnh sửa" : "Khóa bàn Draft"}
+                </button>
+                <button
+                  type="button"
+                  className="custom-btn btn-undo"
+                  onClick={undoPick}
+                  disabled={draft.length === 0}
+                >
+                  Hoàn tác lượt
+                </button>
+              </div>
+              <div className="button-group">
+                <button
+                  type="button"
+                  className="custom-btn btn-reset"
+                  onClick={() => setConfirmDialog("reset")}
+                >
+                  Đặt lại phòng
+                </button>
+                <button
+                  type="button"
+                  className="custom-btn btn-close-room"
+                  onClick={() => setConfirmDialog("close")}
+                >
+                  Đóng phòng
+                </button>
+              </div>
+            </div>
+          )}
+        </>
+      ) : (
+        <>
+          {/* ===== MAIN 2-COLUMN BAN/PICK STAGE (22 SLOTS + SIDE SPOTLIGHT) ===== */}
+          <main className="draft-container draft-banpick-stage">
+        <div className="team-slots-center">
+          {/* TEAM 1 BOARD */}
+          <section
+            className={`team-col ${
+              !isDraftComplete && currentTurn === "team1" ? "is-active-team-blue" : ""
+            }`}
+            aria-label={`Đội hình ${team1}`}
+          >
+            <div className="team-top-row">
+              <div
+                className={`team-header blue ${
+                  !isDraftComplete && currentTurn === "team1" ? "active-turn" : ""
+                }`}
+              >
+                <span>{team1}</span>
+                {!isDraftComplete && currentTurn === "team1" && (
+                  <span className="turn-live-pill">
+                    {isCurrentTurnBan ? "Đang Cấm" : "Đang Chọn"}
+                  </span>
+                )}
+              </div>
+
+              {banMode === "team" && (
+                <div className="team-ban-row" aria-label={`Tướng cấm của ${team1}`}>
+                  {[0, 1].map((slot) => {
+                    const c = (teamBans.team1 || [])[slot];
+                    return (
+                      <button
+                        key={slot}
+                        type="button"
+                        className={`ban-card ${isAdmin ? "is-clickable" : ""}`}
+                        onClick={() => isAdmin && setShowBanModal(true)}
+                        disabled={!isAdmin}
+                        title={
+                          c
+                            ? `${team1} cấm: ${c.characterName}`
+                            : `Ô cấm riêng #${slot + 1} của ${team1}`
+                        }
+                      >
+                        {c ? (
+                          <>
+                            <img src={resolveAssetUrl(c.imageIcon)} alt={c.characterName} />
+                            <div className="ban-overlay">BAN</div>
+                          </>
+                        ) : (
+                          <div className="ban-placeholder">Cấm {slot + 1}</div>
+                        )}
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+
+              <TeamClockPair timerData={timerData} teamKey="team1" />
+            </div>
+
+            <div className="team-slots">
+              <div className="slot-row">
+                {TEAM1_SLOTS.map((s) => {
+                  const isBanSlot = BAN_SLOTS_SET.has(s.index);
+                  const hasChar = Boolean(draft[s.index]);
+
+                  return (
+                    <div
+                      key={s.index}
+                      data-slot-index={s.index}
+                      aria-label={
+                        hasChar
+                          ? `Lượt #${s.index + 1}: ${draft[s.index].characterName}`
+                          : `Lượt #${s.index + 1} (${isBanSlot ? "Ban" : "Pick"})`
+                      }
+                      className={`${s.cls} ${isBanSlot ? "is-ban-slot" : ""} ${
+                        nextPickIndex === s.index ? "blink-slot" : ""
+                      }`}
+                    >
+                      {renderSlotContent(s.index)}
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          </section>
+
+          {/* CENTER STRIP: BOSSES, MATCH VERDICT, GLOBAL BANS */}
+          <div className="top-center-row">
+            <div className="boss-container">
+              <span className="cluster-heading">Boss thi đấu</span>
+              <div className="boss-list">
+                {[0, 1].map((slot) => {
+                  const b = bossPick[slot];
+                  return (
+                    <button
+                      key={slot}
+                      type="button"
+                      className={`boss-card ${isAdmin ? "is-clickable" : ""}`}
+                      onClick={() => isAdmin && setShowBossModal(true)}
+                      disabled={!isAdmin}
+                      title={b ? `Boss: ${b.name}` : `Ô Boss #${slot + 1}`}
+                    >
+                      {b ? (
+                        <>
+                          <img src={resolveAssetUrl(b.showImage || b.image)} alt={b.name} />
+                          <div className="boss-label">{b.name}</div>
+                        </>
+                      ) : (
+                        <div className="boss-placeholder">Boss {slot + 1}</div>
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            <div className="winner-container">
+              <div className="winner">
+                {finalWinner ? (
+                  <div className="label is-final-winner">
+                    {finalWinner === "DRAW"
+                      ? `HÒA ĐIỂM (${team1TotalPoint.toFixed(2)})`
+                      : `${finalWinner} CHIẾN THẮNG! (${team1TotalPoint.toFixed(
+                          2
+                        )} - ${team2TotalPoint.toFixed(2)})`}
+                  </div>
+                ) : isDraftComplete ? (
+                  <div className="label">
+                    Đã khóa đủ {DRAFT_ORDER.length} lượt · Đang thi đấu & nhập Cycle
+                  </div>
+                ) : (
+                  <div className="label">
+                    {nextPickIndex < CLOCK_START_INDEX
+                      ? `Đồng hồ Dự trữ bắt đầu tính từ Lượt #${CLOCK_START_INDEX + 1}`
+                      : `Chênh lệch Cost: ${Math.abs(
+                          t1Stats.totalCost - t2Stats.totalCost
+                        ).toFixed(1)}`}
+                  </div>
+                )}
+
+                {isAdmin && isDraftComplete && (
+                  <button
+                    type="button"
+                    className={`finalize-result-btn ${
+                      matchResult.isFinalized ? "reopen" : ""
+                    }`}
+                    onClick={toggleFinalizeResult}
+                  >
+                    {matchResult.isFinalized
+                      ? "Mở lại chỉnh sửa điểm"
+                      : "Chốt & Công bố Kết quả"}
+                  </button>
+                )}
+              </div>
+            </div>
+
+            {banMode === "global" ? (
+              <div className="ban-container">
+                <span className="cluster-heading">Cấm chung</span>
+                <div className="ban-list">
+                  {[0, 1].map((slot) => {
+                    const c = bannedCharacters[slot];
+                    return (
+                      <button
+                        key={slot}
+                        type="button"
+                        className={`ban-card ${isAdmin ? "is-clickable" : ""}`}
+                        onClick={() => isAdmin && setShowBanModal(true)}
+                        disabled={!isAdmin}
+                        title={
+                          c ? `Cấm chung: ${c.characterName}` : `Ô cấm chung #${slot + 1}`
+                        }
+                      >
+                        {c ? (
+                          <>
+                            <img
+                              src={resolveAssetUrl(c.imageIcon)}
+                              alt={c.characterName}
+                            />
+                            <div className="ban-overlay">BAN</div>
+                          </>
+                        ) : (
+                          <div className="ban-placeholder">Cấm {slot + 1}</div>
+                        )}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            ) : (
+              <div className="center-cluster">
+                <span className="meta-pill">Chế độ Cấm Theo Đội</span>
+              </div>
+            )}
+          </div>
+
+          {/* TEAM 2 BOARD */}
+          <section
+            className={`team-col ${
+              !isDraftComplete && currentTurn === "team2" ? "is-active-team-red" : ""
+            }`}
+            aria-label={`Đội hình ${team2}`}
+          >
+            <div className="team-top-row">
+              <div
+                className={`team-header red ${
+                  !isDraftComplete && currentTurn === "team2" ? "active-turn" : ""
+                }`}
+              >
+                <span>{team2}</span>
+                {!isDraftComplete && currentTurn === "team2" && (
+                  <span className="turn-live-pill">
+                    {isCurrentTurnBan ? "Đang Cấm" : "Đang Chọn"}
+                  </span>
+                )}
+              </div>
+
+              {banMode === "team" && (
+                <div className="team-ban-row" aria-label={`Tướng cấm của ${team2}`}>
+                  {[0, 1].map((slot) => {
+                    const c = (teamBans.team2 || [])[slot];
+                    return (
+                      <button
+                        key={slot}
+                        type="button"
+                        className={`ban-card ${isAdmin ? "is-clickable" : ""}`}
+                        onClick={() => isAdmin && setShowBanModal(true)}
+                        disabled={!isAdmin}
+                        title={
+                          c
+                            ? `${team2} cấm: ${c.characterName}`
+                            : `Ô cấm riêng #${slot + 1} của ${team2}`
+                        }
+                      >
+                        {c ? (
+                          <>
+                            <img src={resolveAssetUrl(c.imageIcon)} alt={c.characterName} />
+                            <div className="ban-overlay">BAN</div>
+                          </>
+                        ) : (
+                          <div className="ban-placeholder">Cấm {slot + 1}</div>
+                        )}
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+
+              <TeamClockPair timerData={timerData} teamKey="team2" />
+            </div>
+
+            <div className="team-slots">
+              <div className="slot-row">
+                {TEAM2_SLOTS.map((s) => {
+                  const isBanSlot = BAN_SLOTS_SET.has(s.index);
+                  const hasChar = Boolean(draft[s.index]);
+
+                  return (
+                    <div
+                      key={s.index}
+                      data-slot-index={s.index}
+                      aria-label={
+                        hasChar
+                          ? `Lượt #${s.index + 1}: ${draft[s.index].characterName}`
+                          : `Lượt #${s.index + 1} (${isBanSlot ? "Ban" : "Pick"})`
+                      }
+                      className={`${s.cls} ${isBanSlot ? "is-ban-slot" : ""} ${
+                        nextPickIndex === s.index ? "blink-slot" : ""
+                      }`}
+                    >
+                      {renderSlotContent(s.index)}
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          </section>
+        </div>
+
+        <aside
+          className={`staged-spotlight-panel ${
+            currentTurn === "team2" ? "is-team2" : "is-team1"
+          } ${isCurrentTurnBan ? "is-ban" : ""}`}
+          aria-label="Xem trước nhân vật đang chọn"
+        >
+          <div className="staged-spotlight-head">
+            <span className="staged-spotlight-turn">
+              {isDraftComplete
+                ? "Hoàn tất 22/22 lượt"
+                : `Lượt ${nextPickIndex + 1}/${DRAFT_ORDER.length} · ${
+                    isCurrentTurnBan ? "CẤM" : "CHỌN"
+                  }`}
+            </span>
+            <span className="staged-spotlight-team">{activeTeamDisplayName}</span>
+          </div>
+
+          {activeStagedPick ? (
+            <div className="staged-spotlight-card">
+              <div className="staged-spotlight-media">
+                <img
+                  src={resolveAssetUrl(
+                    activeStagedPick.imageFull || activeStagedPick.imageIcon
+                  )}
+                  alt={activeStagedPick.characterName}
+                />
+                <div className="staged-spotlight-vignette" />
+                <div className="staged-spotlight-meta">
+                  <span className="staged-spotlight-status">
+                    {isCurrentTurnBan ? "Đang cân nhắc CẤM" : "Đang cân nhắc CHỌN"}
+                  </span>
+                  <div className="staged-spotlight-name">
+                    {activeStagedPick.characterName}
+                  </div>
+                  <span className="staged-spotlight-rarity">
+                    {Number(activeStagedPick.rarity) === 5 ? "5★" : "4★"}
+                  </span>
+                </div>
+              </div>
+
+              {canPick && stagedChar && (
+                <div className="staged-spotlight-actions">
+                  <button
+                    type="button"
+                    className={`btn-confirm-pick ${
+                      isCurrentTurnBan ? "is-ban-action" : ""
+                    }`}
+                    onClick={() => commitCharacterPick(stagedChar)}
+                  >
+                    {isCurrentTurnBan
+                      ? `Khóa Cấm ${stagedChar.characterName}`
+                      : `Khóa Chọn ${stagedChar.characterName}`}
+                  </button>
+                  <button
+                    type="button"
+                    className="btn-cancel-stage"
+                    onClick={() => setStagedChar(null)}
+                  >
+                    Hủy chọn
+                  </button>
+                </div>
+              )}
+            </div>
+          ) : (
+            <div className="staged-spotlight-empty">
+              <div className="staged-spotlight-empty-title">
+                {isDraftComplete
+                  ? "Đã khóa đủ đội hình 2 đội"
+                  : `${activeTeamDisplayName} đang chọn...`}
+              </div>
+              <p className="staged-spotlight-empty-sub">
+                {isDraftComplete
+                  ? "Chuyển sang màn hình xếp đội hình để gắn Nón Ánh Sáng và chấm Cycle."
+                  : "Nhân vật được chọn trước khi khóa sẽ hiển thị lớn tại đây cho cả 2 đội và Stream cùng thấy."}
+              </p>
+            </div>
+          )}
+
+          <div className="staged-spotlight-cost-strip">
+            <div className="spotlight-cost-item team1">
+              <span className="spotlight-cost-label">{team1}</span>
+              <span className="spotlight-cost-val">{(t1Stats?.totalCost ?? 0).toFixed(1)} Cost</span>
+            </div>
+            <div className="spotlight-cost-item team2">
+              <span className="spotlight-cost-label">{team2}</span>
+              <span className="spotlight-cost-val">{(t2Stats?.totalCost ?? 0).toFixed(1)} Cost</span>
+            </div>
+          </div>
+        </aside>
+      </main>
+
+      {/* ===== CHARACTER POOL & HOST CONTROLS ===== */}
+      <PickRevealOverlay
+        stagedChar={stagedChar}
+        stagedTeam={currentTurn}
+        stagedIsBan={isCurrentTurnBan}
+        draft={draft}
+        banSlotsSet={BAN_SLOTS_SET}
+        draftOrder={DRAFT_ORDER}
+        team1Name={team1}
+        team2Name={team2}
+        resolveAssetUrl={resolveAssetUrl}
+        isHydrated={isDraftHydrated}
+      />
+
+      {!streamCompactMode && (
+        <section className="grid-wrap" aria-label="Danh sách nhân vật">
+          {activeStagedPick && (
+            <div
+              className={`staged-pick-bar ${!(canPick && stagedChar) ? "is-preview" : ""}`}
+              role="region"
+              aria-label="Nhân vật đang cân nhắc"
+            >
+              <div className="staged-pick-info">
+                <img
+                  className="staged-pick-avatar"
+                  src={resolveAssetUrl(activeStagedPick.imageIcon)}
+                  alt={activeStagedPick.characterName}
+                />
+                <div className="staged-pick-text">
+                  <span className="staged-pick-title">
+                    {canPick && stagedChar
+                      ? isCurrentTurnBan
+                        ? "Chuẩn bị CẤM"
+                        : "Chuẩn bị CHỌN"
+                      : `${activeTeamDisplayName} đang cân nhắc ${
+                          isCurrentTurnBan ? "CẤM" : "CHỌN"
+                        }`}
+                    : {activeStagedPick.characterName}
+                  </span>
+                  <span className="staged-pick-sub">
+                    Lượt #{nextPickIndex + 1} ({activeTeamDisplayName}) ·{" "}
+                    {Number(activeStagedPick.rarity) === 5 ? "5★" : "4★"}
+                  </span>
+                </div>
+              </div>
+              {canPick && stagedChar && (
+                <div className="staged-pick-actions">
+                  <button
+                    type="button"
+                    className="btn-cancel-stage"
+                    onClick={() => setStagedChar(null)}
+                  >
+                    Hủy chọn
+                  </button>
+                  <button
+                    type="button"
+                    className={`btn-confirm-pick ${
+                      isCurrentTurnBan ? "is-ban-action" : ""
+                    }`}
+                    onClick={() => commitCharacterPick(stagedChar)}
+                  >
+                    {isCurrentTurnBan
+                      ? `Khóa Cấm ${stagedChar.characterName}`
+                      : `Khóa Chọn ${stagedChar.characterName}`}
+                  </button>
+                </div>
+              )}
+            </div>
+          )}
+
+          <div className="pool-toolbar-card">
+            <div className="search-container">
+              <input
+                className="search-bar"
+                aria-label="Tìm kiếm nhân vật"
+                placeholder="Tìm tên nhân vật... (Nhấn Enter để chọn nhanh)"
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" && canPick) {
+                    if (stagedChar) {
+                      commitCharacterPick(stagedChar);
+                    } else if (filteredCharacters.length > 0) {
+                      const firstValid = filteredCharacters.find(
+                        (c) =>
+                          !pickedSet.has(c.characterName) &&
+                          !isCharBannedForCurrentTurn(c.characterName)
+                      );
+                      if (firstValid) setStagedChar(firstValid);
+                    }
+                  }
+                }}
+              />
+
+              <select
+                className="sort-select"
+                aria-label="Sắp xếp nhân vật"
+                value={sortBy}
+                onChange={(e) => setSortBy(e.target.value)}
+              >
+                <option value="name">Sắp xếp: Tên A → Z</option>
+              </select>
+            </div>
+
+            <div className="filter-strip">
+              <div className="filter-pills">
+                {[
+                  { id: "all", label: "Tất cả bậc" },
+                  { id: "5", label: "5★" },
+                  { id: "4", label: "4★" },
+                ].map((tab) => (
+                  <button
+                    key={tab.id}
+                    type="button"
+                    className={`filter-chip ${rarityFilter === tab.id ? "active" : ""}`}
+                    onClick={() => setRarityFilter(tab.id)}
+                  >
+                    {tab.label}
+                  </button>
+                ))}
+
+                <HsrFilterIcons
+                  elementFilter={elementFilter}
+                  onElementChange={setElementFilter}
+                  pathFilter={pathFilter}
+                  onPathChange={setPathFilter}
+                />
+              </div>
+
+              <button
+                type="button"
+                className={`filter-chip ${hideUnavailable ? "active" : ""}`}
+                onClick={() => setHideUnavailable((v) => !v)}
+              >
+                {hideUnavailable ? "Đang ẩn tướng đã chọn/cấm" : "Ẩn tướng đã chọn/cấm"}
+              </button>
+            </div>
+
+            {isAdmin && (
+              <div className="admin-controls-bar">
+                <div className="button-group">
+                  <button
+                    type="button"
+                    className="custom-btn btn-setup-boss"
+                    onClick={() => setShowBossModal(true)}
+                  >
+                    Chọn Boss ({bossPick.length}/2)
+                  </button>
+                  <button
+                    type="button"
+                    className="custom-btn btn-setup-ban"
+                    onClick={() => setShowBanModeModal(true)}
+                  >
+                    Thiết lập Cấm Tướng
+                  </button>
+                  <button
+                    type="button"
+                    className={`custom-btn btn-timer-pause ${
+                      timerData?.paused ? "is-paused" : ""
+                    }`}
+                    onClick={togglePauseClock}
+                    disabled={isDraftComplete}
+                  >
+                    {timerData?.paused ? "Tiếp tục đồng hồ" : "Tạm dừng đồng hồ"}
+                  </button>
+                  <button
+                    type="button"
+                    className={`custom-btn ${
+                      isLocked ? "btn-unlock-warn" : "btn-lock-safe"
+                    }`}
+                    onClick={toggleLock}
+                  >
+                    {isLocked ? "Mở khóa chỉnh sửa" : "Khóa bàn Draft"}
+                  </button>
+                  <button
+                    type="button"
+                    className="custom-btn btn-undo"
+                    onClick={undoPick}
+                    disabled={draft.length === 0}
+                  >
+                    Hoàn tác lượt
+                  </button>
+                </div>
+
+                <div className="button-group">
+                  <button
+                    type="button"
+                    className="custom-btn btn-reset"
+                    onClick={() => setConfirmDialog("reset")}
+                  >
+                    Đặt lại phòng
+                  </button>
+                  <button
+                    type="button"
+                    className="custom-btn btn-close-room"
+                    onClick={() => setConfirmDialog("close")}
+                  >
+                    Đóng phòng
+                  </button>
+                </div>
+              </div>
+            )}
+          </div>
+
+          <div className="grid">
+            {isLoadingData ? (
+              <div className="empty-pool-state">
+                Đang tải danh sách nhân vật và bảng điểm cân bằng...
+              </div>
+            ) : filteredCharacters.length === 0 ? (
+              <div className="empty-pool-state">
+                Không tìm thấy nhân vật phù hợp với bộ lọc hiện tại.
+              </div>
+            ) : (
+              filteredCharacters.map((character) => (
+                <CharacterTile
+                  key={character.characterName}
+                  character={character}
+                  isPicked={draftPickSet.has(character.characterName)}
+                  isBanned={
+                    draftBanSet.has(character.characterName) ||
+                    isCharBannedForCurrentTurn(character.characterName)
+                  }
+                  canPick={canPick}
+                  isStaged={activeStagedPick?.characterName === character.characterName}
+                  isBanTurn={isCurrentTurnBan}
+                  onSelect={handleStageCharacter}
+                />
+              ))
+            )}
+          </div>
+        </section>
+      )}
+        </>
+      )}
+
+      {/* ===== MODAL: BAN MODE ===== */}
+      {showBanModeModal && (
+        <div
+          className="lc-modal"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="ban-mode-title"
+          onClick={() => setShowBanModeModal(false)}
+        >
+          <div className="lc-box compact-modal" onClick={(e) => e.stopPropagation()}>
+            <h3 id="ban-mode-title">Chọn chế độ cấm nhân vật</h3>
+            <p className="modal-desc">
+              Thiết lập cấm bổ sung ngoài 4 lượt Ban trực tiếp trên bàn Draft:
+            </p>
+            <div className="ban-mode-choices">
+              <button
+                type="button"
+                className="ban-mode-card-btn"
+                onClick={() => {
+                  set(ref(db, `rooms/${roomID}/banMode`), "global");
+                  setBanSearch("");
+                  setShowBanModeModal(false);
+                  setShowBanModal(true);
+                }}
+              >
+                <strong>Cấm Chung (Global Ban)</strong>
+                <span>Áp dụng 2 nhân vật cấm chung cho cả hai đội</span>
+              </button>
+
+              <button
+                type="button"
+                className="ban-mode-card-btn"
+                onClick={() => {
+                  set(ref(db, `rooms/${roomID}/banMode`), "team");
+                  setBanSearch("");
+                  setShowBanModeModal(false);
+                  setShowBanModal(true);
+                }}
+              >
+                <strong>Cấm Theo Đội (Team Ban)</strong>
+                <span>Mỗi đội có 2 suất cấm riêng áp dụng ở lượt Pick</span>
+              </button>
+            </div>
+            <div className="lc-buttons">
+              <button
+                type="button"
+                className="custom-btn btn-undo"
+                onClick={() => setShowBanModeModal(false)}
+              >
+                Đóng
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ===== MODAL: SELECT BOSS ===== */}
+      {showBossModal && (
+        <div
+          className="lc-modal"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="boss-modal-title"
+          onClick={() => setShowBossModal(false)}
+        >
+          <div className="lc-box" onClick={(e) => e.stopPropagation()}>
+            <h3 id="boss-modal-title">Chọn tối đa 2 Boss thi đấu ({bossPick.length}/2)</h3>
+            <div className="boss-grid">
+              {BOSSES.map((b) => {
+                const isActive = bossPick.some((x) => x.name === b.name);
+                return (
+                  <button
+                    key={b.name}
+                    type="button"
+                    className={`boss-tile ${isActive ? "active" : ""}`}
+                    onClick={() => toggleBossPick(b)}
+                  >
+                    <div className="boss-image">
+                      <img src={resolveAssetUrl(b.image)} alt={b.name} />
+                      <span className="boss-name">{b.name}</span>
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+            <div className="lc-buttons">
+              <button
+                type="button"
+                className="custom-btn btn-lock-safe"
+                onClick={() => setShowBossModal(false)}
+              >
+                Xong
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ===== MODAL: BAN CHARACTERS ===== */}
+      {showBanModal && (
+        <div
+          className="lc-modal"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="ban-char-title"
+          onClick={() => setShowBanModal(false)}
+        >
+          <div className="lc-box" onClick={(e) => e.stopPropagation()}>
+            <h3 id="ban-char-title">
+              {banMode === "global"
+                ? `Chọn tướng Cấm Chung (${bannedCharacters.length}/2)`
+                : "Chọn tướng Cấm Theo Đội (Tối đa 2 tướng/đội)"}
+            </h3>
+
+            <input
+              className="lc-search"
+              aria-label="Tìm nhân vật cần cấm"
+              placeholder="Tìm nhanh tên nhân vật cần cấm..."
+              value={banSearch}
+              onChange={(e) => setBanSearch(e.target.value)}
+            />
+
+            {banMode === "global" ? (
+              <div className="lc-grid">
+                {filteredBanCharacters.map((c) => {
+                  const isActive = globalBanSet.has(c.characterName);
+                  const isCapReached = !isActive && bannedCharacters.length >= 2;
+                  return (
+                    <button
+                      key={c.characterName}
+                      type="button"
+                      className={`lc-tile ${isActive ? "active" : ""}`}
+                      disabled={isCapReached}
+                      style={{ opacity: isCapReached ? 0.35 : 1 }}
+                      onClick={() => toggleGlobalBan(c)}
+                    >
+                      <img src={resolveAssetUrl(c.imageIcon)} alt={c.characterName} />
+                      <span className="lc-cost-tag">E0 {Number(c.E0 ?? 0).toFixed(1)}</span>
+                      <p>{c.characterName}</p>
+                    </button>
+                  );
+                })}
+              </div>
+            ) : (
+              <div style={{ overflowY: "auto", maxHeight: "56vh", display: "flex", flexDirection: "column", gap: "16px" }}>
+                <div>
+                  <p className="modal-desc" style={{ fontWeight: 700, marginBottom: "8px" }}>
+                    Danh sách cấm áp cho {team1} ({(teamBans.team1 || []).length}/2)
+                  </p>
+                  <div className="lc-grid" style={{ maxHeight: "none" }}>
+                    {filteredBanCharacters.map((c) => {
+                      const isActive = team1BanSet.has(c.characterName);
+                      const canToggle = isAdmin || viewerTeam === "team1";
+                      const disabled =
+                        !canToggle || (!isActive && (teamBans.team1 || []).length >= 2);
+                      return (
+                        <button
+                          key={`t1-${c.characterName}`}
+                          type="button"
+                          className={`lc-tile ${isActive ? "active" : ""}`}
+                          disabled={disabled}
+                          style={{ opacity: disabled && !isActive ? 0.35 : 1 }}
+                          onClick={() => toggleTeamBan("team1", c)}
+                        >
+                          <img src={resolveAssetUrl(c.imageIcon)} alt={c.characterName} />
+                          <p>{c.characterName}</p>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                <div>
+                  <p className="modal-desc" style={{ fontWeight: 700, marginBottom: "8px" }}>
+                    Danh sách cấm áp cho {team2} ({(teamBans.team2 || []).length}/2)
+                  </p>
+                  <div className="lc-grid" style={{ maxHeight: "none" }}>
+                    {filteredBanCharacters.map((c) => {
+                      const isActive = team2BanSet.has(c.characterName);
+                      const canToggle = isAdmin || viewerTeam === "team2";
+                      const disabled =
+                        !canToggle || (!isActive && (teamBans.team2 || []).length >= 2);
+                      return (
+                        <button
+                          key={`t2-${c.characterName}`}
+                          type="button"
+                          className={`lc-tile ${isActive ? "active" : ""}`}
+                          disabled={disabled}
+                          style={{ opacity: disabled && !isActive ? 0.35 : 1 }}
+                          onClick={() => toggleTeamBan("team2", c)}
+                        >
+                          <img src={resolveAssetUrl(c.imageIcon)} alt={c.characterName} />
+                          <p>{c.characterName}</p>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              </div>
+            )}
+
+            <div className="lc-buttons">
+              <button
+                type="button"
+                className="custom-btn btn-lock-safe"
+                onClick={() => setShowBanModal(false)}
+              >
+                Hoàn tất
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ===== MODAL: SELECT LIGHT CONE ===== */}
+      {showLCModal && (
+        <div
+          className="lc-modal"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="lc-modal-title"
+          onClick={() => setShowLCModal(false)}
+        >
+          <div className="lc-box" onClick={(e) => e.stopPropagation()}>
+            <h3 id="lc-modal-title">
+              Gắn Nón Ánh Sáng {slotOwnerName ? `cho ${slotOwnerName}` : ""}
+            </h3>
+
+            <input
+              className="lc-search"
+              aria-label="Tìm kiếm Light Cone"
+              placeholder="Tìm theo tên Light Cone hoặc tên nhân vật sở hữu..."
+              value={lcSearch}
+              onChange={(e) => setLcSearch(e.target.value)}
+            />
+
+            <div className="lc-grid">
+              <button
+                type="button"
+                className={`lc-tile blank ${
+                  selectedLC?.lightConeName === "none" ? "active" : ""
+                }`}
+                onClick={() => setSelectedLC({ lightConeName: "none", imageUrl: "" })}
+                onDoubleClick={() =>
+                  applyLightConeToSlot({ lightConeName: "none", imageUrl: "" })
+                }
+              >
+                <p>Không gắn / Gỡ Light Cone</p>
+                <span className="lc-sub-owner">0.0 Cost</span>
+              </button>
+
+              {filteredLC.map((lc) => {
+                const isSig = isSignatureLightCone(lc, slotOwnerName);
+                const isSelected = selectedLC?.lightConeName === lc.lightConeName;
+                const s1Cost = Number(lc.S1 ?? 0);
+
+                return (
+                  <button
+                    key={`${lc.lightConeName}-${lc.characterName}`}
+                    type="button"
+                    className={`lc-tile ${isSelected ? "active" : ""}`}
+                    onClick={() => setSelectedLC(lc)}
+                    onDoubleClick={() => applyLightConeToSlot(lc)}
+                  >
+                    {isSig && <span className="lc-sig-badge">Trấn</span>}
+                    <span className="lc-cost-tag">S1 +{s1Cost.toFixed(1)}</span>
+                    <img
+                      src={resolveAssetUrl(lc.imageUrl)}
+                      alt={lc.lightConeName || lc.characterName}
+                      loading="lazy"
+                    />
+                    <p>{lc.lightConeName || lc.characterName}</p>
+                    {lc.characterName && (
+                      <span className="lc-sub-owner">{lc.characterName}</span>
+                    )}
+                  </button>
+                );
+              })}
+            </div>
+
+            <div className="lc-buttons">
+              <button
+                type="button"
+                className="custom-btn btn-undo"
+                onClick={() => setShowLCModal(false)}
+              >
+                Hủy
+              </button>
+              <button
+                type="button"
+                className="custom-btn btn-confirm-primary"
+                disabled={!selectedLC}
+                onClick={() => applyLightConeToSlot(selectedLC)}
+              >
+                Xác nhận gắn Nón
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ===== MODAL: DESTRUCTIVE CONFIRMATIONS ===== */}
+      {confirmDialog && (
+        <div
+          className="lc-modal"
+          role="alertdialog"
+          aria-modal="true"
+          aria-labelledby="confirm-dialog-title"
+          onClick={() => setConfirmDialog(null)}
+        >
+          <div className="lc-box compact-modal" onClick={(e) => e.stopPropagation()}>
+            <h3 id="confirm-dialog-title">
+              {confirmDialog === "reset"
+                ? "Đặt lại toàn bộ phòng Draft?"
+                : "Đóng và xóa vĩnh viễn phòng này?"}
+            </h3>
+            <p className="modal-desc">
+              {confirmDialog === "reset"
+                ? `Toàn bộ ${DRAFT_ORDER.length} lượt Ban/Pick, Boss đã chọn, danh sách cấm, điểm Cycle và đồng hồ của cả hai đội sẽ bị xóa trắng về trạng thái ban đầu.`
+                : "Phòng thi đấu sẽ bị xóa khỏi hệ thống Firebase và mọi đường dẫn hiện tại sẽ ngừng hoạt động."}
+            </p>
+            <div className="lc-buttons">
+              <button
+                type="button"
+                className="custom-btn btn-undo"
+                onClick={() => setConfirmDialog(null)}
+              >
+                Giữ nguyên phòng
+              </button>
+              {confirmDialog === "reset" ? (
+                <button
+                  type="button"
+                  className="custom-btn btn-close-room"
+                  onClick={executeResetRoom}
+                >
+                  Đặt lại phòng
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  className="custom-btn btn-close-room"
+                  onClick={executeCloseRoom}
+                >
+                  Xóa phòng & Về Trang chủ
+                </button>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
 }

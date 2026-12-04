@@ -1,183 +1,201 @@
 [
   {
     "characterName": "Aglaea",
-    "S1": 3.0,
-    "S2": 3.0,
-    "S3": 4.0,
+    "S1": 3,
+    "S2": 3,
+    "S3": 4,
     "S4": 4.5,
-    "S5": 5.0,
+    "S5": 5,
     "lightConeName": "Time Woven Into Gold",
-    "imageUrl": "images/AglaeaLC.png"
+    "imageUrl": "images/AglaeaLC.png",
+    "path": "Remembrance"
   },
   {
     "characterName": "The Herta",
-    "S1": 3.0,
-    "S2": 3.0,
-    "S3": 4.0,
-    "S4": 5.0,
-    "S5": 6.0,
+    "S1": 3,
+    "S2": 3,
+    "S3": 4,
+    "S4": 5,
+    "S5": 6,
     "lightConeName": "Into the Unreachable Veil",
-    "imageUrl": "images/TheHertaLC.png"
+    "imageUrl": "images/TheHertaLC.png",
+    "path": "Erudition"
   },
   {
     "characterName": "Acheron",
-    "S1": 2.0,
-    "S2": 2.0,
+    "S1": 2,
+    "S2": 2,
     "S3": 2.5,
-    "S4": 3.0,
+    "S4": 3,
     "S5": 3.5,
     "lightConeName": "Along the Passing Shore",
-    "imageUrl": "images/AcheronLC.png"
+    "imageUrl": "images/AcheronLC.png",
+    "path": "Nihility"
   },
   {
     "characterName": "Archer",
-    "S1": 4.0,
-    "S2": 4.0,
+    "S1": 4,
+    "S2": 4,
     "S3": 4.5,
     "S4": 4.5,
-    "S5": 5.0,
+    "S5": 5,
     "lightConeName": "The Hell Where Ideals Burn",
-    "imageUrl": "images/ArcherLC.png"
+    "imageUrl": "images/ArcherLC.png",
+    "path": "Hunt"
   },
   {
     "characterName": "Black Swan",
-    "S1": 2.0,
-    "S2": 2.0,
+    "S1": 2,
+    "S2": 2,
     "S3": 2.5,
     "S4": 2.5,
-    "S5": 3.0,
+    "S5": 3,
     "lightConeName": "Reforged Remembrance",
-    "imageUrl": "images/BlackSwanLC.png"
+    "imageUrl": "images/BlackSwanLC.png",
+    "path": "Nihility"
   },
   {
     "characterName": "Anaxa",
     "S1": 2.5,
     "S2": 2.5,
     "S3": 3.5,
-    "S4": 4.0,
+    "S4": 4,
     "S5": 4.5,
     "lightConeName": "Life Should Be Cast to Flames",
-    "imageUrl": "images/AnaxaLC.png"
+    "imageUrl": "images/AnaxaLC.png",
+    "path": "Erudition"
   },
   {
     "characterName": "Blade",
-    "S1": 1.0,
-    "S2": 1.0,
+    "S1": 1,
+    "S2": 1,
     "S3": 1.5,
     "S4": 1.5,
-    "S5": 2.0,
+    "S5": 2,
     "lightConeName": "The Unreachable Side",
-    "imageUrl": "images/BladeLC.png"
+    "imageUrl": "images/BladeLC.png",
+    "path": "Destruction"
   },
   {
     "characterName": "Boothill",
-    "S1": 2.0,
-    "S2": 2.0,
+    "S1": 2,
+    "S2": 2,
     "S3": 2.5,
     "S4": 2.5,
-    "S5": 3.0,
+    "S5": 3,
     "lightConeName": "Sailing Towards a Second Life",
-    "imageUrl": "images/BoothillLC.png"
+    "imageUrl": "images/BoothillLC.png",
+    "path": "Hunt"
   },
   {
     "characterName": "Castorice",
-    "S1": 5.0,
-    "S2": 5.0,
+    "S1": 5,
+    "S2": 5,
     "S3": 6.5,
-    "S4": 8.0,
+    "S4": 8,
     "S5": 9.5,
     "lightConeName": "Make Farewells More Beautiful",
-    "imageUrl": "images/CastoriceLC.png"
+    "imageUrl": "images/CastoriceLC.png",
+    "path": "Remembrance"
   },
   {
     "characterName": "Clara",
-    "S1": 0.0,
-    "S2": 0.0,
+    "S1": 0,
+    "S2": 0,
     "S3": 0.5,
     "S4": 0.5,
-    "S5": 1.0,
+    "S5": 1,
     "lightConeName": "Something Irreplaceable",
-    "imageUrl": "images/ClaraLC.png"
+    "imageUrl": "images/ClaraLC.png",
+    "path": "Destruction"
   },
   {
     "characterName": "Dr.Ratio",
-    "S1": 3.0,
-    "S2": 3.0,
-    "S3": 4.0,
-    "S4": 4.0,
-    "S5": 5.0,
+    "S1": 3,
+    "S2": 3,
+    "S3": 4,
+    "S4": 4,
+    "S5": 5,
     "lightConeName": "Baptism of Pure Thought",
-    "imageUrl": "images/DrRatioLC.png"
+    "imageUrl": "images/DrRatioLC.png",
+    "path": "Hunt"
   },
   {
     "characterName": "Feixiao",
-    "S1": 4.0,
-    "S2": 4.0,
-    "S3": 5.0,
-    "S4": 6.0,
-    "S5": 7.0,
+    "S1": 4,
+    "S2": 4,
+    "S3": 5,
+    "S4": 6,
+    "S5": 7,
     "lightConeName": "I Venture Forth to Hunt",
-    "imageUrl": "images/FeixiaoLC.png"
+    "imageUrl": "images/FeixiaoLC.png",
+    "path": "Hunt"
   },
   {
     "characterName": "Himeko",
-    "S1": 0.0,
-    "S2": 0.0,
+    "S1": 0,
+    "S2": 0,
     "S3": 0.5,
     "S4": 0.5,
-    "S5": 1.0,
+    "S5": 1,
     "lightConeName": "Night on the Milky Way",
-    "imageUrl": "images/HimekoLC.png"
+    "imageUrl": "images/HimekoLC.png",
+    "path": "Erudition"
   },
   {
     "characterName": "Dan Heng IL",
     "S1": 1.5,
     "S2": 1.5,
-    "S3": 2.0,
+    "S3": 2,
     "S4": 2.5,
-    "S5": 3.0,
+    "S5": 3,
     "lightConeName": "Brighter Than the Sun",
-    "imageUrl": "images/DanHengILLC.png"
+    "imageUrl": "images/DanHengILLC.png",
+    "path": "Destruction"
   },
   {
     "characterName": "Jade",
-    "S1": 2.0,
-    "S2": 2.0,
-    "S3": 3.0,
-    "S4": 4.0,
-    "S5": 5.0,
+    "S1": 2,
+    "S2": 2,
+    "S3": 3,
+    "S4": 4,
+    "S5": 5,
     "lightConeName": "Yet Hope Is Priceless",
-    "imageUrl": "images/JadeLC.png"
+    "imageUrl": "images/JadeLC.png",
+    "path": "Erudition"
   },
   {
     "characterName": "Jing Yuan",
-    "S1": 1.0,
-    "S2": 1.0,
+    "S1": 1,
+    "S2": 1,
     "S3": 1.5,
     "S4": 1.5,
     "S5": 2.5,
     "lightConeName": "Before Dawn",
-    "imageUrl": "images/JingYuanLC.png"
+    "imageUrl": "images/JingYuanLC.png",
+    "path": "Erudition"
   },
   {
     "characterName": "Jingliu",
     "S1": 1.5,
     "S2": 1.5,
     "S3": 2.5,
-    "S4": 3.0,
+    "S4": 3,
     "S5": 3.5,
     "lightConeName": "I Shall Be My Own Sword",
-    "imageUrl": "images/JingliuLC.png"
+    "imageUrl": "images/JingliuLC.png",
+    "path": "Destruction"
   },
   {
     "characterName": "Kafka",
     "S1": 0.5,
     "S2": 0.5,
-    "S3": 1.0,
-    "S4": 1.0,
+    "S3": 1,
+    "S4": 1,
     "S5": 1.5,
     "lightConeName": "Patience Is All You Need",
-    "imageUrl": "images/KafkaLC.png"
+    "imageUrl": "images/KafkaLC.png",
+    "path": "Nihility"
   },
   {
     "characterName": "Mydei",
@@ -187,87 +205,96 @@
     "S4": 3.5,
     "S5": 4.5,
     "lightConeName": "Flame of Blood, Blaze My Path",
-    "imageUrl": "images/MydeiLC.png"
+    "imageUrl": "images/MydeiLC.png",
+    "path": "Destruction"
   },
   {
     "characterName": "Phainon",
-    "S1": 5.0,
-    "S2": 5.0,
-    "S3": 6.0,
-    "S4": 7.0,
-    "S5": 8.0,
+    "S1": 5,
+    "S2": 5,
+    "S3": 6,
+    "S4": 7,
+    "S5": 8,
     "lightConeName": "Thus Burns the Dawn",
-    "imageUrl": "images/PhainonLC.png"
+    "imageUrl": "images/PhainonLC.png",
+    "path": "Destruction"
   },
   {
     "characterName": "Rappa",
-    "S1": 2.0,
-    "S2": 2.0,
+    "S1": 2,
+    "S2": 2,
     "S3": 2.5,
     "S4": 2.5,
-    "S5": 3.0,
+    "S5": 3,
     "lightConeName": "Ninjutsu Inscription: Dazzling Evilbreaker",
-    "imageUrl": "images/RappaLC.png"
+    "imageUrl": "images/RappaLC.png",
+    "path": "Erudition"
   },
   {
     "characterName": "Saber",
     "S1": 2.5,
     "S2": 2.5,
-    "S3": 3.0,
+    "S3": 3,
     "S4": 3.5,
     "S5": 4.5,
     "lightConeName": "A Thankless Coronation",
-    "imageUrl": "images/SaberLC.png"
+    "imageUrl": "images/SaberLC.png",
+    "path": "Destruction"
   },
   {
     "characterName": "Firefly",
-    "S1": 2.0,
-    "S2": 2.0,
-    "S3": 3.0,
-    "S4": 3.0,
+    "S1": 2,
+    "S2": 2,
+    "S3": 3,
+    "S4": 3,
     "S5": 3.5,
     "lightConeName": "Whereabouts Should Dreams Rest",
-    "imageUrl": "images/FireflyLC.png"
+    "imageUrl": "images/FireflyLC.png",
+    "path": "Destruction"
   },
   {
     "characterName": "Seele",
-    "S1": 1.0,
-    "S2": 1.0,
+    "S1": 1,
+    "S2": 1,
     "S3": 1.5,
     "S4": 1.5,
-    "S5": 2.0,
+    "S5": 2,
     "lightConeName": "In the Night",
-    "imageUrl": "images/SeeleLC.png"
+    "imageUrl": "images/SeeleLC.png",
+    "path": "Hunt"
   },
   {
     "characterName": "Yanqing",
-    "S1": 0.0,
-    "S2": 0.0,
+    "S1": 0,
+    "S2": 0,
     "S3": 0.5,
     "S4": 0.5,
-    "S5": 1.0,
+    "S5": 1,
     "lightConeName": "Sleep Like the Dead",
-    "imageUrl": "images/YanqingLC.png"
+    "imageUrl": "images/YanqingLC.png",
+    "path": "Hunt"
   },
   {
     "characterName": "Yunli",
-    "S1": 2.0,
-    "S2": 2.0,
-    "S3": 3.0,
-    "S4": 3.0,
+    "S1": 2,
+    "S2": 2,
+    "S3": 3,
+    "S4": 3,
     "S5": 3.5,
     "lightConeName": "Dance at Sunset",
-    "imageUrl": "images/YunliLC.png"
+    "imageUrl": "images/YunliLC.png",
+    "path": "Destruction"
   },
   {
     "characterName": "Aventurine",
     "S1": 0.5,
     "S2": 0.5,
-    "S3": 1.0,
-    "S4": 1.0,
+    "S3": 1,
+    "S4": 1,
     "S5": 1.5,
     "lightConeName": "Inherently Unjust Destiny",
-    "imageUrl": "images/AventurineLC.png"
+    "imageUrl": "images/AventurineLC.png",
+    "path": "Preservation"
   },
   {
     "characterName": "Fuxuan",
@@ -277,7 +304,8 @@
     "S4": 0.5,
     "S5": 0.5,
     "lightConeName": "She Already Shut Her Eyes",
-    "imageUrl": "images/FuxuanLC.png"
+    "imageUrl": "images/FuxuanLC.png",
+    "path": "Preservation"
   },
   {
     "characterName": "Huohuo",
@@ -287,57 +315,63 @@
     "S4": 0.5,
     "S5": 0.5,
     "lightConeName": "Night of Fright",
-    "imageUrl": "images/HuohuoLC.png"
+    "imageUrl": "images/HuohuoLC.png",
+    "path": "Abundance"
   },
   {
     "characterName": "Hyacine",
-    "S1": 3.0,
-    "S2": 3.0,
-    "S3": 4.0,
-    "S4": 5.0,
-    "S5": 6.0,
+    "S1": 3,
+    "S2": 3,
+    "S3": 4,
+    "S4": 5,
+    "S5": 6,
     "lightConeName": "Long May Rainbows Adorn the Sky",
-    "imageUrl": "images/HyacineLC.png"
+    "imageUrl": "images/HyacineLC.png",
+    "path": "Remembrance"
   },
   {
     "characterName": "Lingsha",
     "S1": 1.5,
     "S2": 1.5,
-    "S3": 2.0,
-    "S4": 2.0,
+    "S3": 2,
+    "S4": 2,
     "S5": 2.5,
     "lightConeName": "Scent Alone Stays True",
-    "imageUrl": "images/LingshaLC.png"
+    "imageUrl": "images/LingshaLC.png",
+    "path": "Abundance"
   },
   {
     "characterName": "Luocha",
     "S1": 0.5,
     "S2": 0.5,
-    "S3": 1.0,
-    "S4": 1.0,
+    "S3": 1,
+    "S4": 1,
     "S5": 1.5,
     "lightConeName": "Echoes of the Coffin",
-    "imageUrl": "images/LuochaLC.png"
+    "imageUrl": "images/LuochaLC.png",
+    "path": "Abundance"
   },
   {
     "characterName": "Argenti",
     "S1": 0.5,
     "S2": 0.5,
-    "S3": 1.0,
-    "S4": 1.0,
+    "S3": 1,
+    "S4": 1,
     "S5": 1.5,
     "lightConeName": "An Instant Before A Gaze",
-    "imageUrl": "images/ArgentiLC.png"
+    "imageUrl": "images/ArgentiLC.png",
+    "path": "Erudition"
   },
   {
     "characterName": "Bronya",
-    "S1": 1.0,
-    "S2": 1.0,
+    "S1": 1,
+    "S2": 1,
     "S3": 1.5,
-    "S4": 2.0,
+    "S4": 2,
     "S5": 2.5,
     "lightConeName": "But the Battle Isn't Over",
-    "imageUrl": "images/BronyaLC.png"
+    "imageUrl": "images/BronyaLC.png",
+    "path": "Harmony"
   },
   {
     "characterName": "Cipher",
@@ -347,27 +381,30 @@
     "S4": 4.5,
     "S5": 5.5,
     "lightConeName": "Lies Dance on the Breeze",
-    "imageUrl": "images/CipherLC.png"
+    "imageUrl": "images/CipherLC.png",
+    "path": "Nihility"
   },
   {
     "characterName": "Fugue",
-    "S1": 2.0,
-    "S2": 2.0,
+    "S1": 2,
+    "S2": 2,
     "S3": 2.5,
     "S4": 2.5,
-    "S5": 3.0,
+    "S5": 3,
     "lightConeName": "Long Road Leads Home",
-    "imageUrl": "images/FugueLC.png"
+    "imageUrl": "images/FugueLC.png",
+    "path": "Nihility"
   },
   {
     "characterName": "Jiaoqiu",
-    "S1": 2.0,
-    "S2": 2.0,
+    "S1": 2,
+    "S2": 2,
     "S3": 2.5,
     "S4": 2.5,
-    "S5": 3.0,
+    "S5": 3,
     "lightConeName": "Those Many Springs",
-    "imageUrl": "images/JiaoqiuLC.png"
+    "imageUrl": "images/JiaoqiuLC.png",
+    "path": "Nihility"
   },
   {
     "characterName": "Robin",
@@ -377,47 +414,52 @@
     "S4": 3.5,
     "S5": 4.5,
     "lightConeName": "Flowing Nightglow",
-    "imageUrl": "images/RobinLC.png"
+    "imageUrl": "images/RobinLC.png",
+    "path": "Harmony"
   },
   {
     "characterName": "Ruan Mei",
-    "S1": 1.0,
-    "S2": 1.0,
-    "S3": 2.0,
-    "S4": 3.0,
-    "S5": 4.0,
+    "S1": 1,
+    "S2": 1,
+    "S3": 2,
+    "S4": 3,
+    "S5": 4,
     "lightConeName": "Past Self in Mirror",
-    "imageUrl": "images/RuanMeiLC.png"
+    "imageUrl": "images/RuanMeiLC.png",
+    "path": "Harmony"
   },
   {
     "characterName": "Sunday",
     "S1": 2.5,
     "S2": 2.5,
-    "S3": 3.0,
-    "S4": 3.0,
+    "S3": 3,
+    "S4": 3,
     "S5": 3.5,
     "lightConeName": "A Grounded Ascent",
-    "imageUrl": "images/SundayLC.png"
+    "imageUrl": "images/SundayLC.png",
+    "path": "Harmony"
   },
   {
     "characterName": "Silver Wolf",
     "S1": 0.5,
     "S2": 0.5,
-    "S3": 1.0,
-    "S4": 1.0,
+    "S3": 1,
+    "S4": 1,
     "S5": 1.5,
     "lightConeName": "Incessant Rain",
-    "imageUrl": "images/SilverWolfLC.png"
+    "imageUrl": "images/SilverWolfLC.png",
+    "path": "Nihility"
   },
   {
     "characterName": "Sparkle",
-    "S1": 1.0,
-    "S2": 1.0,
+    "S1": 1,
+    "S2": 1,
     "S3": 1.5,
     "S4": 1.5,
-    "S5": 2.0,
+    "S5": 2,
     "lightConeName": "Earthly Escapade",
-    "imageUrl": "images/SparkleLC.png"
+    "imageUrl": "images/SparkleLC.png",
+    "path": "Harmony"
   },
   {
     "characterName": "Topaz & Numby",
@@ -427,17 +469,19 @@
     "S4": 3.5,
     "S5": 4.5,
     "lightConeName": "Worrisome, Blissful",
-    "imageUrl": "images/Topaz&NumbyLC.png"
+    "imageUrl": "images/Topaz&NumbyLC.png",
+    "path": "Hunt"
   },
   {
     "characterName": "Tribbie",
-    "S1": 2.0,
-    "S2": 2.0,
+    "S1": 2,
+    "S2": 2,
     "S3": 2.5,
     "S4": 2.5,
-    "S5": 3.0,
+    "S5": 3,
     "lightConeName": "If Time Were a Flower",
-    "imageUrl": "images/TribbieLC.png"
+    "imageUrl": "images/TribbieLC.png",
+    "path": "Harmony"
   },
   {
     "characterName": "Dance Dance Dance(DDD)",
@@ -447,126 +491,139 @@
     "S4": 1.5,
     "S5": 1.5,
     "lightConeName": "Dance Dance Dance(DDD)",
-    "imageUrl": "images/DDD.png"
+    "imageUrl": "images/DDD.png",
+    "path": "Harmony"
   },
   {
     "characterName": "Hysilens",
-    "S1": 2.0,
-    "S2": 2.0,
-    "S3": 3.0,
-    "S4": 4.0,
-    "S5": 5.0,
+    "S1": 2,
+    "S2": 2,
+    "S3": 3,
+    "S4": 4,
+    "S5": 5,
     "lightConeName": "Why Does the Ocean Sing",
-    "imageUrl": "images/HysilensLC.png"
+    "imageUrl": "images/HysilensLC.png",
+    "path": "Nihility"
   },
   {
     "characterName": "Cerydra",
-    "S1": 2.0,
-    "S2": 2.0,
-    "S3": 3.0,
+    "S1": 2,
+    "S2": 2,
+    "S3": 3,
     "S4": 3.5,
     "S5": 4.5,
     "lightConeName": "Epoch Etched in Golden Blood",
-    "imageUrl": "images/CerydraLC.png"
+    "imageUrl": "images/CerydraLC.png",
+    "path": "Harmony"
   },
   {
     "characterName": "Evernight (E9)",
-    "S1": 5.0,
-    "S2": 5.0,
-    "S3": 6.0,
+    "S1": 5,
+    "S2": 5,
+    "S3": 6,
     "S4": 7.5,
-    "S5": 9.0,
+    "S5": 9,
     "lightConeName": "To Evernight's Stars",
-    "imageUrl": "images/EvernightLC.png"
+    "imageUrl": "images/EvernightLC.png",
+    "path": "Remembrance"
   },
   {
     "characterName": "Dan Heng PT",
     "S1": 1.5,
     "S2": 1.5,
-    "S3": 2.0,
+    "S3": 2,
     "S4": 2.5,
-    "S5": 3.0,
+    "S5": 3,
     "lightConeName": "Though Worlds Apart",
-    "imageUrl": "images/DanHengPTLC.png"
+    "imageUrl": "images/DanHengPTLC.png",
+    "path": "Preservation"
   },
   {
     "characterName": "Cyrene",
     "S1": 2.5,
     "S2": 2.5,
-    "S3": 3.0,
-    "S4": 3.0,
+    "S3": 3,
+    "S4": 3,
     "S5": 3.5,
     "lightConeName": "This Love, Forever",
-    "imageUrl": "images/CyreneLC.png"
+    "imageUrl": "images/CyreneLC.png",
+    "path": "Remembrance"
   },
   {
     "characterName": "Dahlia",
     "S1": 2.5,
     "S2": 2.5,
-    "S3": 3.0,
-    "S4": 3.0,
+    "S3": 3,
+    "S4": 3,
     "S5": 3.5,
     "lightConeName": "Never Forget Her Flame",
-    "imageUrl": "images/DahliaLC.png"
+    "imageUrl": "images/DahliaLC.png",
+    "path": "Nihility"
   },
   {
     "characterName": "Sparxie",
-    "S1": 5.0,
-    "S2": 5.0,
-    "S3": 6.0,
-    "S4": 6.0,
-    "S5": 7.0,
+    "S1": 5,
+    "S2": 5,
+    "S3": 6,
+    "S4": 6,
+    "S5": 7,
     "lightConeName": "Dazzled by a Flowery World",
-    "imageUrl": "images/SparxieLC.png"
+    "imageUrl": "images/SparxieLC.png",
+    "path": "Elation"
   },
   {
     "characterName": "Yao Guang",
-    "S1": 3.0,
-    "S2": 3.0,
+    "S1": 3,
+    "S2": 3,
     "S3": 3.5,
     "S4": 3.5,
-    "S5": 4.0,
+    "S5": 4,
     "lightConeName": "When She Decided to See",
-    "imageUrl": "images/YaoGuangLC.png"
+    "imageUrl": "images/YaoGuangLC.png",
+    "path": "Elation"
   },
   {
     "characterName": "Ashveil",
-    "S1": 4.0,
+    "S1": 4,
     "S2": 4.5,
-    "S3": 5.0,
+    "S3": 5,
     "S4": 5.5,
-    "S5": 6.0,
+    "S5": 6,
     "lightConeName": "The Finale of a Lie",
-    "imageUrl": "images/AshveilLC.png"
+    "imageUrl": "images/AshveilLC.png",
+    "path": "Hunt"
   },
   {
     "characterName": "Battle Pass Break (Bp)",
     "S1": 0.5,
     "S2": 0.5,
     "S3": 0.5,
-    "S4": 1.0,
-    "S5": 1.0,
+    "S4": 1,
+    "S5": 1,
     "lightConeName": "In Pursuit of the Wind",
-    "imageUrl": "images/BpBreakLC.png"
+    "imageUrl": "images/BpBreakLC.png",
+    "path": "Harmony"
   },
   {
     "characterName": "Gepard",
-    "S1": 0.0,
-    "S2": 0.0,
+    "S1": 0,
+    "S2": 0,
     "S3": 0.5,
     "S4": 0.5,
-    "S5": 1.0,
+    "S5": 1,
     "lightConeName": "Moment of Victory",
-    "imageUrl": "images/GepardLC.png"
+    "imageUrl": "images/GepardLC.png",
+    "path": "Preservation"
   },
   {
     "characterName": "Welt",
-    "S1": 0.0,
-    "S2": 0.0,
+    "S1": 0,
+    "S2": 0,
     "S3": 0.5,
     "S4": 0.5,
-    "S5": 1.0,
+    "S5": 1,
     "lightConeName": "In the Name of the World",
-    "imageUrl": "images/WeltLC.png"
+    "imageUrl": "images/WeltLC.png",
+    "path": "Nihility"
   }
 ]

@@ -1,0 +1,572 @@
+.history-page {
+  width: 100%;
+  max-width: 1320px;
+  min-height: 100vh;
+  margin: 0 auto;
+  padding: 16px 20px 44px;
+  color: #f8fafc;
+  font-family: 'Be Vietnam Pro', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.history-topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 12px 18px;
+  background: #111622;
+  border: 1px solid rgba(148, 163, 184, 0.22);
+  border-radius: 12px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.42);
+  flex-wrap: wrap;
+}
+
+.history-topbar-left {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.history-title {
+  margin: 0;
+  font-family: 'Chakra Petch', 'Be Vietnam Pro', sans-serif;
+  font-size: clamp(1.15rem, 1.6vw, 1.45rem);
+  font-weight: 700;
+  color: #f8fafc;
+}
+
+.history-count-pill {
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: rgba(250, 204, 21, 0.16);
+  border: 1px solid rgba(250, 204, 21, 0.42);
+  color: #fef08a;
+  font-size: 12px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.history-nav-links {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.history-nav-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 12px;
+  border-radius: 8px;
+  background: #182032;
+  border: 1px solid rgba(148, 163, 184, 0.22);
+  color: #cbd5e1;
+  font-size: 13px;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.history-nav-btn:hover {
+  background: #243049;
+  color: #ffffff;
+  text-decoration: none;
+}
+
+.history-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.history-search-input {
+  flex: 1 1 300px;
+  max-width: 480px;
+  padding: 10px 14px;
+  border-radius: 10px;
+  border: 1px solid rgba(148, 163, 184, 0.3);
+  background: #111622;
+  color: #f8fafc;
+  font-size: 14px;
+  font-family: inherit;
+}
+
+.history-search-input::placeholder {
+  color: #94a3b8;
+  opacity: 1;
+}
+
+.history-search-input:focus {
+  border-color: #facc15;
+}
+
+.history-rule-note {
+  font-size: 13px;
+  color: #94a3b8;
+}
+
+.history-list {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.history-match-panel {
+  background: #111622;
+  border: 1px solid rgba(148, 163, 184, 0.22);
+  border-radius: 14px;
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.42);
+  overflow: hidden;
+}
+
+.history-match-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 11px 18px;
+  background: rgba(24, 32, 50, 0.72);
+  border-bottom: 1px solid rgba(148, 163, 184, 0.16);
+  flex-wrap: wrap;
+}
+
+.history-match-meta {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  font-size: 13px;
+  color: #cbd5e1;
+  font-variant-numeric: tabular-nums;
+}
+
+.history-id-code {
+  font-family: 'JetBrains Mono', ui-monospace, monospace;
+  font-weight: 700;
+  color: #fef08a;
+}
+
+.history-boss-chips {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.history-boss-chip {
+  padding: 2px 9px;
+  border-radius: 999px;
+  background: rgba(148, 163, 184, 0.14);
+  border: 1px solid rgba(148, 163, 184, 0.24);
+  color: #e2e8f0;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.history-scoreboard {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: center;
+  gap: 16px;
+  padding: 16px 20px;
+}
+
+.history-team-summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 14px;
+  border-radius: 10px;
+  background: #0d121d;
+  border: 1px solid rgba(148, 163, 184, 0.18);
+}
+
+.history-team-summary.team1 {
+  border-color: rgba(59, 130, 246, 0.35);
+}
+
+.history-team-summary.team2 {
+  border-color: rgba(239, 68, 68, 0.35);
+}
+
+.history-team-summary.is-winner {
+  border-color: rgba(250, 204, 21, 0.65);
+  background: rgba(250, 204, 21, 0.08);
+}
+
+.history-team-info {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.history-team-name-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.history-team-name {
+  font-family: 'Chakra Petch', 'Be Vietnam Pro', sans-serif;
+  font-size: 17px;
+  font-weight: 700;
+  color: #f8fafc;
+}
+
+.history-winner-badge {
+  padding: 2px 8px;
+  border-radius: 6px;
+  background: rgba(250, 204, 21, 0.22);
+  border: 1px solid rgba(250, 204, 21, 0.55);
+  color: #fef08a;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.03em;
+}
+
+.history-draw-badge {
+  padding: 2px 8px;
+  border-radius: 6px;
+  background: rgba(148, 163, 184, 0.2);
+  border: 1px solid rgba(148, 163, 184, 0.4);
+  color: #e2e8f0;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.history-team-substats {
+  font-size: 12px;
+  color: #cbd5e1;
+  font-variant-numeric: tabular-nums;
+}
+
+.history-team-score {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  flex-shrink: 0;
+}
+
+.history-score-value {
+  font-family: 'Chakra Petch', 'Be Vietnam Pro', sans-serif;
+  font-size: 24px;
+  font-weight: 700;
+  color: #f8fafc;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+}
+
+.history-score-label {
+  font-size: 11px;
+  color: #94a3b8;
+}
+
+.history-vs-center {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+}
+
+.history-vs-text {
+  font-family: 'Chakra Petch', 'Be Vietnam Pro', sans-serif;
+  font-size: 14px;
+  font-weight: 700;
+  color: #94a3b8;
+}
+
+.history-toggle-btn {
+  padding: 7px 14px;
+  border-radius: 8px;
+  background: #182032;
+  border: 1px solid rgba(148, 163, 184, 0.28);
+  color: #e2e8f0;
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.history-toggle-btn:hover {
+  background: #243049;
+  color: #ffffff;
+}
+
+/* Expanded Details */
+.history-detail-body {
+  padding: 16px 20px 20px;
+  border-top: 1px solid rgba(148, 163, 184, 0.16);
+  background: #0b0f18;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.history-bans-bar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding-bottom: 12px;
+  border-bottom: 1px solid rgba(148, 163, 184, 0.14);
+}
+
+.history-bans-label {
+  font-size: 13px;
+  font-weight: 700;
+  color: #fca5a5;
+}
+
+.history-ban-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: rgba(185, 28, 28, 0.18);
+  border: 1px solid rgba(248, 113, 113, 0.35);
+  color: #fecaca;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.history-ban-pill img {
+  width: 20px;
+  height: 20px;
+  border-radius: 999px;
+  object-fit: cover;
+}
+
+.history-teams-detail-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 18px;
+}
+
+.history-team-detail-col {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.history-detail-col-title {
+  margin: 0;
+  font-family: 'Chakra Petch', 'Be Vietnam Pro', sans-serif;
+  font-size: 15px;
+  font-weight: 700;
+  color: #e2e8f0;
+}
+
+.history-breakdown-grid {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.history-breakdown-cell {
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: #111622;
+  border: 1px solid rgba(148, 163, 184, 0.16);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.history-breakdown-label {
+  font-size: 11px;
+  color: #94a3b8;
+}
+
+.history-breakdown-val {
+  font-size: 14px;
+  font-weight: 700;
+  color: #f8fafc;
+  font-variant-numeric: tabular-nums;
+}
+
+.history-picks-group {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.history-node-label {
+  font-size: 12px;
+  font-weight: 700;
+  color: #cbd5e1;
+}
+
+.history-picks-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.history-pick-tile {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 8px;
+  border-radius: 10px;
+  background: #111622;
+  border: 1px solid rgba(148, 163, 184, 0.2);
+}
+
+.history-pick-tile.rarity-5 {
+  border-color: rgba(250, 204, 21, 0.4);
+}
+
+.history-pick-top {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.history-pick-avatar {
+  width: 36px;
+  height: 36px;
+  border-radius: 8px;
+  object-fit: cover;
+  background: #0b0e14;
+  flex-shrink: 0;
+}
+
+.history-pick-name {
+  font-size: 12px;
+  font-weight: 700;
+  color: #f8fafc;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.history-pick-badges {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex-wrap: wrap;
+}
+
+.history-tier-tag {
+  padding: 1px 6px;
+  border-radius: 5px;
+  font-size: 11px;
+  font-weight: 700;
+  background: #182032;
+  color: #fef08a;
+  border: 1px solid rgba(250, 204, 21, 0.35);
+}
+
+.history-lc-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 6px 2px 3px;
+  border-radius: 6px;
+  font-size: 11px;
+  font-weight: 700;
+  background: #182032;
+  color: #bfdbfe;
+  border: 1px solid rgba(96, 165, 250, 0.35);
+}
+
+.history-lc-thumb {
+  width: 22px;
+  height: 22px;
+  border-radius: 4px;
+  object-fit: cover;
+  background: #0b0e14;
+  flex-shrink: 0;
+}
+
+.history-spectator-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 7px 14px;
+  border-radius: 8px;
+  background: #1d4ed8;
+  border: 1px solid #3b82f6;
+  color: #ffffff;
+  font-size: 13px;
+  font-weight: 700;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.history-spectator-btn:hover {
+  background: #1e40af;
+  color: #ffffff;
+  text-decoration: none;
+}
+
+.history-actions-stack {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 6px;
+}
+
+.history-empty {
+  padding: 54px 24px;
+  text-align: center;
+  background: #111622;
+  border: 1px solid rgba(148, 163, 184, 0.2);
+  border-radius: 14px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+}
+
+.history-empty h2 {
+  margin: 0;
+  font-family: 'Chakra Petch', 'Be Vietnam Pro', sans-serif;
+  font-size: 20px;
+}
+
+.history-empty p {
+  margin: 0;
+  color: #cbd5e1;
+  font-size: 14px;
+  max-width: 52ch;
+}
+
+@media (max-width: 960px) {
+  .history-scoreboard {
+    grid-template-columns: 1fr;
+  }
+
+  .history-vs-center {
+    flex-direction: row;
+    justify-content: space-between;
+  }
+
+  .history-teams-detail-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 640px) {
+  .history-page {
+    padding: 12px 12px 32px;
+  }
+
+  .history-breakdown-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .history-picks-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}

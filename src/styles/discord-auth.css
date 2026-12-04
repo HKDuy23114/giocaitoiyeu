@@ -1,0 +1,111 @@
+.discord-auth-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  position: relative;
+}
+
+.discord-login-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 14px;
+  border-radius: 9px;
+  border: 1px solid rgba(129, 140, 248, 0.55);
+  background: rgba(88, 101, 242, 0.24);
+  color: #eef2ff;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background-color 0.16s ease, border-color 0.16s ease, transform 0.14s ease;
+  white-space: nowrap;
+}
+
+.discord-login-btn:hover {
+  background: rgba(88, 101, 242, 0.42);
+  border-color: rgba(165, 180, 252, 0.85);
+}
+
+.discord-login-btn:focus-visible,
+.discord-logout-btn:focus-visible {
+  outline: 2px solid #93c5fd;
+  outline-offset: 2px;
+}
+
+.discord-login-btn.compact {
+  padding: 6px 11px;
+  font-size: 12px;
+}
+
+.discord-user-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 10px 4px 5px;
+  border-radius: 999px;
+  border: 1px solid rgba(129, 140, 248, 0.45);
+  background: rgba(15, 23, 42, 0.82);
+  color: #f8fafc;
+}
+
+.discord-user-avatar {
+  width: 26px;
+  height: 26px;
+  border-radius: 999px;
+  object-fit: cover;
+  border: 1px solid rgba(165, 180, 252, 0.6);
+  flex-shrink: 0;
+}
+
+.discord-user-meta {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.15;
+  text-align: left;
+}
+
+.discord-user-name {
+  font-size: 12.5px;
+  font-weight: 700;
+  color: #f8fafc;
+  max-width: 140px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.discord-user-id {
+  font-size: 10.5px;
+  color: #cbd5e1;
+  font-variant-numeric: tabular-nums;
+}
+
+.discord-logout-btn {
+  margin-left: 2px;
+  padding: 4px 8px;
+  border-radius: 999px;
+  border: 1px solid rgba(148, 163, 184, 0.35);
+  background: rgba(30, 41, 59, 0.85);
+  color: #e2e8f0;
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 0.15s ease, border-color 0.15s ease;
+}
+
+.discord-logout-btn:hover {
+  background: rgba(239, 68, 68, 0.25);
+  border-color: rgba(248, 113, 113, 0.6);
+  color: #fee2e2;
+}
+
+.discord-auth-error {
+  font-size: 12px;
+  color: #fecaca;
+  background: rgba(127, 29, 29, 0.72);
+  border: 1px solid rgba(248, 113, 113, 0.45);
+  padding: 6px 10px;
+  border-radius: 8px;
+  max-width: 320px;
+  text-align: left;
+}

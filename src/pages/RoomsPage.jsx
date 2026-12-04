@@ -1,0 +1,456 @@
+import { useEffect, useMemo, useState } from "react";
+import { onValue, ref, update } from "firebase/database";
+import { Link, useNavigate } from "react-router-dom";
+import { db } from "../firebase";
+import DiscordLoginButton from "../components/DiscordLoginButton";
+import { useDiscordAuth } from "../context/useDiscordAuth";
+import {
+  isDiscordRoomCreator,
+  isDiscordUserAllowedInRoom,
+} from "../utils/discordAuth";
+import {
+  hashRoomPassword,
+  isRoomSessionAuthorized,
+  saveRoomSessionAuth,
+} from "../utils/roomPassword";
+import "../styles/rooms.css";
+
+function formatDateTime(ts) {
+  if (!ts) return "—";
+  const d = new Date(Number(ts));
+  if (Number.isNaN(d.getTime())) return "—";
+  return d.toLocaleString("vi-VN", {
+    hour: "2-digit",
+    minute: "2-digit",
+    day: "2-digit",
+    month: "2-digit",
+  });
+}
+
+function getRoomStatus(room) {
+  const draftCount = Array.isArray(room.draft) ? room.draft.length : 0;
+  if (room.matchResult?.isFinalized) {
+    return { key: "finalized", label: "Đã công bố KQ", tone: "finalized", sub: "22/22 lượt" };
+  }
+  if (draftCount >= 22) {
+    return { key: "locked", label: "Hoàn tất Draft", tone: "paused", sub: "Chờ chấm Cycle" };
+  }
+  if (room.locked) {
+    return { key: "locked", label: "Đã khóa phòng", tone: "paused", sub: `${draftCount}/22 lượt` };
+  }
+  if (draftCount === 0) {
+    return { key: "drafting", label: "Chờ bắt đầu", tone: "live", sub: "0/22 lượt" };
+  }
+  return { key: "drafting", label: "Đang Ban/Pick", tone: "live", sub: `${draftCount}/22 lượt` };
+}
+
+export default function RoomsPage() {
+  const navigate = useNavigate();
+  const { user: discordUser } = useDiscordAuth();
+  const [rooms, setRooms] = useState([]);
+  const [isLoading, setIsLoading] = useState(true);
+  const [search, setSearch] = useState("");
+  const [statusFilter, setStatusFilter] = useState("all");
+
+  const [joinTarget, setJoinTarget] = useState(null);
+  const [selectedRole, setSelectedRole] = useState("team1");
+  const [passwordInput, setPasswordInput] = useState("");
+  const [joinError, setJoinError] = useState("");
+
+  useEffect(() => {
+    document.title = "Phòng Đang Hoạt Động — Giỏ Cải Tôi Yêu";
+  }, []);
+
+  useEffect(() => {
+    const roomsRef = ref(db, "rooms");
+    const unsub = onValue(
+      roomsRef,
+      (snapshot) => {
+        const val = snapshot.val() || {};
+        const list = Object.entries(val).map(([roomID, data]) => ({
+          roomID,
+          ...(data || {}),
+        }));
+        list.sort((a, b) => Number(b.createdAt || 0) - Number(a.createdAt || 0));
+        setRooms(list);
+        setIsLoading(false);
+      },
+      () => {
+        setIsLoading(false);
+      }
+    );
+    return () => unsub();
+  }, []);
+
+  useEffect(() => {
+    const onKeyDown = (e) => {
+      if (e.key === "Escape" && joinTarget) {
+        setJoinTarget(null);
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [joinTarget]);
+
+  const visibleRooms = useMemo(() => {
+    return rooms.filter((room) => {
+      if (room.isPrivate && !isDiscordRoomCreator(discordUser, room)) {
+        return false;
+      }
+      return true;
+    });
+  }, [rooms, discordUser]);
+
+  const filteredRooms = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    return visibleRooms.filter((room) => {
+      const status = getRoomStatus(room);
+      if (statusFilter !== "all" && status.key !== statusFilter) return false;
+      if (!q) return true;
+      const t1 = (room.team1Name || "").toLowerCase();
+      const t2 = (room.team2Name || "").toLowerCase();
+      const id = (room.roomID || "").toLowerCase();
+      return t1.includes(q) || t2.includes(q) || id.includes(q);
+    });
+  }, [visibleRooms, search, statusFilter]);
+
+  const buildDraftUrl = (room, role) => {
+    const t1 = encodeURIComponent(room.team1Name || "Đội 1");
+    const t2 = encodeURIComponent(room.team2Name || "Đội 2");
+    const base = `/draft?room=${encodeURIComponent(room.roomID)}&team1=${t1}&team2=${t2}`;
+    if (role === "spectator") return base;
+    return `${base}&role=${role}`;
+  };
+
+  const openJoinModal = (room) => {
+    setJoinTarget(room);
+    setSelectedRole("team1");
+    setPasswordInput("");
+    setJoinError("");
+  };
+
+  const handleConfirmJoin = async (e) => {
+    e.preventDefault();
+    if (!joinTarget) return;
+
+    const expectedHash = (joinTarget.passwordHash || "").trim();
+    const legacyPlain = (joinTarget.password || "").trim();
+    const expectedSecret = expectedHash || legacyPlain;
+
+    if (expectedSecret && selectedRole !== "spectator") {
+      const preAllowedByDiscord = isDiscordUserAllowedInRoom(discordUser, joinTarget);
+      if (!preAllowedByDiscord && !isRoomSessionAuthorized(joinTarget.roomID, expectedSecret)) {
+        const typed = passwordInput.trim();
+        let matched = false;
+        if (expectedHash) {
+          const typedHash = await hashRoomPassword(joinTarget.roomID, typed);
+          matched = typedHash === expectedHash;
+        } else if (legacyPlain) {
+          matched = typed === legacyPlain;
+        }
+        if (!matched) {
+          setJoinError("Mật khẩu phòng không chính xác.");
+          return;
+        }
+        saveRoomSessionAuth(joinTarget.roomID, expectedSecret);
+        if (discordUser?.id) {
+          update(ref(db, `rooms/${joinTarget.roomID}/allowedDiscordIds/${discordUser.id}`), {
+            id: discordUser.id,
+            displayName: discordUser.displayName,
+            username: discordUser.username,
+            avatarUrl: discordUser.avatarUrl,
+            role: selectedRole,
+            addedAt: Date.now(),
+          }).catch(() => {});
+        }
+      }
+    }
+
+    const url = buildDraftUrl(joinTarget, selectedRole);
+    setJoinTarget(null);
+    navigate(url);
+  };
+
+  const targetSecret = joinTarget?.passwordHash || joinTarget?.password || "";
+  const targetHasPassword = Boolean(targetSecret);
+  const isTargetDiscordAllowed = Boolean(
+    joinTarget && isDiscordUserAllowedInRoom(discordUser, joinTarget)
+  );
+  const isTargetPreAuthorized =
+    targetHasPassword &&
+    joinTarget &&
+    (isTargetDiscordAllowed || isRoomSessionAuthorized(joinTarget.roomID, targetSecret));
+  const needsPasswordPrompt =
+    targetHasPassword && selectedRole !== "spectator" && !isTargetPreAuthorized;
+
+  return (
+    <div className="rooms-page">
+      <header className="rooms-topbar">
+        <div className="rooms-topbar-left">
+          <h1 className="rooms-title">Phòng Đang Hoạt Động</h1>
+          <span className="rooms-count-pill">{visibleRooms.length} phòng</span>
+        </div>
+
+        <nav className="rooms-nav-links" aria-label="Điều hướng">
+          <DiscordLoginButton compact />
+          <Link to="/" className="rooms-nav-btn primary">
+            + Tạo phòng mới
+          </Link>
+          <Link to="/history" className="rooms-nav-btn">
+            Lịch sử đấu
+          </Link>
+          <Link to="/calculator" className="rooms-nav-btn">
+            Máy Tính Cost
+          </Link>
+          <Link to="/data" className="rooms-nav-btn">
+            Bảng Điểm
+          </Link>
+        </nav>
+      </header>
+
+      <div className="rooms-toolbar">
+        <input
+          type="search"
+          className="rooms-search-input"
+          placeholder="Tìm theo tên đội hoặc mã phòng..."
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+          aria-label="Tìm phòng theo tên đội hoặc mã phòng"
+        />
+
+        <div className="rooms-filter-group" role="group" aria-label="Lọc trạng thái phòng">
+          {[
+            { id: "all", label: "Tất cả" },
+            { id: "drafting", label: "Đang Ban/Pick" },
+            { id: "locked", label: "Đã khóa / Chờ chấm" },
+            { id: "finalized", label: "Đã công bố KQ" },
+          ].map((tab) => (
+            <button
+              key={tab.id}
+              type="button"
+              className={`rooms-filter-btn ${statusFilter === tab.id ? "active" : ""}`}
+              onClick={() => setStatusFilter(tab.id)}
+            >
+              {tab.label}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      <main className="rooms-list-surface">
+        {isLoading ? (
+          <div className="rooms-empty">
+            <p>Đang đồng bộ danh sách phòng từ máy chủ...</p>
+          </div>
+        ) : filteredRooms.length === 0 ? (
+          <div className="rooms-empty">
+            <h2>
+              {rooms.length === 0
+                ? "Hiện chưa có phòng nào đang mở"
+                : "Không tìm thấy phòng phù hợp"}
+            </h2>
+            <p>
+              {rooms.length === 0
+                ? "Trọng tài có thể tạo phòng thi đấu mới tại Trang chủ để bắt đầu lượt Ban/Pick."
+                : "Thử xóa từ khóa tìm kiếm hoặc chuyển bộ lọc trạng thái sang Tất cả."}
+            </p>
+            <Link to="/" className="rooms-action-btn primary">
+              Về Trang chủ tạo phòng
+            </Link>
+          </div>
+        ) : (
+          filteredRooms.map((room) => {
+            const status = getRoomStatus(room);
+            const hasPassword = Boolean(room.passwordHash || room.password);
+            const bosses = Array.isArray(room.bossPick)
+              ? room.bossPick.map((b) => b?.name).filter(Boolean)
+              : [];
+
+            return (
+              <div key={room.roomID} className="rooms-row">
+                <div className="rooms-meta-col">
+                  <span className="rooms-id-code">#{room.roomID.slice(-6)}</span>
+                  <span className="rooms-time">{formatDateTime(room.createdAt)}</span>
+                </div>
+
+                <div className="rooms-matchup-col">
+                  <div className="rooms-teams-line">
+                    <span className="rooms-team-1">{room.team1Name || "Đội 1"}</span>
+                    <span className="rooms-vs">vs</span>
+                    <span className="rooms-team-2">{room.team2Name || "Đội 2"}</span>
+                  </div>
+                  <div className="rooms-badges-line">
+                    <span className={`rooms-badge ${hasPassword ? "locked-pass" : "public-pass"}`}>
+                      {hasPassword ? (
+                        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                          <rect x="3" y="11" width="18" height="11" rx="2" ry="2" />
+                          <path d="M7 11V7a5 5 0 0 1 10 0v4" />
+                        </svg>
+                      ) : (
+                        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                          <circle cx="12" cy="12" r="10" />
+                          <path d="M8 12l2.5 2.5L16 9" />
+                        </svg>
+                      )}
+                      {hasPassword ? "Có mật khẩu" : "Công khai"}
+                    </span>
+
+                    {room.isPrivate && (
+                      <span
+                        className="rooms-badge"
+                        style={{
+                          background: "rgba(88, 101, 242, 0.22)",
+                          borderColor: "rgba(129, 140, 248, 0.5)",
+                          color: "#e0e7ff",
+                        }}
+                      >
+                        Private
+                      </span>
+                    )}
+
+                    {bosses.length > 0 && (
+                      <span className="rooms-badge boss">Boss: {bosses.join(" / ")}</span>
+                    )}
+                  </div>
+                </div>
+
+                <div className="rooms-status-col">
+                  <span className={`rooms-status-tag ${status.tone}`}>{status.label}</span>
+                  <span className="rooms-status-sub">{status.sub}</span>
+                </div>
+
+                <div className="rooms-actions-col">
+                  <Link
+                    to={buildDraftUrl(room, "spectator")}
+                    className="rooms-action-btn"
+                  >
+                    Xem Stream
+                  </Link>
+                  <button
+                    type="button"
+                    className="rooms-action-btn primary"
+                    onClick={() => openJoinModal(room)}
+                  >
+                    Vào phòng
+                  </button>
+                </div>
+              </div>
+            );
+          })
+        )}
+      </main>
+
+      {joinTarget && (
+        <div
+          className="rooms-modal-backdrop"
+          onClick={() => setJoinTarget(null)}
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="join-modal-title"
+        >
+          <form
+            className="rooms-modal-box"
+            onClick={(e) => e.stopPropagation()}
+            onSubmit={handleConfirmJoin}
+          >
+            <div className="rooms-modal-header">
+              <div>
+                <h2 id="join-modal-title" className="rooms-modal-title">
+                  Vào phòng #{joinTarget.roomID.slice(-6)}
+                </h2>
+                <div style={{ fontSize: "13px", color: "#cbd5e1", marginTop: "4px" }}>
+                  {joinTarget.team1Name || "Đội 1"} vs {joinTarget.team2Name || "Đội 2"}
+                </div>
+              </div>
+              <button
+                type="button"
+                className="rooms-modal-close"
+                onClick={() => setJoinTarget(null)}
+                aria-label="Đóng hộp thoại"
+              >
+                ✕
+              </button>
+            </div>
+
+            <div className="rooms-role-grid">
+              {[
+                { id: "team1", title: joinTarget.team1Name || "Đội 1", sub: "Tuyển thủ Đội Xanh" },
+                { id: "team2", title: joinTarget.team2Name || "Đội 2", sub: "Tuyển thủ Đội Đỏ" },
+                { id: "host", title: "Trọng tài (Host)", sub: "Điều khiển & chấm điểm" },
+                { id: "spectator", title: "Khán giả / Stream", sub: "Chỉ xem, không cần MK" },
+              ].map((item) => (
+                <button
+                  key={item.id}
+                  type="button"
+                  className={`rooms-role-option ${selectedRole === item.id ? "active" : ""}`}
+                  onClick={() => {
+                    setSelectedRole(item.id);
+                    setJoinError("");
+                  }}
+                >
+                  <span>{item.title}</span>
+                  <span className="rooms-role-sub">{item.sub}</span>
+                </button>
+              ))}
+            </div>
+
+            {needsPasswordPrompt && (
+              <div style={{ display: "flex", flexDirection: "column", gap: "6px" }}>
+                <label
+                  htmlFor="join-room-password"
+                  style={{ fontSize: "13px", fontWeight: 600, color: "#cbd5e1" }}
+                >
+                  Mật khẩu phòng
+                </label>
+                <input
+                  id="join-room-password"
+                  type="password"
+                  className="rooms-search-input"
+                  style={{ maxWidth: "none" }}
+                  placeholder="Nhập mật khẩu do người tạo phòng đặt..."
+                  value={passwordInput}
+                  onChange={(e) => {
+                    setPasswordInput(e.target.value);
+                    if (joinError) setJoinError("");
+                  }}
+                  autoFocus
+                />
+              </div>
+            )}
+
+            {targetHasPassword && selectedRole !== "spectator" && isTargetDiscordAllowed && (
+              <div
+                style={{
+                  fontSize: "12.5px",
+                  color: "#bbf7d0",
+                  background: "rgba(22, 101, 52, 0.35)",
+                  border: "1px solid rgba(74, 222, 128, 0.4)",
+                  borderRadius: "8px",
+                  padding: "8px 10px",
+                }}
+              >
+                Tài khoản Discord <strong>{discordUser?.displayName}</strong> nằm trong danh sách
+                trận đấu — được miễn mật khẩu.
+              </div>
+            )}
+
+            {joinError && <div className="rooms-modal-error">{joinError}</div>}
+
+            <div className="rooms-modal-footer">
+              <button
+                type="button"
+                className="rooms-action-btn"
+                onClick={() => setJoinTarget(null)}
+              >
+                Hủy
+              </button>
+              <button type="submit" className="rooms-action-btn primary">
+                Xác nhận vào phòng
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+    </div>
+  );
+}

@@ -1,0 +1,620 @@
+.home-page {
+  min-height: 100vh;
+  width: 100%;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  background-color: #0b0e14;
+  background-image:
+    linear-gradient(180deg, rgba(11, 14, 20, 0.82) 0%, rgba(11, 14, 20, 0.92) 60%, #0b0e14 100%),
+    url("/images/BackgroundGioCai.jpg");
+  background-position: center top;
+  background-size: cover;
+  background-repeat: no-repeat;
+  color: #f8fafc;
+  font-family: 'Be Vietnam Pro', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  padding: 28px 20px 24px;
+}
+
+.home-shell {
+  width: 100%;
+  max-width: 1120px;
+  margin: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 28px;
+}
+
+.home-hero-header {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  width: 100%;
+}
+
+.home-title-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.home-discord-slot {
+  margin-left: auto;
+}
+
+@media (max-width: 720px) {
+  .home-discord-slot {
+    margin-left: 0;
+  }
+}
+
+.home-title {
+  margin: 0;
+  font-family: 'Chakra Petch', 'Be Vietnam Pro', sans-serif;
+  font-size: clamp(2rem, 3.6vw, 3rem);
+  font-weight: 700;
+  line-height: 1.1;
+  letter-spacing: -0.01em;
+  color: #f8fafc;
+}
+
+.home-edition-badge {
+  padding: 4px 12px;
+  border-radius: 999px;
+  background: rgba(250, 204, 21, 0.16);
+  border: 1px solid rgba(250, 204, 21, 0.45);
+  color: #fef08a;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.home-subtitle {
+  margin: 0;
+  font-size: 16px;
+  line-height: 1.6;
+  color: #cbd5e1;
+  max-width: 64ch;
+}
+
+/* ===== 2-COLUMN MAIN GRID ===== */
+.home-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.85fr);
+  gap: 24px;
+  align-items: start;
+}
+
+/* Left Panel: Live Tournament Room Creator */
+.home-room-panel {
+  background: rgba(17, 22, 34, 0.94);
+  border: 1px solid rgba(148, 163, 184, 0.24);
+  border-radius: 16px;
+  padding: 26px 28px;
+  box-shadow: 0 18px 42px rgba(0, 0, 0, 0.58);
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.home-panel-heading {
+  margin: 0;
+  font-family: 'Chakra Petch', 'Be Vietnam Pro', sans-serif;
+  font-size: 22px;
+  font-weight: 700;
+  color: #f8fafc;
+}
+
+.home-panel-desc {
+  margin: 6px 0 0;
+  font-size: 14px;
+  color: #cbd5e1;
+  line-height: 1.5;
+}
+
+.home-form-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.home-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.home-field label {
+  font-size: 13px;
+  font-weight: 600;
+  color: #cbd5e1;
+}
+
+.home-input {
+  width: 100%;
+  padding: 11px 14px;
+  border-radius: 10px;
+  border: 1px solid rgba(148, 163, 184, 0.34);
+  background: #0b0f19;
+  color: #f8fafc;
+  font-size: 15px;
+  font-family: inherit;
+  transition: border-color 0.16s ease;
+}
+
+.home-input::placeholder {
+  color: #94a3b8;
+  opacity: 1;
+}
+
+.home-input:focus {
+  border-color: #facc15;
+}
+
+.home-input:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.home-team-inputs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+
+.home-combobox {
+  position: relative;
+}
+
+.home-team-dropdown {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  right: 0;
+  z-index: 30;
+  margin: 0;
+  padding: 6px;
+  list-style: none;
+  max-height: 240px;
+  overflow-y: auto;
+  border-radius: 12px;
+  border: 1px solid rgba(148, 163, 184, 0.34);
+  background: #0f1625;
+  box-shadow: 0 16px 36px rgba(0, 0, 0, 0.72);
+  scrollbar-width: thin;
+  scrollbar-color: #334155 #0f1625;
+}
+
+.home-team-option {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 9px 11px;
+  border-radius: 8px;
+  cursor: pointer;
+  transition: background-color 0.12s ease;
+}
+
+.home-team-option.is-active,
+.home-team-option:hover {
+  background: rgba(250, 204, 21, 0.14);
+}
+
+.home-team-option.is-selected {
+  background: rgba(56, 189, 248, 0.16);
+}
+
+.home-team-option-main {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.home-team-option-name {
+  font-size: 14px;
+  font-weight: 700;
+  color: #f8fafc;
+}
+
+.home-team-option-tag {
+  font-size: 11px;
+  font-weight: 600;
+  color: #fef08a;
+  background: rgba(250, 204, 21, 0.14);
+  border: 1px solid rgba(250, 204, 21, 0.32);
+  border-radius: 999px;
+  padding: 1px 7px;
+  flex-shrink: 0;
+}
+
+.home-team-option-members {
+  font-size: 12px;
+  color: #94a3b8;
+}
+
+.home-team-option-status {
+  padding: 10px 12px;
+  font-size: 13px;
+  color: #cbd5e1;
+}
+
+.home-password-section {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.home-discord-allow-box {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px;
+  border-radius: 10px;
+  border: 1px solid rgba(129, 140, 248, 0.28);
+  background: rgba(15, 23, 42, 0.55);
+}
+
+.home-discord-allow-hint {
+  margin: 0;
+  font-size: 12.5px;
+  line-height: 1.45;
+  color: #cbd5e1;
+}
+
+.home-discord-allow-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+
+@media (max-width: 640px) {
+  .home-discord-allow-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.home-discord-allow-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 12px;
+  font-weight: 600;
+  color: #e2e8f0;
+}
+
+.home-input-sm {
+  padding: 8px 10px;
+  font-size: 13px;
+}
+
+.home-password-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.home-password-wrap .home-input {
+  padding-right: 68px;
+}
+
+.home-password-toggle {
+  position: absolute;
+  right: 8px;
+  padding: 5px 10px;
+  border-radius: 7px;
+  border: 1px solid rgba(148, 163, 184, 0.28);
+  background: #182032;
+  color: #cbd5e1;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.home-password-toggle:hover {
+  background: #243049;
+  color: #ffffff;
+}
+
+.home-switch-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 1px solid rgba(148, 163, 184, 0.24);
+  background: #0b0f19;
+}
+
+.home-switch-label {
+  font-size: 13px;
+  font-weight: 600;
+  color: #cbd5e1;
+}
+
+.home-switch-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 10px 4px 5px;
+  border-radius: 999px;
+  border: 1px solid rgba(148, 163, 184, 0.3);
+  background: #182032;
+  color: #cbd5e1;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.home-switch-btn.is-on {
+  border-color: rgba(34, 197, 94, 0.55);
+  background: rgba(21, 128, 61, 0.28);
+  color: #dcfce7;
+}
+
+.home-switch-track {
+  width: 34px;
+  height: 18px;
+  border-radius: 999px;
+  background: #334155;
+  position: relative;
+  transition: background-color 0.16s ease;
+}
+
+.home-switch-btn.is-on .home-switch-track {
+  background: #22c55e;
+}
+
+.home-switch-thumb {
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 14px;
+  height: 14px;
+  border-radius: 999px;
+  background: #f8fafc;
+  transition: transform 0.16s ease;
+}
+
+.home-switch-btn.is-on .home-switch-thumb {
+  transform: translateX(16px);
+}
+
+.home-switch-text {
+  min-width: 24px;
+  text-align: left;
+  font-variant-numeric: tabular-nums;
+}
+
+.home-feedback {
+  padding: 10px 12px;
+  border-radius: 8px;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.45;
+}
+
+.home-feedback.error {
+  background: rgba(185, 28, 28, 0.24);
+  border: 1px solid rgba(248, 113, 113, 0.5);
+  color: #fecaca;
+}
+
+.home-feedback.info {
+  background: rgba(21, 128, 61, 0.24);
+  border: 1px solid rgba(74, 222, 128, 0.45);
+  color: #dcfce7;
+}
+
+.home-btn-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.home-primary-btn {
+  flex: 1 1 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 12px 20px;
+  border-radius: 10px;
+  border: 1px solid #3b82f6;
+  background: #1d4ed8;
+  color: #ffffff;
+  font-size: 15px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.home-primary-btn:hover:not(:disabled) {
+  background: #1e40af;
+}
+
+.home-primary-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.home-secondary-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 11px 16px;
+  border-radius: 10px;
+  border: 1px solid rgba(148, 163, 184, 0.32);
+  background: #182032;
+  color: #e2e8f0;
+  font-size: 14px;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.home-secondary-btn:hover {
+  background: #243049;
+  color: #ffffff;
+  text-decoration: none;
+}
+
+/* Generated Room Links List (Flattened via dividers — no nested cards) */
+.home-links-list {
+  display: flex;
+  flex-direction: column;
+  border-top: 1px solid rgba(148, 163, 184, 0.2);
+}
+
+.home-link-item {
+  display: grid;
+  grid-template-columns: 128px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 0;
+  border-bottom: 1px solid rgba(148, 163, 184, 0.16);
+}
+
+.home-link-role {
+  font-size: 13px;
+  font-weight: 700;
+  color: #f8fafc;
+}
+
+.home-link-url {
+  font-family: 'JetBrains Mono', ui-monospace, monospace;
+  font-size: 12px;
+  color: #93c5fd;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.home-copy-btn {
+  padding: 6px 12px;
+  border-radius: 8px;
+  font-size: 13px;
+  font-weight: 700;
+  background: #15803d;
+  border: 1px solid #22c55e;
+  color: #ffffff;
+  white-space: nowrap;
+}
+
+.home-copy-btn:hover {
+  background: #166534;
+}
+
+/* Right Column: Open Community Tools */
+.home-tools-col {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.home-tools-heading {
+  margin: 0 0 2px;
+  font-family: 'Chakra Petch', 'Be Vietnam Pro', sans-serif;
+  font-size: 18px;
+  font-weight: 700;
+  color: #e2e8f0;
+}
+
+.home-tool-link {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 18px 20px;
+  border-radius: 14px;
+  background: rgba(17, 22, 34, 0.92);
+  border: 1px solid rgba(148, 163, 184, 0.22);
+  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.45);
+  color: #f8fafc;
+  text-decoration: none;
+  transition: transform 0.16s ease, border-color 0.16s ease, background-color 0.16s ease;
+}
+
+.home-tool-link:hover {
+  transform: translateY(-2px);
+  border-color: #facc15;
+  background: rgba(24, 32, 50, 0.96);
+  text-decoration: none;
+  color: #ffffff;
+}
+
+.home-tool-body {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.home-tool-name {
+  font-family: 'Chakra Petch', 'Be Vietnam Pro', sans-serif;
+  font-size: 18px;
+  font-weight: 700;
+  color: #f8fafc;
+}
+
+.home-tool-desc {
+  font-size: 13px;
+  line-height: 1.45;
+  color: #cbd5e1;
+}
+
+.home-tool-arrow {
+  width: 34px;
+  height: 34px;
+  border-radius: 999px;
+  background: #182032;
+  color: #fef08a;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.home-footer {
+  width: 100%;
+  max-width: 1120px;
+  margin: 28px auto 0;
+  padding-top: 14px;
+  border-top: 1px solid rgba(148, 163, 184, 0.16);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  font-size: 13px;
+  color: #94a3b8;
+}
+
+@media (max-width: 880px) {
+  .home-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 560px) {
+  .home-page {
+    padding: 18px 14px 20px;
+  }
+
+  .home-room-panel {
+    padding: 20px 18px;
+  }
+
+  .home-team-inputs {
+    grid-template-columns: 1fr;
+  }
+
+  .home-link-item {
+    grid-template-columns: 1fr;
+    gap: 6px;
+  }
+
+  .home-copy-btn {
+    justify-self: start;
+  }
+}

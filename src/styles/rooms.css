@@ -1,0 +1,478 @@
+.rooms-page {
+  width: 100%;
+  max-width: 1280px;
+  min-height: 100vh;
+  margin: 0 auto;
+  padding: 16px 20px 40px;
+  color: #f8fafc;
+  font-family: 'Be Vietnam Pro', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.rooms-topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 12px 18px;
+  background: #111622;
+  border: 1px solid rgba(148, 163, 184, 0.22);
+  border-radius: 12px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.42);
+  flex-wrap: wrap;
+}
+
+.rooms-topbar-left {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.rooms-title {
+  margin: 0;
+  font-family: 'Chakra Petch', 'Be Vietnam Pro', sans-serif;
+  font-size: clamp(1.15rem, 1.6vw, 1.45rem);
+  font-weight: 700;
+  color: #f8fafc;
+}
+
+.rooms-count-pill {
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: rgba(59, 130, 246, 0.16);
+  border: 1px solid rgba(96, 165, 250, 0.4);
+  color: #bfdbfe;
+  font-size: 12px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.rooms-nav-links {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.rooms-nav-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 12px;
+  border-radius: 8px;
+  background: #182032;
+  border: 1px solid rgba(148, 163, 184, 0.22);
+  color: #cbd5e1;
+  font-size: 13px;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.rooms-nav-btn:hover {
+  background: #243049;
+  color: #ffffff;
+  text-decoration: none;
+}
+
+.rooms-nav-btn.primary {
+  background: #1d4ed8;
+  border-color: #3b82f6;
+  color: #ffffff;
+}
+
+.rooms-nav-btn.primary:hover {
+  background: #1e40af;
+}
+
+.rooms-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.rooms-search-input {
+  flex: 1 1 280px;
+  max-width: 420px;
+  padding: 10px 14px;
+  border-radius: 10px;
+  border: 1px solid rgba(148, 163, 184, 0.3);
+  background: #111622;
+  color: #f8fafc;
+  font-size: 14px;
+  font-family: inherit;
+}
+
+.rooms-search-input::placeholder {
+  color: #94a3b8;
+  opacity: 1;
+}
+
+.rooms-search-input:focus {
+  border-color: #facc15;
+}
+
+.rooms-filter-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.rooms-filter-btn {
+  padding: 7px 14px;
+  border-radius: 999px;
+  font-size: 13px;
+  font-weight: 600;
+  background: #182032;
+  border: 1px solid rgba(148, 163, 184, 0.22);
+  color: #cbd5e1;
+}
+
+.rooms-filter-btn:hover {
+  background: #243049;
+  color: #ffffff;
+}
+
+.rooms-filter-btn.active {
+  background: #1d4ed8;
+  border-color: #60a5fa;
+  color: #ffffff;
+}
+
+.rooms-list-surface {
+  background: #111622;
+  border: 1px solid rgba(148, 163, 184, 0.2);
+  border-radius: 14px;
+  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.45);
+  overflow: hidden;
+}
+
+.rooms-row {
+  display: grid;
+  grid-template-columns: 140px minmax(0, 1.4fr) 180px auto;
+  align-items: center;
+  gap: 16px;
+  padding: 16px 20px;
+  border-bottom: 1px solid rgba(148, 163, 184, 0.14);
+  transition: background-color 0.16s ease;
+}
+
+.rooms-row:last-child {
+  border-bottom: none;
+}
+
+.rooms-row:hover {
+  background: rgba(24, 32, 50, 0.55);
+}
+
+.rooms-meta-col {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.rooms-id-code {
+  font-family: 'JetBrains Mono', ui-monospace, monospace;
+  font-size: 13px;
+  font-weight: 700;
+  color: #fef08a;
+}
+
+.rooms-time {
+  font-size: 12px;
+  color: #94a3b8;
+  font-variant-numeric: tabular-nums;
+}
+
+.rooms-matchup-col {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.rooms-teams-line {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  font-family: 'Chakra Petch', 'Be Vietnam Pro', sans-serif;
+  font-size: 17px;
+  font-weight: 700;
+}
+
+.rooms-team-1 {
+  color: #93c5fd;
+}
+
+.rooms-vs {
+  font-size: 12px;
+  font-weight: 700;
+  color: #94a3b8;
+  text-transform: uppercase;
+}
+
+.rooms-team-2 {
+  color: #fca5a5;
+}
+
+.rooms-badges-line {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.rooms-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 9px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 600;
+  border: 1px solid rgba(148, 163, 184, 0.24);
+  background: #182032;
+  color: #cbd5e1;
+}
+
+.rooms-badge.locked-pass {
+  background: rgba(250, 204, 21, 0.14);
+  border-color: rgba(250, 204, 21, 0.42);
+  color: #fef08a;
+}
+
+.rooms-badge.public-pass {
+  background: rgba(34, 197, 94, 0.14);
+  border-color: rgba(74, 222, 128, 0.36);
+  color: #bbf7d0;
+}
+
+.rooms-badge.boss {
+  color: #e2e8f0;
+}
+
+.rooms-status-col {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+}
+
+.rooms-status-tag {
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 10px;
+  border-radius: 8px;
+  font-size: 12px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.rooms-status-tag.live {
+  background: rgba(37, 99, 235, 0.22);
+  border: 1px solid rgba(96, 165, 250, 0.45);
+  color: #bfdbfe;
+}
+
+.rooms-status-tag.paused {
+  background: rgba(217, 119, 6, 0.22);
+  border: 1px solid rgba(251, 191, 36, 0.45);
+  color: #fde68a;
+}
+
+.rooms-status-tag.finalized {
+  background: rgba(21, 128, 61, 0.24);
+  border: 1px solid rgba(74, 222, 128, 0.45);
+  color: #bbf7d0;
+}
+
+.rooms-status-sub {
+  font-size: 12px;
+  color: #94a3b8;
+  font-variant-numeric: tabular-nums;
+}
+
+.rooms-actions-col {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+}
+
+.rooms-action-btn {
+  padding: 8px 14px;
+  border-radius: 8px;
+  font-size: 13px;
+  font-weight: 700;
+  border: 1px solid rgba(148, 163, 184, 0.28);
+  background: #182032;
+  color: #e2e8f0;
+  text-decoration: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.rooms-action-btn:hover {
+  background: #243049;
+  color: #ffffff;
+  text-decoration: none;
+}
+
+.rooms-action-btn.primary {
+  background: #1d4ed8;
+  border-color: #3b82f6;
+  color: #ffffff;
+}
+
+.rooms-action-btn.primary:hover {
+  background: #1e40af;
+}
+
+.rooms-empty {
+  padding: 52px 24px;
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+}
+
+.rooms-empty h2 {
+  margin: 0;
+  font-family: 'Chakra Petch', 'Be Vietnam Pro', sans-serif;
+  font-size: 20px;
+  color: #f8fafc;
+}
+
+.rooms-empty p {
+  margin: 0;
+  color: #cbd5e1;
+  font-size: 14px;
+  max-width: 48ch;
+}
+
+/* Join Modal */
+.rooms-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(6, 9, 15, 0.78);
+  backdrop-filter: blur(4px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  z-index: 1000;
+}
+
+.rooms-modal-box {
+  width: 100%;
+  max-width: 460px;
+  background: #111622;
+  border: 1px solid rgba(148, 163, 184, 0.28);
+  border-radius: 14px;
+  padding: 22px 24px;
+  box-shadow: 0 24px 48px rgba(0, 0, 0, 0.65);
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.rooms-modal-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.rooms-modal-title {
+  margin: 0;
+  font-family: 'Chakra Petch', 'Be Vietnam Pro', sans-serif;
+  font-size: 20px;
+  font-weight: 700;
+  color: #f8fafc;
+}
+
+.rooms-modal-close {
+  padding: 4px 10px;
+  background: #182032;
+  border: 1px solid rgba(148, 163, 184, 0.24);
+  color: #cbd5e1;
+  font-size: 14px;
+}
+
+.rooms-role-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.rooms-role-option {
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 1px solid rgba(148, 163, 184, 0.24);
+  background: #182032;
+  color: #e2e8f0;
+  font-size: 13px;
+  font-weight: 700;
+  text-align: left;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.rooms-role-option.active {
+  border-color: #facc15;
+  background: rgba(250, 204, 21, 0.12);
+  color: #fef08a;
+}
+
+.rooms-role-sub {
+  font-size: 11px;
+  font-weight: 500;
+  color: #cbd5e1;
+}
+
+.rooms-modal-error {
+  padding: 9px 12px;
+  border-radius: 8px;
+  background: rgba(185, 28, 28, 0.24);
+  border: 1px solid rgba(248, 113, 113, 0.5);
+  color: #fecaca;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.rooms-modal-footer {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+}
+
+@media (max-width: 900px) {
+  .rooms-row {
+    grid-template-columns: 1fr;
+    gap: 12px;
+  }
+
+  .rooms-actions-col {
+    justify-content: flex-start;
+  }
+}
+
+@media (max-width: 520px) {
+  .rooms-page {
+    padding: 12px 12px 28px;
+  }
+
+  .rooms-role-grid {
+    grid-template-columns: 1fr;
+  }
+}

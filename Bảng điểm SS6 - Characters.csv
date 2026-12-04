@@ -1,0 +1,93 @@
+characterName,E0,E1,E2,E3,E4,E5,E6,rarity,imageIcon,imageFull,element,path
+Acheron,5,6,7.5,7.5,8,8,11,5,images/Acheron.png,images/AcheronFull.png,Lightning,Nihility
+Aglaea,0.5,4.5,6.5,6.5,7.5,7.5,14,5,images/Aglaea.png,images/AglaeaFull.png,Lightning,Remembrance
+Anaxa,2.5,4,6.5,6.5,7.5,7.5,14,5,images/Anaxa.png,images/AnaxaFull.png,Wind,Erudition
+Archer,6.5,10,11.5,11.5,13,13,19,5,images/Archer.png,images/ArcherFull.png,Quantum,Hunt
+Argenti,1,1,1,1,1,1,2,5,images/Argenti.png,images/ArgentiFull.png,Physical,Erudition
+Arlan,0.5,0.5,0.5,0.5,0.5,0.5,0.5,4,images/Arlan.png,images/ArlanFull.png,Lightning,Destruction
+Ashveil,10,13,16,16,18,18,25,5,images/Ashveil.png,images/AshveilFull.png,Lightning,Hunt
+Asta,2,2,2,2,2,2,2,4,images/Asta.png,images/AstaFull.png,Fire,Harmony
+Aventurine,1.5,2,3.5,3.5,3.5,3.5,4,5,images/Aventurine.png,images/AventurineFull.png,Imaginary,Preservation
+Bailu,1.5,1.5,1.5,1.5,1.5,1.5,1.5,5,images/Bailu.png,images/BailuFull.png,Lightning,Abundance
+Black Swan,4.5,7.5,9,9,10,10,15,5,images/BlackSwan.png,images/BlackSwanFull.png,Wind,Nihility
+Blade,1,3,3.5,3.5,4.5,4.5,7,5,images/Blade.png,images/BladeFull.png,Wind,Destruction
+Boothill,0.5,2.5,4.5,4.5,5,5,11,5,images/Boothill.png,images/BoothillFull.png,Physical,Hunt
+Bronya,3.5,4,5,5,5,5,7,5,images/Bronya.png,images/BronyaFull.png,Wind,Harmony
+Castorice,4.5,7,10.5,10.5,13,13,19,5,images/Castorice.png,images/CastoriceFull.png,Quantum,Remembrance
+Cerydra,6.5,9.5,10.5,10.5,11.5,11.5,17,5,images/Cerydra.png,images/CerydraFull.png,Wind,Harmony
+Cipher,5,7.5,9,9,9,9,15,5,images/Cipher.png,images/CipherFull.png,Quantum,Nihility
+Clara,0.5,0.5,0.5,0.5,0.5,0.5,3,5,images/Clara.png,images/ClaraFull.png,Physical,Destruction
+Cyrene,7,9,14,14,16,16,20,5,images/Cyrene.png,images/CyreneFull.png,Ice,Remembrance
+Dahlia,10,13.5,16,16,18,18,25,5,images/Dahlia.png,images/DahliaFull.png,Fire,Nihility
+Dan Heng,0.5,0.5,0.5,0.5,0.5,0.5,0.5,4,images/DanHeng.png,images/DanHengFull.png,Wind,Hunt
+Dan Heng IL,0.5,0.5,2,2,2.5,2.5,4,5,images/DanHengIL.png,images/DanHengILFull.png,Imaginary,Destruction
+DanHengPT,3.5,6.5,9.5,9.5,10,10,16,5,images/DanHengPT.png,images/DanHengPTFull.png,Physical,Preservation
+Dr Ratio,0.5,1,1.5,1.5,3,3,6,5,images/DrRatio.png,images/DrRatioFull.png,Imaginary,Hunt
+EMC,6,6,6,6,6,6,6,5,images/EMC.png,images/EMCFull.png,Lightning,Elation
+Evanescia,7,12,15,15,17,17,23,5,images/Evanescia.png,images/EvanesciaFull.png,Physical,Elation
+Evernight,7,10,15,15,17,17,23,5,images/Evernight.png,images/EvernightFull.png,Ice,Remembrance
+Feixiao,4.5,6,9.5,9.5,11,11,15,5,images/Feixiao.png,images/FeixiaoFull.png,Wind,Hunt
+Firefly,4,7,14,14,14,14,18,5,images/Firefly.png,images/FireflyFull.png,Fire,Destruction
+Fugue,4.5,7.5,9,9,11,11,16,5,images/Fugue.png,images/FugueFull.png,Fire,Nihility
+Fuxuan,1.5,2,2,2,2,2,2.5,5,images/Fuxuan.png,images/FuxuanFull.png,Quantum,Preservation
+Gallagher,2,2,2,2,2,2,2,4,images/Gallagher.png,images/GallagherFull.png,Fire,Abundance
+Gepard,0.5,0.5,0.5,0.5,0.5,0.5,0.5,5,images/Gepard.png,images/GepardFull.png,Ice,Preservation
+Gilgamesh,7,11,13,13,15,15,199,5,images/Gilgamesh.png,images/GilgameshFull.png,Imaginary,Erudition
+Guinaifen,0.5,0.5,0.5,0.5,0.5,0.5,0.5,4,images/Guinaifen.png,images/GuinaifenFull.png,Fire,Nihility
+Hanya,2,2,2,2,2,2,2,4,images/Hanya.png,images/HanyaFull.png,Physical,Harmony
+Herta,0.5,0.5,0.5,0.5,0.5,0.5,0.5,5,images/Herta.png,images/HertaFull.png,Ice,Erudition
+Himeko,0.5,0.5,0.5,0.5,0.5,0.5,0.5,5,images/Himeko.png,images/HimekoFull.png,Fire,Erudition
+Himeko Nova,10,15,22,22,25,25,199,5,images/HimekoNova.png,images/HimekoNovaFull.png,Fire,Erudition
+HMC,4.5,4.5,4.5,4.5,4.5,4.5,4.5,5,images/HMC.png,images/HMCFull.png,Imaginary,Harmony
+Hook,0.5,0.5,0.5,0.5,0.5,0.5,0.5,4,images/Hook.png,images/HookFull.png,Fire,Destruction
+Huohuo,3.5,4.5,4.5,4.5,4.5,4.5,7,5,images/Huohuo.png,images/HuohuoFull.png,Wind,Abundance
+Hyacine,3.5,6.5,9.5,9.5,11.5,11.5,19,5,images/Hyacine.png,images/HyacineFull.png,Wind,Remembrance
+Hysilens,6,10,12,12,13.5,13.5,18.5,5,images/Hysilens.png,images/HysilensFull.png,Physical,Nihility
+Jade,1.5,3,3.5,3.5,4,4,6,5,images/Jade.png,images/JadeFull.png,Quantum,Erudition
+Jiaoqiu,3.5,4.5,5.5,5.5,6.5,6.5,12,5,images/Jiaoqiu.png,images/JiaoqiuFull.png,Fire,Nihility
+Jing Yuan,0.5,0.5,0.5,0.5,0.5,0.5,1,5,images/JingYuan.png,images/JingYuanFull.png,Lightning,Erudition
+Jingliu,1,3,4,4,5,5,10,5,images/Jingliu.png,images/JingliuFull.png,Ice,Destruction
+Kafka,6,7.5,8.5,8.5,9.5,9.5,10,5,images/Kafka.png,images/KafkaFull.png,Lightning,Nihility
+Lingsha,2,4,4.5,4.5,4.5,4.5,10,5,images/Lingsha.png,images/LingshaFull.png,Fire,Abundance
+Luka,0.5,0.5,0.5,0.5,0.5,0.5,0.5,4,images/Luka.png,images/LukaFull.png,Physical,Nihility
+Luocha,1.5,1.5,1.5,1.5,1.5,1.5,4,5,images/Luocha.png,images/LuochaFull.png,Imaginary,Abundance
+Lynx,0.5,0.5,0.5,0.5,0.5,0.5,0.5,4,images/Lynx.png,images/LynxFull.png,Quantum,Abundance
+March 7th (bh),0.5,0.5,0.5,0.5,0.5,0.5,0.5,4,images/March7thbh.png,images/March7thbhFull.png,Ice,Preservation
+March 7th (sb),2.5,2.5,2.5,2.5,2.5,2.5,2.5,4,images/March7thsb.png,images/March7thsbFull.png,Imaginary,Hunt
+Misha,0.5,0.5,0.5,0.5,0.5,0.5,0.5,4,images/Misha.png,images/MishaFull.png,Ice,Destruction
+Mortenax Blade,11,14,18,18,20,20,26,5,images/MortenaxBlade.png,images/MortenaxBladeFull.png,Wind,Destruction
+Moze,3.5,3.5,3.5,3.5,3.5,3.5,3.5,4,images/Moze.png,images/MozeFull.png,Lightning,Hunt
+Mydei,2,5,7,7,9,9,16,5,images/Mydei.png,images/MydeiFull.png,Imaginary,Destruction
+Natasha,0.5,0.5,0.5,0.5,0.5,0.5,0.5,4,images/Natasha.png,images/NatashaFull.png,Physical,Abundance
+Pela,3.5,3.5,3.5,3.5,3.5,3.5,3.5,4,images/Pela.png,images/PelaFull.png,Ice,Nihility
+Phainon,1,4,11,11,13,13,19,5,images/Phainon.png,images/PhainonFull.png,Physical,Destruction
+Qingque,0.5,0.5,0.5,0.5,0.5,0.5,0.5,4,images/Qingque.png,images/QingqueFull.png,Quantum,Erudition
+Rappa,0.5,2.5,5,5,6,6,12,5,images/Rappa.png,images/RappaFull.png,Imaginary,Erudition
+Rin Tohsaka,7,10,14,14,16,16,199,5,images/RinTohsaka.png,images/RinTohsakaFull.png,Fire,Destruction
+RMC,7,7,7,7,7,7,7,5,images/RMC.png,images/RMCFull.png,Ice,Remembrance
+Robin,4.5,8,11,11,11,11,13,5,images/Robin.png,images/RobinFull.png,Physical,Harmony
+Ruan Mei,4,6,6,6,6.5,6.5,7.5,5,images/RuanMei.png,images/RuanMeiFull.png,Ice,Harmony
+Saber,2.5,4.5,6.5,6.5,8.5,8.5,15,5,images/Saber.png,images/SaberFull.png,Wind,Destruction
+Sampo,0.5,0.5,0.5,0.5,0.5,0.5,0.5,4,images/Sampo.png,images/SampoFull.png,Wind,Nihility
+Seele,6.5,8.5,9.5,9.5,11,11,14,5,images/Seele.png,images/SeeleFull.png,Quantum,Hunt
+Serval,0.5,0.5,0.5,0.5,0.5,0.5,0.5,4,images/Serval.png,images/ServalFull.png,Lightning,Erudition
+Silver Wolf SP,4.5,5.5,8.5,8.5,8.5,8.5,9,5,images/SilverWolfSp.png,images/SilverWolfSpFull.png,Imaginary,Elation
+Silver Wolf DPS,1,3,6,6,8,8,11,5,images/SilverWolfDps.png,images/SilverWolfDpsFull.png,Quantum,Nihility
+Silver Wolf 999,8,11.5,18,18,20,20,27,5,images/SilverWolf999.png,images/SilverWolf999Full.png,Imaginary,Elation
+Sparkle,7.5,9.5,12,12,13,13,18,5,images/Sparkle.png,images/SparkleFull.png,Quantum,Harmony
+Sparxie,7,10,15,15,17,17,22,5,images/Sparxie.png,images/SparxieFull.png,Fire,Elation
+Sunday,5.5,7.5,8.5,8.5,9,9,13,5,images/Sunday.png,images/SundayFull.png,Imaginary,Harmony
+Sushang,0.5,0.5,0.5,0.5,0.5,0.5,0.5,4,images/Sushang.png,images/SushangFull.png,Physical,Hunt
+The Herta,5,7,11,11,12,12,18,5,images/TheHerta.png,images/TheHertaFull.png,Ice,Erudition
+Tingyun,4.5,4.5,4.5,4.5,4.5,4.5,4.5,4,images/Tingyun.png,images/TingyunFull.png,Lightning,Harmony
+Topaz&Numby,1.5,2,2,2,4,4,6,5,images/Topaz&Numby.png,images/Topaz&NumbyFull.png,Fire,Hunt
+DMC,0.5,0.5,0.5,0.5,0.5,0.5,0.5,5,images/TrailblazerDestruction.png,images/TrailblazerDestructionFull.png,Physical,Destruction
+PMC,0.5,0.5,0.5,0.5,0.5,0.5,0.5,5,images/TrailblazerPreservation.png,images/TrailblazerPreservationFull.png,Fire,Preservation
+Tribbie,6.5,11,13,13,15,15,18,5,images/Tribbie.png,images/TribbieFull.png,Quantum,Harmony
+Welt DPS,0.5,0.5,2,2,5,5,6,5,images/WeltDps.png,images/WeltDpsFull.png,Imaginary,Nihility
+Welt Sustain,4,4,5,5,8.5,8.5,8.5,5,images/WeltSus.png,images/WeltSusFull.png,Imaginary,Nihility
+Xueyi,0.5,0.5,0.5,0.5,1,1,1,4,images/Xueyi.png,images/XueyiFull.png,Quantum,Destruction
+Yanqing,0.5,0.5,0.5,0.5,0.5,0.5,0.5,5,images/Yanqing.png,images/YanqingFull.png,Ice,Hunt
+YaoGuang,10,14,16,16,18,18,24,5,images/YaoGuang.png,images/YaoGuangFull.png,Physical,Elation
+Yukong,0.5,0.5,0.5,0.5,0.5,0.5,1.5,4,images/Yukong.png,images/YukongFull.png,Imaginary,Harmony
+Yunli,1,3,4.5,4.5,5,5,10,5,images/Yunli.png,images/YunliFull.png,Physical,Destruction
