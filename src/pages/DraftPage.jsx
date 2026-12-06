@@ -61,6 +61,7 @@ const DRAFT_ORDER = [
 const BAN_SLOTS_LIST = [0, 1, 2, 3, 12, 13];
 const BAN_SLOTS_SET = new Set(BAN_SLOTS_LIST);
 const CLOCK_START_INDEX = 4;
+const LINEUP_TIMER_SECONDS = 120;
 
 const TEAM1_SLOTS = [
   { cls: "slot slot-1", index: 0 },
@@ -218,6 +219,23 @@ function computeLiveTeamClock(timerData, teamKey, nowMs) {
   };
 }
 
+function computeLiveLineupClock(lineupTimer, nowMs = Date.now()) {
+  const baseRemaining = Number(lineupTimer?.remaining ?? LINEUP_TIMER_SECONDS);
+  const startedAt = Number(lineupTimer?.startedAt || 0);
+  const isTicking = Boolean(startedAt > 0 && !lineupTimer?.paused);
+  if (!isTicking) {
+    const safe = Math.max(0, baseRemaining);
+    return { remaining: safe, isTicking: false, isExpired: safe <= 0 };
+  }
+  const elapsed = Math.max(0, Math.floor((nowMs - startedAt) / 1000));
+  const remaining = Math.max(0, baseRemaining - elapsed);
+  return {
+    remaining,
+    isTicking: remaining > 0,
+    isExpired: remaining <= 0,
+  };
+}
+
 function settleTimerSnapshot(timerData, nowMs = Date.now()) {
   const t1 = computeLiveTeamClock(timerData, "team1", nowMs);
   const t2 = computeLiveTeamClock(timerData, "team2", nowMs);
@@ -350,6 +368,7 @@ export default function DraftPage() {
   const [isDraftHydrated, setIsDraftHydrated] = useState(false);
   const [isLocked, setIsLocked] = useState(false);
   const [timerData, setTimerData] = useState(null);
+  const [lineupTimer, setLineupTimer] = useState(null);
   const [matchResult, setMatchResult] = useState(DEFAULT_MATCH_RESULT);
   const [rawLineup, setRawLineup] = useState(DEFAULT_LINEUP);
   const [rawLineupPrivate, setRawLineupPrivate] = useState(DEFAULT_LINEUP_PRIVATE);
@@ -612,6 +631,10 @@ export default function DraftPage() {
             team2: { reserve: 600, penalty: 0 },
           });
         }
+      }),
+      onValue(ref(db, `rooms/${roomID}/lineupTimer`), (snap) => {
+        const val = snap.val();
+        setLineupTimer(val && typeof val === "object" ? val : null);
       }),
       onValue(ref(db, `rooms/${roomID}/matchResult`), (snap) => {
         const val = snap.val();
@@ -968,6 +991,11 @@ export default function DraftPage() {
           turnStartedAt: null,
         });
         set(ref(db, `rooms/${roomID}/hostShowcaseMode`), true);
+        set(ref(db, `rooms/${roomID}/lineupTimer`), {
+          remaining: LINEUP_TIMER_SECONDS,
+          paused: false,
+          startedAt: now,
+        });
       } else {
         const nextTeam = DRAFT_ORDER[newLen];
         const nextClockRuns =
@@ -1107,8 +1135,18 @@ export default function DraftPage() {
       saveDraft(newDraft);
       set(ref(db, `rooms/${roomID}/lineup/${teamKey}`), sanitized);
       set(ref(db, `rooms/${roomID}/lineupCommitted/${teamKey}`), true);
+
+      const otherKey = teamKey === "team1" ? "team2" : "team1";
+      if (lineupCommitted?.[otherKey]) {
+        const live = computeLiveLineupClock(lineupTimer, Date.now());
+        set(ref(db, `rooms/${roomID}/lineupTimer`), {
+          remaining: live.remaining,
+          paused: true,
+          startedAt: null,
+        });
+      }
     },
-    [roomID, isLocked, isAdmin, role, rawLineupPrivate, draft, saveDraft]
+    [roomID, isLocked, isAdmin, role, rawLineupPrivate, draft, saveDraft, lineupCommitted, lineupTimer]
   );
 
   const uncommitTeamLineup = useCallback(
@@ -1137,6 +1175,34 @@ export default function DraftPage() {
     [roomID, isLocked, isAdmin, rawLineup, draft]
   );
 
+  const toggleLineupTimer = useCallback(() => {
+    if (!isAdmin || !roomID) return;
+    const now = Date.now();
+    const live = computeLiveLineupClock(lineupTimer, now);
+    if (lineupTimer?.startedAt && !lineupTimer?.paused && live.remaining > 0) {
+      set(ref(db, `rooms/${roomID}/lineupTimer`), {
+        remaining: live.remaining,
+        paused: true,
+        startedAt: null,
+      });
+    } else {
+      set(ref(db, `rooms/${roomID}/lineupTimer`), {
+        remaining: live.remaining > 0 ? live.remaining : LINEUP_TIMER_SECONDS,
+        paused: false,
+        startedAt: now,
+      });
+    }
+  }, [isAdmin, roomID, lineupTimer]);
+
+  const resetLineupTimer = useCallback(() => {
+    if (!isAdmin || !roomID) return;
+    set(ref(db, `rooms/${roomID}/lineupTimer`), {
+      remaining: LINEUP_TIMER_SECONDS,
+      paused: false,
+      startedAt: Date.now(),
+    });
+  }, [isAdmin, roomID]);
+
   const toggleHostShowcaseMode = useCallback(() => {
     if (!isAdmin || !roomID || !isDraftComplete) return;
     set(ref(db, `rooms/${roomID}/hostShowcaseMode`), !hostShowcaseMode);
@@ -1156,6 +1222,11 @@ export default function DraftPage() {
     if (hostShowcaseMode) {
       set(ref(db, `rooms/${roomID}/hostShowcaseMode`), false);
     }
+    set(ref(db, `rooms/${roomID}/lineupTimer`), {
+      remaining: LINEUP_TIMER_SECONDS,
+      paused: true,
+      startedAt: null,
+    });
     set(ref(db, `rooms/${roomID}/timer`), {
       ...settled,
       activeTeam: nextTeam,
@@ -1182,6 +1253,11 @@ export default function DraftPage() {
     set(ref(db, `rooms/${roomID}/lineupPrivate`), DEFAULT_LINEUP_PRIVATE);
     set(ref(db, `rooms/${roomID}/lineupCommitted`), DEFAULT_LINEUP_COMMITTED);
     set(ref(db, `rooms/${roomID}/hostShowcaseMode`), false);
+    set(ref(db, `rooms/${roomID}/lineupTimer`), {
+      remaining: LINEUP_TIMER_SECONDS,
+      paused: true,
+      startedAt: null,
+    });
     set(ref(db, `rooms/${roomID}/timer`), {
       activeTeam: "team1",
       paused: false,
@@ -1857,6 +1933,9 @@ export default function DraftPage() {
             finalWinner={finalWinner}
             isAdmin={isAdmin}
             onUpdateMatchField={updateMatchField}
+            lineupTimer={lineupTimer}
+            onToggleLineupTimer={toggleLineupTimer}
+            onResetLineupTimer={resetLineupTimer}
           />
 
           {isAdmin && (
@@ -2315,58 +2394,89 @@ export default function DraftPage() {
       />
 
               <section className="grid-wrap" aria-label={t("draft.charListAria")}>
-          {activeStagedPick && (
+          {!isDraftComplete && (
             <div
-              className={`staged-pick-bar ${!(canPick && stagedChar) ? "is-preview" : ""}`}
+              className={`staged-pick-bar ${
+                !activeStagedPick
+                  ? "is-idle"
+                  : !(canPick && stagedChar)
+                  ? "is-preview"
+                  : ""
+              }`}
               role="region"
               aria-label={t("draft.stagedCharAria")}
             >
               <div className="staged-pick-info">
-                <img
-                  className="staged-pick-avatar"
-                  src={resolveAssetUrl(activeStagedPick.imageIcon)}
-                  alt={activeStagedPick.characterName}
-                />
+                {activeStagedPick ? (
+                  <img
+                    className="staged-pick-avatar"
+                    src={resolveAssetUrl(activeStagedPick.imageIcon)}
+                    alt={activeStagedPick.characterName}
+                  />
+                ) : (
+                  <div className="staged-pick-avatar-empty" aria-hidden="true">
+                    ?
+                  </div>
+                )}
                 <div className="staged-pick-text">
                   <span className="staged-pick-title">
-                    {canPick && stagedChar
-                      ? isCurrentTurnBan
-                        ? t("draft.preparingBan")
-                        : t("draft.preparingPick")
-                      : t("draft.teamConsidering", {
-                          team: activeTeamDisplayName,
-                          action: isCurrentTurnBan ? t("draft.actionBanShort") : t("draft.actionPickShort"),
-                        })}
-                    : {activeStagedPick.characterName}
+                    {activeStagedPick ? (
+                      <>
+                        {canPick && stagedChar
+                          ? isCurrentTurnBan
+                            ? t("draft.preparingBan")
+                            : t("draft.preparingPick")
+                          : t("draft.teamConsidering", {
+                              team: activeTeamDisplayName,
+                              action: isCurrentTurnBan
+                                ? t("draft.actionBanShort")
+                                : t("draft.actionPickShort"),
+                            })}
+                        : {activeStagedPick.characterName}
+                      </>
+                    ) : (
+                      t("draft.noCharSelectedTitle")
+                    )}
                   </span>
                   <span className="staged-pick-sub">
-                    {t("draft.turnTeamMeta", { turn: nextPickIndex + 1, team: activeTeamDisplayName })} ·{" "}
-                    {Number(activeStagedPick.rarity) === 5 ? "5★" : "4★"}
+                    {activeStagedPick
+                      ? `${t("draft.turnTeamMeta", {
+                          turn: nextPickIndex + 1,
+                          team: activeTeamDisplayName,
+                        })} · ${Number(activeStagedPick.rarity) === 5 ? "5★" : "4★"}`
+                      : t("draft.noCharSelectedSub", {
+                          turn: nextPickIndex + 1,
+                          team: activeTeamDisplayName,
+                        })}
                   </span>
                 </div>
               </div>
-              {canPick && stagedChar && (
-                <div className="staged-pick-actions">
-                  <button
-                    type="button"
-                    className="btn-cancel-stage"
-                    onClick={() => setStagedChar(null)}
-                  >
-                    {t("draft.cancelPickBtn")}
-                  </button>
-                  <button
-                    type="button"
-                    className={`btn-confirm-pick ${
-                      isCurrentTurnBan ? "is-ban-action" : ""
-                    }`}
-                    onClick={() => commitCharacterPick(stagedChar)}
-                  >
-                    {isCurrentTurnBan
+              <div className="staged-pick-actions">
+                <button
+                  type="button"
+                  className="btn-cancel-stage"
+                  disabled={!(canPick && stagedChar)}
+                  onClick={() => setStagedChar(null)}
+                >
+                  {t("draft.cancelPickBtn")}
+                </button>
+                <button
+                  type="button"
+                  className={`btn-confirm-pick ${
+                    isCurrentTurnBan ? "is-ban-action" : ""
+                  }`}
+                  disabled={!(canPick && stagedChar)}
+                  onClick={() => stagedChar && commitCharacterPick(stagedChar)}
+                >
+                  {stagedChar
+                    ? isCurrentTurnBan
                       ? t("draft.lockBanBtn", { name: stagedChar.characterName })
-                      : t("draft.lockPickBtn", { name: stagedChar.characterName })}
-                  </button>
-                </div>
-              )}
+                      : t("draft.lockPickBtn", { name: stagedChar.characterName })
+                    : isCurrentTurnBan
+                    ? t("draft.lockBanIdleBtn")
+                    : t("draft.lockPickIdleBtn")}
+                </button>
+              </div>
             </div>
           )}
 

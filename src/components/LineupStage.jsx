@@ -1,4 +1,100 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
+
+const LINEUP_TIMER_SECONDS = 120;
+
+function formatLineupClock(totalSeconds) {
+  const safe = Math.max(0, Math.floor(Number(totalSeconds) || 0));
+  const m = Math.floor(safe / 60);
+  const s = safe % 60;
+  return `${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
+}
+
+function LineupTimerBar({
+  lineupTimer,
+  bothCommitted,
+  isFinalized,
+  isAdmin,
+  onToggleLineupTimer,
+  onResetLineupTimer,
+  t,
+}) {
+  const [nowMs, setNowMs] = useState(() => Date.now());
+  const isRunning = Boolean(
+    lineupTimer?.startedAt && !lineupTimer?.paused && !bothCommitted && !isFinalized
+  );
+
+  useEffect(() => {
+    if (!isRunning) return undefined;
+    const tick = () => setNowMs(Date.now());
+    const initId = setTimeout(tick, 0);
+    const id = setInterval(tick, 500);
+    return () => {
+      clearTimeout(initId);
+      clearInterval(id);
+    };
+  }, [isRunning, lineupTimer?.startedAt]);
+
+  const baseRemaining = Number(lineupTimer?.remaining ?? LINEUP_TIMER_SECONDS);
+  const startedAt = Number(lineupTimer?.startedAt || 0);
+  const elapsed =
+    isRunning && startedAt > 0
+      ? Math.max(0, Math.floor((nowMs - startedAt) / 1000))
+      : 0;
+  const remaining = Math.max(0, baseRemaining - elapsed);
+  const isExpired = remaining <= 0;
+  const isWarning = remaining > 0 && remaining <= 30 && isRunning;
+
+  const statusText = bothCommitted
+    ? t("lineup.timerDone")
+    : isExpired
+    ? t("lineup.timerExpired")
+    : !isRunning && lineupTimer?.paused
+    ? t("lineup.timerPaused")
+    : null;
+
+  return (
+    <div
+      className={`lineup-timer-bar ${isRunning ? "is-running" : ""} ${
+        isWarning ? "is-warning" : ""
+      } ${isExpired ? "is-expired" : ""}`}
+      role="region"
+      aria-label={t("lineup.timerLabel")}
+    >
+      <div className="lineup-timer-left">
+        <span className="lineup-timer-label">{t("lineup.timerLabel")}</span>
+        <span className="lineup-timer-value">{formatLineupClock(remaining)}</span>
+        {statusText && <span className="lineup-timer-badge">{statusText}</span>}
+      </div>
+
+      {isAdmin && !isFinalized && (
+        <div className="lineup-timer-actions">
+          {onToggleLineupTimer && (
+            <button
+              type="button"
+              className="lineup-tool-btn"
+              onClick={onToggleLineupTimer}
+            >
+              {isRunning
+                ? t("lineup.timerPauseBtn")
+                : lineupTimer?.startedAt === null && remaining === LINEUP_TIMER_SECONDS
+                ? t("lineup.timerStartBtn")
+                : t("lineup.timerResumeBtn")}
+            </button>
+          )}
+          {onResetLineupTimer && (
+            <button
+              type="button"
+              className="lineup-tool-btn subtle"
+              onClick={onResetLineupTimer}
+            >
+              {t("lineup.timerResetBtn")}
+            </button>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
 import { useLanguage } from "../context/LanguageContext";
 
 /**
@@ -36,6 +132,9 @@ export default function LineupStage({
   finalWinner,
   isAdmin = false,
   onUpdateMatchField,
+  lineupTimer = null,
+  onToggleLineupTimer,
+  onResetLineupTimer,
 }) {
   const { t } = useLanguage();
   const [selectedItem, setSelectedItem] = useState(null);
@@ -568,6 +667,18 @@ export default function LineupStage({
       className={`lineup-stage ${isSingleTeamRole ? "is-single-team" : "is-dual-team"}`}
       aria-label={t("lineup.stageAria")}
     >
+      {!matchResult?.isFinalized && (
+        <LineupTimerBar
+          lineupTimer={lineupTimer}
+          bothCommitted={Boolean(lineupCommitted?.team1 && lineupCommitted?.team2)}
+          isFinalized={Boolean(matchResult?.isFinalized)}
+          isAdmin={isAdmin}
+          onToggleLineupTimer={onToggleLineupTimer}
+          onResetLineupTimer={onResetLineupTimer}
+          t={t}
+        />
+      )}
+
       {finalWinner && (
         <div className="lineup-winner-banner">
           {finalWinner === "DRAW"

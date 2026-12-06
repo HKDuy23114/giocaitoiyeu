@@ -150,7 +150,8 @@
 }
 
 .calc-page .slot-box.filled.rarity-5 {
-  background-color: #9a6f18;
+  background: linear-gradient(180deg, rgba(250, 204, 21, 0.18) 0%, rgba(216, 178, 92, 0.34) 100%), #141722;
+  border-color: rgba(232, 189, 96, 0.62);
 }
 
 .calc-page .slot-box.filled.rarity-4 {
@@ -506,7 +507,7 @@
 }
 
 .calc-char-tile.rarity-5 {
-  background-color: #8c6515;
+  background: linear-gradient(180deg, rgba(250, 204, 21, 0.14) 0%, rgba(216, 178, 92, 0.28) 100%), #141722;
   border-color: var(--accent-gold-border);
 }
 
