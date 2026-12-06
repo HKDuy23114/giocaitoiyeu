@@ -2,7 +2,9 @@ import "../styles/data.css";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import HsrFilterIcons from "../components/HsrFilterIcons";
+import LanguageToggleButton from "../components/LanguageToggleButton";
 import ThemeToggleButton from "../components/ThemeToggleButton";
+import { useLanguage } from "../context/LanguageContext";
 import {
   getElementIcon,
   getElementLabel,
@@ -31,6 +33,7 @@ function formatCost(val) {
 }
 
 export default function DataPage() {
+  const { lang, t } = useLanguage();
   const [characters, setCharacters] = useState([]);
   const [lightcones, setLightcones] = useState([]);
   const [isLoading, setIsLoading] = useState(true);
@@ -49,8 +52,8 @@ export default function DataPage() {
   const [lcAsc, setLcAsc] = useState(true);
 
   useEffect(() => {
-    document.title = "Bảng Điểm Cân Bằng — Giỏ Cải Tôi Yêu";
-  }, []);
+    document.title = t("data.docTitle");
+  }, [t]);
 
   const loadData = useCallback((signal) => {
     return loadBalanceSheet({
@@ -147,16 +150,16 @@ export default function DataPage() {
             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
               <path d="M15 18l-6-6 6-6" />
             </svg>
-            Trang chủ
+            {t("common.home")}
           </Link>
-          <h1 className="data-title">Bảng Điểm Cân Bằng — Giỏ Cải Tôi Yêu</h1>
+          <h1 className="data-title">{t("data.title")}</h1>
         </div>
 
-        <div className="data-view-tabs" role="tablist" aria-label="Chế độ hiển thị bảng">
+        <div className="data-view-tabs" role="tablist" aria-label={t("data.viewModeAria")}>
           {[
-            { id: "both", label: "Xem song song" },
-            { id: "chars", label: `Nhân vật (${characters.length})` },
-            { id: "lcs", label: `Nón Ánh Sáng (${lightcones.length})` },
+            { id: "both", label: t("data.tabBoth") },
+            { id: "chars", label: t("data.tabChars", { count: characters.length }) },
+            { id: "lcs", label: t("data.tabLcs", { count: lightcones.length }) },
           ].map((tab) => (
             <button
               key={tab.id}
@@ -171,10 +174,11 @@ export default function DataPage() {
           ))}
         </div>
 
-        <nav className="data-nav-links" aria-label="Chuyển nhanh công cụ">
+        <nav className="data-nav-links" aria-label={t("home.toolsNavAria")}>
+          <LanguageToggleButton compact />
           <ThemeToggleButton compact />
           <Link to="/calculator" className="data-nav-btn">
-            Máy tính Cost
+            {t("common.calculator")}
           </Link>
         </nav>
       </header>
@@ -182,10 +186,10 @@ export default function DataPage() {
       {usingFallback && (
         <div className="data-notice-bar" role="status">
           <span>
-            Không kết nối được Google Sheets trực tuyến — đang hiển thị bản lưu dự phòng cục bộ.
+            {t("common.sheetsFallbackNotice")}
           </span>
           <button type="button" onClick={loadData}>
-            Thử tải lại
+            {t("common.retryLoad")}
           </button>
         </div>
       )}
@@ -195,22 +199,22 @@ export default function DataPage() {
         {showChars && (
           <section className="data-panel" aria-labelledby="chars-heading">
             <div className="data-panel-header">
-              <h2 id="chars-heading">Điểm Nhân Vật (E0 – E6)</h2>
+              <h2 id="chars-heading">{t("data.charsHeading")}</h2>
               <span className="data-count-tag">
-                Hiển thị {filteredCharacters.length}/{characters.length}
+                {t("data.showingCount", { shown: filteredCharacters.length, total: characters.length })}
               </span>
             </div>
 
             <div className="control-bar">
               <input
-                aria-label="Tìm kiếm nhân vật"
-                placeholder="Tìm tên nhân vật..."
+                aria-label={t("data.searchCharAria")}
+                placeholder={t("data.searchCharPlaceholder")}
                 value={charSearch}
                 onChange={(e) => setCharSearch(e.target.value)}
               />
 
               {[
-                { id: "all", label: "Tất cả" },
+                { id: "all", label: t("common.all") },
                 { id: "5", label: "5★" },
                 { id: "4", label: "4★" },
               ].map((r) => (
@@ -232,20 +236,20 @@ export default function DataPage() {
               />
 
               <select
-                aria-label="Cột sắp xếp nhân vật"
+                aria-label={t("data.sortCharColAria")}
                 value={charSort}
                 onChange={(e) => setCharSort(e.target.value)}
               >
-                <option value="name">Xếp theo Tên</option>
+                <option value="name">{t("data.sortByName")}</option>
                 {CHAR_TIERS.map((tier) => (
                   <option key={tier} value={tier}>
-                    Xếp theo {tier}
+                    {t("data.sortByTier", { tier })}
                   </option>
                 ))}
               </select>
 
               <button type="button" onClick={() => setCharAsc((v) => !v)}>
-                {charAsc ? "Tăng dần ↑" : "Giảm dần ↓"}
+                {charAsc ? t("data.sortAsc") : t("data.sortDesc")}
               </button>
             </div>
 
@@ -259,7 +263,7 @@ export default function DataPage() {
                         className={`th-sort-btn ${charSort === "name" ? "is-sorted" : ""}`}
                         onClick={() => handleCharHeaderSort("name")}
                       >
-                        Nhân vật {charSort === "name" ? (charAsc ? "↑" : "↓") : ""}
+                        {t("data.colCharacter")} {charSort === "name" ? (charAsc ? "↑" : "↓") : ""}
                       </button>
                     </th>
                     {CHAR_TIERS.map((tier) => (
@@ -280,20 +284,20 @@ export default function DataPage() {
                   {isLoading ? (
                     <tr>
                       <td colSpan={8} className="data-empty-row">
-                        Đang tải bảng điểm nhân vật...
+                        {t("data.loadingChars")}
                       </td>
                     </tr>
                   ) : filteredCharacters.length === 0 ? (
                     <tr>
                       <td colSpan={8} className="data-empty-row">
-                        Không tìm thấy nhân vật khớp từ khóa.
+                        {t("data.emptyChars")}
                       </td>
                     </tr>
                   ) : (
                     filteredCharacters.map((c, idx) => {
                       const rarity = Number(c.rarity) === 5 ? 5 : 4;
-                      const elLabel = getElementLabel(c);
-                      const pathLabel = getPathLabel(c);
+                      const elLabel = getElementLabel(c, lang);
+                      const pathLabel = getPathLabel(c, lang);
                       const elIcon = getElementIcon(c);
                       const pathIcon = getPathIcon(c);
                       return (
@@ -355,20 +359,20 @@ export default function DataPage() {
                       <div className="mobile-title">{c.characterName}</div>
                       <div className="entity-sub-name hsr-meta-inline">
                         <span>{Number(c.rarity) === 5 ? "5★" : "4★"}</span>
-                        {getElementLabel(c) && (
+                        {getElementLabel(c, lang) && (
                           <span className="hsr-meta-badge">
                             {getElementIcon(c) && (
                               <img src={getElementIcon(c)} alt="" className="hsr-meta-icon" />
                             )}
-                            {getElementLabel(c)}
+                            {getElementLabel(c, lang)}
                           </span>
                         )}
-                        {getPathLabel(c) && (
+                        {getPathLabel(c, lang) && (
                           <span className="hsr-meta-badge">
                             {getPathIcon(c) && (
                               <img src={getPathIcon(c)} alt="" className="hsr-meta-icon" />
                             )}
-                            {getPathLabel(c)}
+                            {getPathLabel(c, lang)}
                           </span>
                         )}
                       </div>
@@ -391,36 +395,36 @@ export default function DataPage() {
         {showLcs && (
           <section className="data-panel" aria-labelledby="lcs-heading">
             <div className="data-panel-header">
-              <h2 id="lcs-heading">Điểm Nón Ánh Sáng (S1 – S5)</h2>
+              <h2 id="lcs-heading">{t("data.lcsHeading")}</h2>
               <span className="data-count-tag">
-                Hiển thị {filteredLC.length}/{lightcones.length}
+                {t("data.showingCount", { shown: filteredLC.length, total: lightcones.length })}
               </span>
             </div>
 
             <div className="control-bar">
               <input
-                aria-label="Tìm kiếm Light Cone"
-                placeholder="Tìm theo tên Light Cone hoặc tên nhân vật..."
+                aria-label={t("data.searchLcAria")}
+                placeholder={t("data.searchLcPlaceholder")}
                 value={lcSearch}
                 onChange={(e) => setLcSearch(e.target.value)}
               />
 
               <select
-                aria-label="Cột sắp xếp Light Cone"
+                aria-label={t("data.sortLcColAria")}
                 value={lcSort}
                 onChange={(e) => setLcSort(e.target.value)}
               >
-                <option value="name">Xếp theo Tên Nón</option>
-                <option value="character">Xếp theo Nhân vật</option>
+                <option value="name">{t("data.sortByLcName")}</option>
+                <option value="character">{t("data.sortByOwner")}</option>
                 {LC_TIERS.map((tier) => (
                   <option key={tier} value={tier}>
-                    Xếp theo {tier}
+                    {t("data.sortByTier", { tier })}
                   </option>
                 ))}
               </select>
 
               <button type="button" onClick={() => setLcAsc((v) => !v)}>
-                {lcAsc ? "Tăng dần ↑" : "Giảm dần ↓"}
+                {lcAsc ? t("data.sortAsc") : t("data.sortDesc")}
               </button>
             </div>
 
@@ -434,7 +438,7 @@ export default function DataPage() {
                         className={`th-sort-btn ${lcSort === "name" ? "is-sorted" : ""}`}
                         onClick={() => handleLcHeaderSort("name")}
                       >
-                        Light Cone {lcSort === "name" ? (lcAsc ? "↑" : "↓") : ""}
+                        {t("data.colLightCone")} {lcSort === "name" ? (lcAsc ? "↑" : "↓") : ""}
                       </button>
                     </th>
                     <th>
@@ -443,7 +447,7 @@ export default function DataPage() {
                         className={`th-sort-btn ${lcSort === "character" ? "is-sorted" : ""}`}
                         onClick={() => handleLcHeaderSort("character")}
                       >
-                        Nhân vật {lcSort === "character" ? (lcAsc ? "↑" : "↓") : ""}
+                        {t("data.colCharacter")} {lcSort === "character" ? (lcAsc ? "↑" : "↓") : ""}
                       </button>
                     </th>
                     {LC_TIERS.map((tier) => (
@@ -464,13 +468,13 @@ export default function DataPage() {
                   {isLoading ? (
                     <tr>
                       <td colSpan={7} className="data-empty-row">
-                        Đang tải bảng điểm Nón Ánh Sáng...
+                        {t("data.loadingLcs")}
                       </td>
                     </tr>
                   ) : filteredLC.length === 0 ? (
                     <tr>
                       <td colSpan={7} className="data-empty-row">
-                        Không tìm thấy Nón Ánh Sáng khớp từ khóa.
+                        {t("data.emptyLcs")}
                       </td>
                     </tr>
                   ) : (

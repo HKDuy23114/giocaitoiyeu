@@ -3,7 +3,9 @@ import { ref, set } from "firebase/database";
 import { db } from "../firebase";
 import { Link } from "react-router-dom";
 import DiscordLoginButton from "../components/DiscordLoginButton";
+import LanguageToggleButton from "../components/LanguageToggleButton";
 import ThemeToggleButton from "../components/ThemeToggleButton";
+import { useLanguage } from "../context/LanguageContext";
 import { useDiscordAuth } from "../context/useDiscordAuth";
 import {
   generateRoleToken,
@@ -31,6 +33,7 @@ function TeamNameField({
   const [isOpen, setIsOpen] = useState(false);
   const [activeIndex, setActiveIndex] = useState(-1);
   const listboxId = useId();
+  const { t } = useLanguage();
 
   const filteredTeams = useMemo(() => {
     const q = value.trim().toLowerCase();
@@ -133,11 +136,11 @@ function TeamNameField({
             id={listboxId}
             role="listbox"
             className="home-team-dropdown"
-            aria-label={`Danh sách ${label}`}
+            aria-label={t("home.teamListAria", { label })}
           >
             {teamsLoading && filteredTeams.length === 0 ? (
               <li className="home-team-option-status">
-                Đang tải danh sách đội từ Sheet...
+                {t("home.loadingTeams")}
               </li>
             ) : (
               filteredTeams.map((team, index) => {
@@ -167,7 +170,7 @@ function TeamNameField({
                       <span className="home-team-option-name">{team.name}</span>
                       {isOtherTeam && (
                         <span className="home-team-option-tag">
-                          Đã chọn bên kia
+                          {t("home.selectedOtherSide")}
                         </span>
                       )}
                     </div>
@@ -196,6 +199,7 @@ export default function HomePage() {
     () => getCachedTournamentTeams().length === 0
   );
   const { user: discordUser } = useDiscordAuth();
+  const { t } = useLanguage();
   const [usePassword, setUsePassword] = useState(false);
   const [isPrivate, setIsPrivate] = useState(true);
   const [createError, setCreateError] = useState("");
@@ -204,8 +208,8 @@ export default function HomePage() {
   const [copiedRole, setCopiedRole] = useState("");
 
   useEffect(() => {
-    document.title = "HSR Draft Tool — Giỏ Cải Tôi Yêu";
-  }, []);
+    document.title = t("home.docTitle");
+  }, [t]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -229,11 +233,11 @@ export default function HomePage() {
   const createRoom = async () => {
     setCreateError("");
     if (!discordUser?.id) {
-      setCreateError("Vui lòng đăng nhập Discord trước khi tạo phòng.");
+      setCreateError(t("home.discordRequiredError"));
       return;
     }
-    const cleanT1 = team1Name.trim() || "Đội 1";
-    const cleanT2 = team2Name.trim() || "Đội 2";
+    const cleanT1 = team1Name.trim() || t("common.team1Default");
+    const cleanT2 = team2Name.trim() || t("common.team2Default");
     const cleanPass = usePassword ? roomPassword.trim() : "";
 
     const roomID =
@@ -328,11 +332,11 @@ export default function HomePage() {
   const copyAllLinksBundle = () => {
     if (!links) return;
     const bundle = [
-      `[Giỏ Cải Tôi Yêu] Phòng Draft: ${links.team1Name} vs ${links.team2Name}`,
-      `- Trọng tài (Host): ${links.host}`,
+      t("home.bundleHeader", { t1: links.team1Name, t2: links.team2Name }),
+      `- ${t("home.roleHost")}: ${links.host}`,
       `- ${links.team1Name}: ${links.team1}`,
       `- ${links.team2Name}: ${links.team2}`,
-      `- Khán giả / OBS Stream: ${links.stream}`,
+      `- ${t("home.bundleSpectator")}: ${links.stream}`,
     ].join("\n");
     copyText(bundle, "all");
   };
@@ -342,9 +346,13 @@ export default function HomePage() {
       <div className="home-shell">
         <header className="home-hero-header">
           <div className="home-title-row">
-            <h1 className="home-title">Giỏ Cải Tôi Yêu</h1>
-            <span className="home-edition-badge">Honkai: Star Rail Draft</span>
+            <div className="home-brand-lockup">
+              <span className="home-brand-mark" aria-hidden="true" />
+              <h1 className="home-title">{t("common.brandName")}</h1>
+            </div>
+            <span className="home-edition-badge">{t("home.editionBadge")}</span>
             <div className="home-discord-slot" style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>
+              <LanguageToggleButton compact />
               <ThemeToggleButton compact />
               <DiscordLoginButton showId />
 
@@ -352,9 +360,10 @@ export default function HomePage() {
             </div>
           </div>
           <p className="home-subtitle">
-            Hệ thống Ban/Pick thời gian thực, đồng hồ thi đấu và tính điểm cân bằng{" "}
-            <strong>Cost / Cycle</strong> dành riêng cho cộng đồng giải đấu{" "}
-            <strong>Giỏ Cải Tôi Yêu</strong>.
+            {t("home.subtitlePrefix")}
+            <strong>{t("home.subtitleHighlight")}</strong>
+            {t("home.subtitleMid")}
+            <strong>{t("common.brandName")}</strong>.
           </p>
         </header>
 
@@ -362,16 +371,15 @@ export default function HomePage() {
           {/* LEFT: TOURNAMENT ROOM MANAGEMENT */}
           <section className="home-left-col" aria-labelledby="room-col-heading">
             <h2 id="room-col-heading" className="home-tools-heading">
-              Tạo Phòng
+              {t("home.createRoomHeading")}
             </h2>
             <div className="home-room-panel" aria-labelledby="room-panel-title">
             <div>
               <h2 id="room-panel-title" className="home-panel-heading">
-                Phòng Thi Đấu Chính Thức
+                {t("home.officialRoomTitle")}
               </h2>
               <p className="home-panel-desc">
-                Dành cho Trọng tài khởi tạo phòng trực tuyến, xuất đường dẫn riêng cho 2 đội
-                tuyển và màn hình chiếu Livestream.
+                {t("home.officialRoomDesc")}
               </p>
             </div>
 
@@ -380,8 +388,8 @@ export default function HomePage() {
                 <div className="home-team-inputs">
                   <TeamNameField
                     id="team1-input"
-                    label="Tên Đội 1 (Xanh)"
-                    placeholder="Ví dụ: Giỏ Cải Xanh"
+                    label={t("home.team1Label")}
+                    placeholder={t("home.team1Placeholder")}
                     value={team1Name}
                     onChange={setTeam1Name}
                     onSubmit={createRoom}
@@ -392,8 +400,8 @@ export default function HomePage() {
 
                   <TeamNameField
                     id="team2-input"
-                    label="Tên Đội 2 (Đỏ)"
-                    placeholder="Ví dụ: Giỏ Cải Đỏ"
+                    label={t("home.team2Label")}
+                    placeholder={t("home.team2Placeholder")}
                     value={team2Name}
                     onChange={setTeam2Name}
                     onSubmit={createRoom}
@@ -405,7 +413,7 @@ export default function HomePage() {
 
                 <div className="home-field">
                   <div className="home-switch-row">
-                    <span className="home-switch-label">Đặt mật khẩu phòng</span>
+                    <span className="home-switch-label">{t("home.setPasswordLabel")}</span>
                     <button
                       type="button"
                       role="switch"
@@ -436,7 +444,7 @@ export default function HomePage() {
                         id="room-password-input"
                         type={showPassword ? "text" : "password"}
                         className="home-input"
-                        placeholder="Nhập mật khẩu cho phòng..."
+                        placeholder={t("home.passwordPlaceholder")}
                         value={roomPassword}
                         onChange={(e) => setRoomPassword(e.target.value)}
                         onKeyDown={(e) => {
@@ -448,16 +456,18 @@ export default function HomePage() {
                         type="button"
                         className="home-password-toggle"
                         onClick={() => setShowPassword((v) => !v)}
-                        aria-label={showPassword ? "Ẩn mật khẩu" : "Hiện mật khẩu"}
+                        aria-label={showPassword ? t("home.hidePassword") : t("home.showPassword")}
                       >
-                        {showPassword ? "Ẩn" : "Hiện"}
+                        {showPassword ? t("home.hide") : t("home.show")}
                       </button>
                     </div>
                   )}
 
                   <div className="home-switch-row" style={{ marginTop: "6px" }}>
                     <span className="home-switch-label">
-                      Công khai phòng ({isPrivate ? "Đang là Private" : "Đang là Public"})
+                      {t("home.publicRoomLabel", {
+                        state: isPrivate ? t("home.statePrivate") : t("home.statePublic"),
+                      })}
                     </span>
                     <button
                       type="button"
@@ -490,7 +500,7 @@ export default function HomePage() {
                         flexWrap: "wrap",
                       }}
                     >
-                      <span>Bắt buộc đăng nhập Discord để tạo phòng mới.</span>
+                      <span>{t("home.discordRequiredBanner")}</span>
                       <DiscordLoginButton compact />
                     </div>
                   )}
@@ -509,10 +519,10 @@ export default function HomePage() {
                     disabled={!discordUser?.id}
                     onClick={createRoom}
                   >
-                    Tạo phòng & Xuất đường dẫn
+                    {t("home.createRoomBtn")}
                   </button>
                   <Link to="/rooms" className="home-secondary-btn">
-                    Xem phòng đang có
+                    {t("home.viewActiveRoomsBtn")}
                   </Link>
                 </div>
               </div>
@@ -521,19 +531,19 @@ export default function HomePage() {
             {links && (
               <div className="home-form-stack">
                 <div className="home-feedback info" role="status">
-                  Đã khởi tạo phòng <strong>#{links.roomID.slice(-6)}</strong> cho cặp đấu{" "}
+                  {t("home.roomCreatedInfo")}<strong>#{links.roomID.slice(-6)}</strong>{t("home.forMatchup")}
                   <strong>{links.team1Name}</strong> vs <strong>{links.team2Name}</strong>
-                  {links.isPrivate ? " · Riêng tư (Private)" : " · Công khai (Public)"}
-                  {links.hasPassword ? " · Có mật khẩu" : ""}
-                  {links.creatorName ? ` · Người tạo: ${links.creatorName}` : ""}.
+                  {links.isPrivate ? ` · ${t("home.privateTag")}` : ` · ${t("home.publicTag")}`}
+                  {links.hasPassword ? t("home.withPassword") : ""}
+                  {links.creatorName ? t("home.creatorLabel", { name: links.creatorName }) : ""}.
                 </div>
 
                 <div className="home-links-list">
                   {[
-                    { key: "host", title: "Trọng tài (Host)", url: links.host },
+                    { key: "host", title: t("home.roleHost"), url: links.host },
                     { key: "team1", title: links.team1Name, url: links.team1 },
                     { key: "team2", title: links.team2Name, url: links.team2 },
-                    { key: "stream", title: "OBS / Khán giả", url: links.stream },
+                    { key: "stream", title: t("home.roleSpectator"), url: links.stream },
                   ].map((item) => (
                     <div key={item.key} className="home-link-item">
                       <div className="home-link-role">{item.title}</div>
@@ -551,7 +561,7 @@ export default function HomePage() {
                         className="home-copy-btn"
                         onClick={() => copyText(item.url, item.key)}
                       >
-                        {copiedRole === item.key ? "Đã chép!" : "Sao chép"}
+                        {copiedRole === item.key ? t("home.copied") : t("home.copy")}
                       </button>
                     </div>
                   ))}
@@ -570,14 +580,14 @@ export default function HomePage() {
                       setShowPassword(false);
                     }}
                   >
-                    Tạo phòng khác
+                    {t("home.createAnotherRoom")}
                   </button>
                   <button
                     type="button"
                     className="home-secondary-btn"
                     onClick={copyAllLinksBundle}
                   >
-                    {copiedRole === "all" ? "Đã chép trọn bộ!" : "Chép cả 4 link"}
+                    {copiedRole === "all" ? t("home.copiedBundle") : t("home.copyAllLinks")}
                   </button>
                   <a
                     href={links.host}
@@ -586,7 +596,7 @@ export default function HomePage() {
                     className="home-primary-btn"
                     style={{ textDecoration: "none" }}
                   >
-                    Vào phòng vai trò Host
+                    {t("home.enterAsHost")}
                   </a>
                 </div>
               </div>
@@ -595,15 +605,15 @@ export default function HomePage() {
           </section>
 
           {/* RIGHT: PUBLIC COMMUNITY TOOLS */}
-          <nav className="home-tools-col" aria-label="Công cụ mở cho cộng đồng">
-            <h2 className="home-tools-heading">Phòng Đấu & Công Cụ Cộng Đồng</h2>
+          <nav className="home-tools-col" aria-label={t("home.toolsNavAria")}>
+            <h2 className="home-tools-heading">{t("home.toolsHeading")}</h2>
+            <div className="home-tools-panel">
 
             <Link to="/rooms" className="home-tool-link">
               <div className="home-tool-body">
-                <span className="home-tool-name">Phòng Đang Hoạt Động</span>
+                <span className="home-tool-name">{t("home.toolRoomsTitle")}</span>
                 <span className="home-tool-desc">
-                  Xem danh sách các phòng Draft đang mở theo thời gian thực và tham gia theo vai
-                  trò.
+                  {t("home.toolRoomsDesc")}
                 </span>
               </div>
               <span className="home-tool-arrow" aria-hidden="true">
@@ -615,10 +625,9 @@ export default function HomePage() {
 
             <Link to="/history" className="home-tool-link">
               <div className="home-tool-body">
-                <span className="home-tool-name">Lịch Sử Đấu</span>
+                <span className="home-tool-name">{t("home.toolHistoryTitle")}</span>
                 <span className="home-tool-desc">
-                  Tra cứu kết quả các trận đã chốt, đội hình Ban/Pick, bậc E/S và điểm Cost —
-                  Cycle chi tiết.
+                  {t("home.toolHistoryDesc")}
                 </span>
               </div>
               <span className="home-tool-arrow" aria-hidden="true">
@@ -630,10 +639,9 @@ export default function HomePage() {
 
             <Link to="/calculator" className="home-tool-link">
               <div className="home-tool-body">
-                <span className="home-tool-name">Tính Cost Đội Hình</span>
+                <span className="home-tool-name">{t("home.toolCalcTitle")}</span>
                 <span className="home-tool-desc">
-                  Ráp nhanh đội hình 4 nhân vật (E0–E6), gắn Nón Ánh Sáng (S1–S5) và tính tổng
-                  điểm quy đổi theo số Cycle.
+                  {t("home.toolCalcDesc")}
                 </span>
               </div>
               <span className="home-tool-arrow" aria-hidden="true">
@@ -645,10 +653,9 @@ export default function HomePage() {
 
             <Link to="/data" className="home-tool-link">
               <div className="home-tool-body">
-                <span className="home-tool-name">Bảng Điểm Cân Bằng</span>
+                <span className="home-tool-name">{t("home.toolDataTitle")}</span>
                 <span className="home-tool-desc">
-                  Tra cứu, lọc và sắp xếp bảng điểm Cost E0–E6 & Light Cone S1–S5 đồng bộ trực
-                  tiếp từ Google Sheets của giải.
+                  {t("home.toolDataDesc")}
                 </span>
               </div>
               <span className="home-tool-arrow" aria-hidden="true">
@@ -657,13 +664,14 @@ export default function HomePage() {
                 </svg>
               </span>
             </Link>
+            </div>
           </nav>
         </main>
       </div>
 
       <footer className="home-footer">
-        <span>Giải đấu cộng đồng Honkai: Star Rail — Giỏ Cải Tôi Yêu</span>
-        <span>Dữ liệu điểm cân bằng đồng bộ trực tuyến từ Ban Tổ Chức</span>
+        <span>{t("home.footerLeft")}</span>
+        <span>{t("home.footerRight")}</span>
       </footer>
     </div>
   );

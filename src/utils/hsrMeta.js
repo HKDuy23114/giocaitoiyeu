@@ -1,25 +1,25 @@
 export const ELEMENT_OPTIONS = [
-  { id: "all", label: "Mọi Nguyên tố", icon: "" },
-  { id: "Physical", label: "Vật Lý", icon: "/Icon/Type_Physical_Small.webp" },
-  { id: "Fire", label: "Hỏa", icon: "/Icon/Type_Fire_Small.webp" },
-  { id: "Ice", label: "Băng", icon: "/Icon/Type_Ice_Small.webp" },
-  { id: "Lightning", label: "Lôi", icon: "/Icon/Type_Lightning_Small.webp" },
-  { id: "Wind", label: "Phong", icon: "/Icon/Type_Wind_Small.webp" },
-  { id: "Quantum", label: "Lượng Tử", icon: "/Icon/Type_Quantum_Small.webp" },
-  { id: "Imaginary", label: "Số Ảo", icon: "/Icon/Type_Imaginary_Small.webp" },
+  { id: "all", label: "Mọi Nguyên tố", enLabel: "All Elements", icon: "" },
+  { id: "Physical", label: "Vật Lý", enLabel: "Physical", icon: "/Icon/Type_Physical_Small.webp" },
+  { id: "Fire", label: "Hỏa", enLabel: "Fire", icon: "/Icon/Type_Fire_Small.webp" },
+  { id: "Ice", label: "Băng", enLabel: "Ice", icon: "/Icon/Type_Ice_Small.webp" },
+  { id: "Lightning", label: "Lôi", enLabel: "Lightning", icon: "/Icon/Type_Lightning_Small.webp" },
+  { id: "Wind", label: "Phong", enLabel: "Wind", icon: "/Icon/Type_Wind_Small.webp" },
+  { id: "Quantum", label: "Lượng Tử", enLabel: "Quantum", icon: "/Icon/Type_Quantum_Small.webp" },
+  { id: "Imaginary", label: "Số Ảo", enLabel: "Imaginary", icon: "/Icon/Type_Imaginary_Small.webp" },
 ];
 
 export const PATH_OPTIONS = [
-  { id: "all", label: "Mọi Vận mệnh", icon: "" },
-  { id: "Destruction", label: "Hủy Diệt", icon: "/Icon/Icon_Path_Destruction_Medium.webp" },
-  { id: "Hunt", label: "Săn Bắn", icon: "/Icon/Icon_Path_The_Hunt_Medium.webp" },
-  { id: "Erudition", label: "Tri Thức", icon: "/Icon/Icon_Path_Erudition_Medium.webp" },
-  { id: "Harmony", label: "Hòa Hợp", icon: "/Icon/Icon_Path_Harmony_Medium.webp" },
-  { id: "Nihility", label: "Hư Vô", icon: "/Icon/Icon_Path_Nihility_Medium.webp" },
-  { id: "Preservation", label: "Bảo Hộ", icon: "/Icon/Icon_Path_Preservation_Medium.webp" },
-  { id: "Abundance", label: "Trù Phú", icon: "/Icon/Icon_Path_Abundance_Medium.webp" },
-  { id: "Remembrance", label: "Ký Ức", icon: "/Icon/Icon_Path_Remembrance_Medium.webp" },
-  { id: "Elation", label: "Vui Vẻ", icon: "/Icon/Icon_Path_Elation_Medium.webp" },
+  { id: "all", label: "Mọi Vận mệnh", enLabel: "All Paths", icon: "" },
+  { id: "Destruction", label: "Hủy Diệt", enLabel: "Destruction", icon: "/Icon/Icon_Path_Destruction_Medium.webp" },
+  { id: "Hunt", label: "Săn Bắn", enLabel: "The Hunt", icon: "/Icon/Icon_Path_The_Hunt_Medium.webp" },
+  { id: "Erudition", label: "Tri Thức", enLabel: "Erudition", icon: "/Icon/Icon_Path_Erudition_Medium.webp" },
+  { id: "Harmony", label: "Hòa Hợp", enLabel: "Harmony", icon: "/Icon/Icon_Path_Harmony_Medium.webp" },
+  { id: "Nihility", label: "Hư Vô", enLabel: "Nihility", icon: "/Icon/Icon_Path_Nihility_Medium.webp" },
+  { id: "Preservation", label: "Bảo Hộ", enLabel: "Preservation", icon: "/Icon/Icon_Path_Preservation_Medium.webp" },
+  { id: "Abundance", label: "Trù Phú", enLabel: "Abundance", icon: "/Icon/Icon_Path_Abundance_Medium.webp" },
+  { id: "Remembrance", label: "Ký Ức", enLabel: "Remembrance", icon: "/Icon/Icon_Path_Remembrance_Medium.webp" },
+  { id: "Elation", label: "Vui Vẻ", enLabel: "Elation", icon: "/Icon/Icon_Path_Elation_Medium.webp" },
 ];
 
 const ELEMENT_ALIASES = {
@@ -82,8 +82,16 @@ const ELEMENT_LABEL_MAP = Object.fromEntries(
   ELEMENT_OPTIONS.filter((o) => o.id !== "all").map((o) => [o.id, o.label])
 );
 
+const ELEMENT_EN_LABEL_MAP = Object.fromEntries(
+  ELEMENT_OPTIONS.filter((o) => o.id !== "all").map((o) => [o.id, o.enLabel])
+);
+
 const PATH_LABEL_MAP = Object.fromEntries(
   PATH_OPTIONS.filter((o) => o.id !== "all").map((o) => [o.id, o.label])
+);
+
+const PATH_EN_LABEL_MAP = Object.fromEntries(
+  PATH_OPTIONS.filter((o) => o.id !== "all").map((o) => [o.id, o.enLabel])
 );
 
 const ELEMENT_ICON_MAP = Object.fromEntries(
@@ -128,13 +136,15 @@ export function getCharPath(char) {
   return normalizePath(String(raw));
 }
 
-export function getElementLabel(char) {
+export function getElementLabel(char, lang = "vi") {
   const id = typeof char === "string" ? normalizeElement(char) : getCharElement(char);
+  if (lang === "en") return ELEMENT_EN_LABEL_MAP[id] || id;
   return ELEMENT_LABEL_MAP[id] || id;
 }
 
-export function getPathLabel(char) {
+export function getPathLabel(char, lang = "vi") {
   const id = typeof char === "string" ? normalizePath(char) : getCharPath(char);
+  if (lang === "en") return PATH_EN_LABEL_MAP[id] || id;
   return PATH_LABEL_MAP[id] || id;
 }
 

@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { useDiscordAuth } from "../context/useDiscordAuth";
+import { useLanguage } from "../context/LanguageContext";
 import "../styles/discord-auth.css";
 
 function DiscordLogo() {
@@ -18,6 +19,7 @@ function DiscordLogo() {
 
 export default function DiscordLoginButton({ compact = false, showId = false }) {
   const { user, isAuthenticated, login, logout } = useDiscordAuth();
+  const { t } = useLanguage();
   const [error, setError] = useState("");
 
   const handleLogin = () => {
@@ -25,7 +27,7 @@ export default function DiscordLoginButton({ compact = false, showId = false }) 
     try {
       login();
     } catch (err) {
-      setError(err?.message || "Không thể mở đăng nhập Discord.");
+      setError(err?.message || t("common.discordOpenError"));
     }
   };
 
@@ -46,9 +48,9 @@ export default function DiscordLoginButton({ compact = false, showId = false }) 
             type="button"
             className="discord-logout-btn"
             onClick={logout}
-            title="Đăng xuất Discord"
+            title={t("common.discordLogoutTitle")}
           >
-            Thoát
+            {t("common.discordLogout")}
           </button>
         </div>
       </div>
@@ -63,7 +65,7 @@ export default function DiscordLoginButton({ compact = false, showId = false }) 
         onClick={handleLogin}
       >
         <DiscordLogo />
-        <span>Đăng nhập Discord</span>
+        <span>{t("common.discordLogin")}</span>
       </button>
       {error && <div className="discord-auth-error">{error}</div>}
     </div>

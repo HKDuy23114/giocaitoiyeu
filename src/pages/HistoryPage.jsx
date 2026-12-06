@@ -4,7 +4,9 @@ import { Link } from "react-router-dom";
 import { db } from "../firebase";
 import { useDiscordAuth } from "../context/useDiscordAuth";
 import { isDiscordRoomCreator } from "../utils/discordAuth";
+import LanguageToggleButton from "../components/LanguageToggleButton";
 import ThemeToggleButton from "../components/ThemeToggleButton";
+import { useLanguage } from "../context/LanguageContext";
 import "../styles/history.css";
 
 const TEAM1_PICK_INDICES = [4, 7, 8, 11, 15, 16, 19, 20];
@@ -24,11 +26,11 @@ function resolveAssetUrl(src) {
   return `/${trimmed}`;
 }
 
-function formatDateTime(ts) {
+function formatDateTime(ts, lang = "vi") {
   if (!ts) return "—";
   const d = new Date(Number(ts));
   if (Number.isNaN(d.getTime())) return "—";
-  return d.toLocaleString("vi-VN", {
+  return d.toLocaleString(lang === "en" ? "en-US" : "vi-VN", {
     hour: "2-digit",
     minute: "2-digit",
     day: "2-digit",
@@ -54,7 +56,7 @@ function computeStatsFromDraft(draft, pickIndices) {
   return { totalCost, basePoint };
 }
 
-function normalizeMatchRecord(roomID, raw) {
+function normalizeMatchRecord(roomID, raw, defaultTeam1 = "Đội 1", defaultTeam2 = "Đội 2") {
   const draft = Array.isArray(raw.draft) ? raw.draft : [];
   const mr = raw.matchResult || {};
   const t1Res = {
@@ -86,8 +88,8 @@ function normalizeMatchRecord(roomID, raw) {
     raw.team2Stats?.totalPoint ??
     t2Base + t2Res.firstHalf + t2Res.secondHalf + t2Res.deaths + t2Res.penalty;
 
-  const team1Name = raw.team1Name || "Đội 1";
-  const team2Name = raw.team2Name || "Đội 2";
+  const team1Name = raw.team1Name || defaultTeam1;
+  const team2Name = raw.team2Name || defaultTeam2;
 
   const winner =
     raw.winner ||
@@ -119,6 +121,7 @@ function normalizeMatchRecord(roomID, raw) {
 
 export default function HistoryPage() {
   const { user: discordUser } = useDiscordAuth();
+  const { lang, t } = useLanguage();
   const [archivedMatches, setArchivedMatches] = useState({});
   const [activeFinalizedRooms, setActiveFinalizedRooms] = useState({});
   const [isLoading, setIsLoading] = useState(true);
@@ -126,8 +129,8 @@ export default function HistoryPage() {
   const [expandedIds, setExpandedIds] = useState(() => new Set());
 
   useEffect(() => {
-    document.title = "Lịch Sử Đấu — Giỏ Cải Tôi Yêu";
-  }, []);
+    document.title = t("history.docTitle");
+  }, [t]);
 
   useEffect(() => {
     let loadedHistory = false;
@@ -180,17 +183,17 @@ export default function HistoryPage() {
     Object.entries(activeFinalizedRooms).forEach(([id, data]) => {
       const isOfficial = Boolean(data?.isOfficial || data?.matchResult?.isOfficial);
       if (!isOfficial) return;
-      mergedMap.set(id, normalizeMatchRecord(id, data));
+      mergedMap.set(id, normalizeMatchRecord(id, data, t("common.team1Default"), t("common.team2Default")));
     });
     Object.entries(archivedMatches).forEach(([id, data]) => {
       if (!data) return;
       if (data.isOfficial === false) return;
-      mergedMap.set(id, normalizeMatchRecord(id, data));
+      mergedMap.set(id, normalizeMatchRecord(id, data, t("common.team1Default"), t("common.team2Default")));
     });
     const list = Array.from(mergedMap.values());
     list.sort((a, b) => b.finalizedAt - a.finalizedAt);
     return list;
-  }, [archivedMatches, activeFinalizedRooms]);
+  }, [archivedMatches, activeFinalizedRooms, t]);
 
   const filteredMatches = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -268,7 +271,7 @@ export default function HistoryPage() {
         <>
           {node1.length > 0 && (
             <div className="history-picks-group">
-              <span className="history-node-label">Nửa 1 (Node 1)</span>
+              <span className="history-node-label">{t("history.node1Label")}</span>
               <div className="history-picks-grid">
                 {node1.map((idx) => renderPickTile(match.draft[idx], `${teamKey}-n1-${idx}`))}
               </div>
@@ -276,7 +279,7 @@ export default function HistoryPage() {
           )}
           {node2.length > 0 && (
             <div className="history-picks-group">
-              <span className="history-node-label">Nửa 2 (Node 2)</span>
+              <span className="history-node-label">{t("history.node2Label")}</span>
               <div className="history-picks-grid">
                 {node2.map((idx) => renderPickTile(match.draft[idx], `${teamKey}-n2-${idx}`))}
               </div>
@@ -284,7 +287,7 @@ export default function HistoryPage() {
           )}
           {unassigned.length > 0 && (
             <div className="history-picks-group">
-              <span className="history-node-label">Chưa xếp nửa</span>
+              <span className="history-node-label">{t("history.unassignedLabel")}</span>
               <div className="history-picks-grid">
                 {unassigned.map((idx) => renderPickTile(match.draft[idx], `${teamKey}-u-${idx}`))}
               </div>
@@ -305,23 +308,24 @@ export default function HistoryPage() {
     <div className="history-page">
       <header className="history-topbar">
         <div className="history-topbar-left">
-          <h1 className="history-title">Lịch Sử Đấu</h1>
-          <span className="history-count-pill">{matches.length} trận</span>
+          <h1 className="history-title">{t("history.title")}</h1>
+          <span className="history-count-pill">{t("history.countPill", { count: matches.length })}</span>
         </div>
 
-        <nav className="history-nav-links" aria-label="Điều hướng">
+        <nav className="history-nav-links" aria-label={t("home.toolsNavAria")}>
+          <LanguageToggleButton compact />
           <ThemeToggleButton compact />
           <Link to="/" className="history-nav-btn">
-            Trang chủ
+            {t("common.home")}
           </Link>
           <Link to="/rooms" className="history-nav-btn">
-            Phòng đang có
+            {t("common.rooms")}
           </Link>
           <Link to="/calculator" className="history-nav-btn">
-            Máy Tính Cost
+            {t("common.calculator")}
           </Link>
           <Link to="/data" className="history-nav-btn">
-            Bảng Điểm
+            {t("common.balanceSheet")}
           </Link>
         </nav>
       </header>
@@ -330,31 +334,31 @@ export default function HistoryPage() {
         <input
           type="search"
           className="history-search-input"
-          placeholder="Tìm theo tên đội, nhân vật, Boss hoặc mã phòng..."
+          placeholder={t("history.searchPlaceholder")}
           value={search}
           onChange={(e) => setSearch(e.target.value)}
-          aria-label="Tìm kiếm lịch sử đấu"
+          aria-label={t("history.searchAria")}
         />
         <span className="history-rule-note">
-          Luật giải: Đội có tổng điểm thấp hơn giành chiến thắng.
+          {t("history.ruleNote")}
         </span>
       </div>
 
       {isLoading ? (
         <div className="history-empty">
-          <p>Đang tải lịch sử đấu từ máy chủ...</p>
+          <p>{t("history.loading")}</p>
         </div>
       ) : filteredMatches.length === 0 ? (
         <div className="history-empty">
           <h2>
             {matches.length === 0
-              ? "Chưa có trận đấu nào được lưu"
-              : "Không tìm thấy trận đấu phù hợp"}
+              ? t("history.emptyTitleNone")
+              : t("history.emptyTitleFilter")}
           </h2>
           <p>
             {matches.length === 0
-              ? "Khi Trọng tài bấm \"Chốt & Công bố Kết quả\" trong phòng Draft, toàn bộ kết quả Ban/Pick và điểm số sẽ tự động lưu tại đây."
-              : "Thử tìm với tên đội khác hoặc xóa từ khóa tìm kiếm."}
+              ? t("history.emptyDescNone")
+              : t("history.emptyDescFilter")}
           </p>
         </div>
       ) : (
@@ -373,7 +377,7 @@ export default function HistoryPage() {
                 <div className="history-match-header">
                   <div className="history-match-meta">
                     <span className="history-id-code">#{m.roomID.slice(-6)}</span>
-                    <span>{formatDateTime(m.finalizedAt)}</span>
+                    <span>{formatDateTime(m.finalizedAt, lang)}</span>
                   </div>
 
                   {m.bossPick.length > 0 && (
@@ -392,8 +396,8 @@ export default function HistoryPage() {
                     <div className="history-team-info">
                       <div className="history-team-name-row">
                         <span className="history-team-name">{m.team1Name}</span>
-                        {t1Wins && <span className="history-winner-badge">THẮNG</span>}
-                        {isDraw && <span className="history-draw-badge">HÒA</span>}
+                        {t1Wins && <span className="history-winner-badge">{t("history.winBadge")}</span>}
+                        {isDraw && <span className="history-draw-badge">{t("history.drawBadge")}</span>}
                       </div>
                       <span className="history-team-substats">
                         Cost: {m.t1Stats.totalCost.toFixed(1)} · Cycle:{" "}
@@ -404,7 +408,7 @@ export default function HistoryPage() {
                       <span className="history-score-value">
                         {m.t1Stats.totalPoint.toFixed(2)}
                       </span>
-                      <span className="history-score-label">Tổng điểm</span>
+                      <span className="history-score-label">{t("history.totalPointLabel")}</span>
                     </div>
                   </div>
 
@@ -417,7 +421,7 @@ export default function HistoryPage() {
                         onClick={() => toggleExpand(m.roomID)}
                         aria-expanded={isExpanded}
                       >
-                        {isExpanded ? "Thu gọn" : "Xem chi tiết"}
+                        {isExpanded ? t("history.collapse") : t("history.viewDetails")}
                       </button>
                       <Link
                         to={`/draft?room=${encodeURIComponent(
@@ -427,7 +431,7 @@ export default function HistoryPage() {
                         )}&team2=${encodeURIComponent(m.team2Name)}`}
                         className="history-spectator-btn"
                       >
-                        Xem vai trò người xem
+                        {t("history.viewAsSpectator")}
                       </Link>
                     </div>
                   </div>
@@ -436,8 +440,8 @@ export default function HistoryPage() {
                     <div className="history-team-info">
                       <div className="history-team-name-row">
                         <span className="history-team-name">{m.team2Name}</span>
-                        {t2Wins && <span className="history-winner-badge">THẮNG</span>}
-                        {isDraw && <span className="history-draw-badge">HÒA</span>}
+                        {t2Wins && <span className="history-winner-badge">{t("history.winBadge")}</span>}
+                        {isDraw && <span className="history-draw-badge">{t("history.drawBadge")}</span>}
                       </div>
                       <span className="history-team-substats">
                         Cost: {m.t2Stats.totalCost.toFixed(1)} · Cycle:{" "}
@@ -448,7 +452,7 @@ export default function HistoryPage() {
                       <span className="history-score-value">
                         {m.t2Stats.totalPoint.toFixed(2)}
                       </span>
-                      <span className="history-score-label">Tổng điểm</span>
+                      <span className="history-score-label">{t("history.totalPointLabel")}</span>
                     </div>
                   </div>
                 </div>
@@ -457,13 +461,13 @@ export default function HistoryPage() {
                   <div className="history-detail-body">
                     {(banSlots.length > 0 || m.bans.length > 0) && (
                       <div className="history-bans-bar">
-                        <span className="history-bans-label">Nhân vật bị Ban:</span>
+                        <span className="history-bans-label">{t("history.bannedCharsLabel")}</span>
                         {m.bans.map((c, idx) => (
                           <span key={`gb-${idx}`} className="history-ban-pill">
                             {c.imageFull && (
                               <img src={resolveAssetUrl(c.imageFull)} alt={c.characterName} />
                             )}
-                            {c.characterName} (Cấm chung)
+                            {c.characterName} {t("history.globalBanTag")}
                           </span>
                         ))}
                         {banSlots.map((c, idx) => (
@@ -480,30 +484,30 @@ export default function HistoryPage() {
                     <div className="history-teams-detail-grid">
                       <div className="history-team-detail-col">
                         <h3 className="history-detail-col-title">
-                          {m.team1Name} — Chi tiết điểm & Đội hình
+                          {t("history.detailColTitle", { team: m.team1Name })}
                         </h3>
                         <div className="history-breakdown-grid">
                           <div className="history-breakdown-cell">
-                            <span className="history-breakdown-label">Điểm chấp</span>
+                            <span className="history-breakdown-label">{t("history.basePoint")}</span>
                             <span className="history-breakdown-val">
                               {m.t1Stats.basePoint >= 0 ? "+" : ""}
                               {m.t1Stats.basePoint.toFixed(2)}
                             </span>
                           </div>
                           <div className="history-breakdown-cell">
-                            <span className="history-breakdown-label">Cycle Nửa 1</span>
+                            <span className="history-breakdown-label">{t("history.cycleHalf1")}</span>
                             <span className="history-breakdown-val">{m.t1Res.firstHalf}</span>
                           </div>
                           <div className="history-breakdown-cell">
-                            <span className="history-breakdown-label">Cycle Nửa 2</span>
+                            <span className="history-breakdown-label">{t("history.cycleHalf2")}</span>
                             <span className="history-breakdown-val">{m.t1Res.secondHalf}</span>
                           </div>
                           <div className="history-breakdown-cell">
-                            <span className="history-breakdown-label">Hạ gục</span>
+                            <span className="history-breakdown-label">{t("history.deaths")}</span>
                             <span className="history-breakdown-val">{m.t1Res.deaths}</span>
                           </div>
                           <div className="history-breakdown-cell">
-                            <span className="history-breakdown-label">Phạt giờ</span>
+                            <span className="history-breakdown-label">{t("history.penalty")}</span>
                             <span className="history-breakdown-val">{m.t1Res.penalty}</span>
                           </div>
                         </div>
@@ -512,30 +516,30 @@ export default function HistoryPage() {
 
                       <div className="history-team-detail-col">
                         <h3 className="history-detail-col-title">
-                          {m.team2Name} — Chi tiết điểm & Đội hình
+                          {t("history.detailColTitle", { team: m.team2Name })}
                         </h3>
                         <div className="history-breakdown-grid">
                           <div className="history-breakdown-cell">
-                            <span className="history-breakdown-label">Điểm chấp</span>
+                            <span className="history-breakdown-label">{t("history.basePoint")}</span>
                             <span className="history-breakdown-val">
                               {m.t2Stats.basePoint >= 0 ? "+" : ""}
                               {m.t2Stats.basePoint.toFixed(2)}
                             </span>
                           </div>
                           <div className="history-breakdown-cell">
-                            <span className="history-breakdown-label">Cycle Nửa 1</span>
+                            <span className="history-breakdown-label">{t("history.cycleHalf1")}</span>
                             <span className="history-breakdown-val">{m.t2Res.firstHalf}</span>
                           </div>
                           <div className="history-breakdown-cell">
-                            <span className="history-breakdown-label">Cycle Nửa 2</span>
+                            <span className="history-breakdown-label">{t("history.cycleHalf2")}</span>
                             <span className="history-breakdown-val">{m.t2Res.secondHalf}</span>
                           </div>
                           <div className="history-breakdown-cell">
-                            <span className="history-breakdown-label">Hạ gục</span>
+                            <span className="history-breakdown-label">{t("history.deaths")}</span>
                             <span className="history-breakdown-val">{m.t2Res.deaths}</span>
                           </div>
                           <div className="history-breakdown-cell">
-                            <span className="history-breakdown-label">Phạt giờ</span>
+                            <span className="history-breakdown-label">{t("history.penalty")}</span>
                             <span className="history-breakdown-val">{m.t2Res.penalty}</span>
                           </div>
                         </div>

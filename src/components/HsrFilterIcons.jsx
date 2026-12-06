@@ -1,4 +1,5 @@
 import "../styles/hsr-filter-icons.css";
+import { useLanguage } from "../context/LanguageContext";
 import { ELEMENT_OPTIONS, PATH_OPTIONS } from "../utils/hsrMeta";
 
 const ELEMENTS = ELEMENT_OPTIONS.filter((o) => o.id !== "all");
@@ -10,20 +11,23 @@ export default function HsrFilterIcons({
   pathFilter,
   onPathChange,
 }) {
+  const { lang, t } = useLanguage();
   const hasFilter = elementFilter !== "all" || pathFilter !== "all";
+  const isEn = lang === "en";
 
   return (
-    <div className="hsr-icon-filters" role="group" aria-label="Lọc theo Nguyên tố và Vận mệnh">
-      <div className="hsr-icon-group" role="group" aria-label="Nguyên tố">
+    <div className="hsr-icon-filters" role="group" aria-label={t("meta.filterAria")}>
+      <div className="hsr-icon-group" role="group" aria-label={t("meta.elementGroup")}>
         {ELEMENTS.map((el) => {
           const active = elementFilter === el.id;
+          const label = isEn ? el.enLabel : el.label;
           return (
             <button
               key={el.id}
               type="button"
               className={`hsr-icon-btn ${active ? "active" : ""}`}
-              title={el.label}
-              aria-label={`Nguyên tố ${el.label}`}
+              title={label}
+              aria-label={`${t("meta.elementGroup")} ${label}`}
               aria-pressed={active}
               onClick={() => onElementChange(active ? "all" : el.id)}
             >
@@ -33,16 +37,17 @@ export default function HsrFilterIcons({
         })}
       </div>
 
-      <div className="hsr-icon-group" role="group" aria-label="Vận mệnh">
+      <div className="hsr-icon-group" role="group" aria-label={t("meta.pathGroup")}>
         {PATHS.map((p) => {
           const active = pathFilter === p.id;
+          const label = isEn ? p.enLabel : p.label;
           return (
             <button
               key={p.id}
               type="button"
               className={`hsr-icon-btn ${active ? "active" : ""}`}
-              title={p.label}
-              aria-label={`Vận mệnh ${p.label}`}
+              title={label}
+              aria-label={`${t("meta.pathGroup")} ${label}`}
               aria-pressed={active}
               onClick={() => onPathChange(active ? "all" : p.id)}
             >
@@ -61,7 +66,7 @@ export default function HsrFilterIcons({
             onPathChange("all");
           }}
         >
-          Bỏ lọc hệ
+          {t("meta.clearFilter")}
         </button>
       )}
     </div>

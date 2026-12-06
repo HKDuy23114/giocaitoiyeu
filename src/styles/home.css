@@ -1,36 +1,87 @@
+/* ==========================================================================
+   HOME PAGE — ASTRAL BROADCAST (Esports Broadcast + HSR Chamfered HUD)
+   ========================================================================== */
+
 .home-page {
+  --hud-bg: #090b10;
+  --hud-surface: rgba(14, 17, 26, 0.94);
+  --hud-surface-elevated: #151a27;
+  --hud-input: #080a0f;
+  --hud-border: rgba(148, 163, 184, 0.24);
+  --hud-border-strong: rgba(216, 178, 92, 0.55);
+  --hud-gold: #d8b25c;
+  --hud-gold-hover: #e5c372;
+  --hud-gold-text: #f3d796;
+  --hud-gold-tint: rgba(216, 178, 92, 0.1);
+  --hud-text: #f8fafc;
+  --hud-text-muted: #cbd5e1;
+  --hud-text-dim: #94a3b8;
+  --hud-grid-line: rgba(56, 189, 248, 0.045);
+  --hud-overlay: linear-gradient(
+    180deg,
+    rgba(9, 11, 16, 0.68) 0%,
+    rgba(9, 11, 16, 0.84) 55%,
+    #090b10 100%
+  );
+
   min-height: 100vh;
   width: 100%;
   position: relative;
   display: flex;
   flex-direction: column;
   justify-content: space-between;
-  background-color: var(--bg-canvas);
+  background-color: var(--hud-bg);
   background-image:
-    var(--home-bg-overlay),
+    var(--hud-overlay),
     url("/images/BackgroundGioCai.jpg");
-  background-position: center top;
-  background-size: cover;
-  background-repeat: no-repeat;
-  color: var(--text-primary);
-  font-family: 'Be Vietnam Pro', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  background-size: 100% 100%, cover;
+  background-position: center top, center top;
+  background-repeat: no-repeat, no-repeat;
+  color: var(--hud-text);
+  font-family: var(--font-sans);
   padding: 28px 20px 24px;
+}
+
+:root[data-theme="light"] .home-page {
+  --hud-bg: #eef1f5;
+  --hud-surface: rgba(255, 255, 255, 0.96);
+  --hud-surface-elevated: #e5e9f0;
+  --hud-input: #f8fafc;
+  --hud-border: rgba(15, 23, 42, 0.18);
+  --hud-border-strong: rgba(161, 98, 7, 0.55);
+  --hud-gold: #b47b17;
+  --hud-gold-hover: #9a6710;
+  --hud-gold-text: #854d0e;
+  --hud-gold-tint: rgba(180, 123, 23, 0.12);
+  --hud-text: #0f172a;
+  --hud-text-muted: #1e293b;
+  --hud-text-dim: #475569;
+  --hud-grid-line: rgba(15, 23, 42, 0.045);
+  --hud-overlay: linear-gradient(
+    180deg,
+    rgba(238, 241, 245, 0.72) 0%,
+    rgba(238, 241, 245, 0.88) 55%,
+    #eef1f5 100%
+  );
 }
 
 .home-shell {
   width: 100%;
-  max-width: 1120px;
+  max-width: 1140px;
   margin: auto;
   display: flex;
   flex-direction: column;
-  gap: 28px;
+  gap: 26px;
 }
 
+/* ===== BROADCAST HEADER ===== */
 .home-hero-header {
   display: flex;
   flex-direction: column;
   gap: 10px;
   width: 100%;
+  padding-bottom: 18px;
+  border-bottom: 1px solid var(--hud-border);
 }
 
 .home-title-row {
@@ -38,6 +89,20 @@
   align-items: center;
   gap: 12px;
   flex-wrap: wrap;
+}
+
+.home-brand-lockup {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.home-brand-mark {
+  width: 10px;
+  height: 30px;
+  background: var(--hud-gold);
+  clip-path: polygon(0 0, 100% 16%, 100% 100%, 0 84%);
+  flex-shrink: 0;
 }
 
 .home-discord-slot {
@@ -52,65 +117,99 @@
 
 .home-title {
   margin: 0;
-  font-family: 'Chakra Petch', 'Be Vietnam Pro', sans-serif;
-  font-size: clamp(2rem, 3.6vw, 3rem);
+  font-family: var(--font-display);
+  font-size: clamp(1.9rem, 3.4vw, 2.8rem);
   font-weight: 700;
-  line-height: 1.1;
-  letter-spacing: -0.01em;
-  color: var(--text-primary);
+  line-height: 1.05;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  color: var(--hud-text);
 }
 
 .home-edition-badge {
   padding: 4px 12px;
-  border-radius: 999px;
-  background: var(--accent-gold-bg);
-  border: 1px solid var(--accent-gold-border);
-  color: var(--accent-gold-text);
-  font-size: 13px;
+  border: 1px solid var(--hud-border-strong);
+  background: var(--hud-gold-tint);
+  color: var(--hud-gold-text);
+  font-family: var(--font-display);
+  font-size: 12px;
   font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  clip-path: polygon(6px 0, 100% 0, calc(100% - 6px) 100%, 0 100%);
 }
 
 .home-subtitle {
   margin: 0;
-  font-size: 16px;
+  font-size: 15px;
   line-height: 1.6;
-  color: var(--text-secondary);
-  max-width: 64ch;
+  color: var(--hud-text-muted);
+  max-width: 68ch;
+}
+
+.home-subtitle strong {
+  color: var(--hud-gold-text);
 }
 
 /* ===== 2-COLUMN MAIN GRID ===== */
 .home-grid {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1.08fr) minmax(0, 0.92fr);
   gap: 24px;
-  align-items: start;
+  align-items: stretch;
 }
 
-/* Left Panel: Live Tournament Room Creator */
+.home-left-col,
+.home-tools-col {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  height: 100%;
+}
+
+.home-tools-heading {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 15px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--hud-gold-text);
+}
+
+/* Left Panel: Chamfered Broadcast Room Generator */
 .home-room-panel {
-  background: var(--bg-surface);
-  border: 1px solid rgba(148, 163, 184, 0.24);
-  border-radius: 16px;
-  padding: 26px 28px;
-  box-shadow: 0 18px 42px rgba(0, 0, 0, 0.58);
+  background: var(--hud-surface);
+  border: 1px solid var(--hud-border);
+  border-top: 2px solid var(--hud-gold);
+  padding: 24px 26px;
+  clip-path: polygon(
+    0 0,
+    calc(100% - 16px) 0,
+    100% 16px,
+    100% 100%,
+    16px 100%,
+    0 calc(100% - 16px)
+  );
   display: flex;
   flex-direction: column;
   gap: 18px;
-  
+  flex: 1;
 }
 
 .home-panel-heading {
   margin: 0;
-  font-family: 'Chakra Petch', 'Be Vietnam Pro', sans-serif;
+  font-family: var(--font-display);
   font-size: 22px;
   font-weight: 700;
-  color: var(--text-primary);
+  letter-spacing: 0.01em;
+  color: var(--hud-text);
 }
 
 .home-panel-desc {
   margin: 6px 0 0;
-  font-size: 14px;
-  color: var(--text-secondary);
+  font-size: 13.5px;
+  color: var(--hud-text-muted);
   line-height: 1.5;
 }
 
@@ -118,7 +217,6 @@
   display: flex;
   flex-direction: column;
   gap: 14px;
-  
 }
 
 .home-field {
@@ -128,30 +226,32 @@
 }
 
 .home-field label {
-  font-size: 13px;
-  font-weight: 600;
-  color: var(--text-secondary);
+  font-size: 12.5px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--hud-text-muted);
 }
 
 .home-input {
   width: 100%;
-  padding: 11px 14px;
-  border-radius: 10px;
-  border: 1px solid rgba(148, 163, 184, 0.34);
-  background: var(--bg-canvas);
-  color: var(--text-primary);
-  font-size: 15px;
+  padding: 10px 13px;
+  border-radius: 2px;
+  border: 1px solid var(--hud-border);
+  background: var(--hud-input);
+  color: var(--hud-text);
+  font-size: 14.5px;
   font-family: inherit;
-  transition: border-color 0.16s ease;
+  transition: border-color 0.16s ease, background-color 0.16s ease;
 }
 
 .home-input::placeholder {
-  color: var(--text-muted);
+  color: var(--hud-text-dim);
   opacity: 1;
 }
 
 .home-input:focus {
-  border-color: var(--accent-gold);
+  border-color: var(--hud-gold);
 }
 
 .home-input:disabled {
@@ -171,21 +271,21 @@
 
 .home-team-dropdown {
   position: absolute;
-  top: calc(100% + 6px);
+  top: calc(100% + 4px);
   left: 0;
   right: 0;
   z-index: 30;
   margin: 0;
-  padding: 6px;
+  padding: 4px;
   list-style: none;
   max-height: 240px;
   overflow-y: auto;
-  border-radius: 12px;
-  border: 1px solid rgba(148, 163, 184, 0.34);
-  background: var(--bg-input);
+  border-radius: 2px;
+  border: 1px solid var(--hud-border-strong);
+  background: var(--hud-input);
   box-shadow: 0 16px 36px rgba(0, 0, 0, 0.72);
   scrollbar-width: thin;
-  scrollbar-color: #334155 var(--bg-input);
+  scrollbar-color: #334155 var(--hud-input);
 }
 
 .home-team-option {
@@ -193,14 +293,14 @@
   flex-direction: column;
   gap: 2px;
   padding: 9px 11px;
-  border-radius: 8px;
+  border-radius: 2px;
   cursor: pointer;
   transition: background-color 0.12s ease;
 }
 
 .home-team-option.is-active,
 .home-team-option:hover {
-  background: rgba(250, 204, 21, 0.14);
+  background: var(--hud-gold-tint);
 }
 
 .home-team-option.is-selected {
@@ -217,78 +317,29 @@
 .home-team-option-name {
   font-size: 14px;
   font-weight: 700;
-  color: var(--text-primary);
+  color: var(--hud-text);
 }
 
 .home-team-option-tag {
   font-size: 11px;
-  font-weight: 600;
-  color: var(--accent-gold-text);
-  background: rgba(250, 204, 21, 0.14);
-  border: 1px solid rgba(250, 204, 21, 0.32);
-  border-radius: 999px;
-  padding: 1px 7px;
+  font-weight: 700;
+  color: var(--hud-gold-text);
+  background: var(--hud-gold-tint);
+  border: 1px solid var(--hud-border-strong);
+  border-radius: 2px;
+  padding: 1px 6px;
   flex-shrink: 0;
 }
 
 .home-team-option-members {
   font-size: 12px;
-  color: var(--text-muted);
+  color: var(--hud-text-dim);
 }
 
 .home-team-option-status {
   padding: 10px 12px;
   font-size: 13px;
-  color: var(--text-secondary);
-}
-
-.home-password-section {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-}
-
-.home-discord-allow-box {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  padding: 12px;
-  border-radius: 10px;
-  border: 1px solid rgba(129, 140, 248, 0.28);
-  background: var(--bg-elevated);
-}
-
-.home-discord-allow-hint {
-  margin: 0;
-  font-size: 12.5px;
-  line-height: 1.45;
-  color: var(--text-secondary);
-}
-
-.home-discord-allow-grid {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 10px;
-}
-
-@media (max-width: 640px) {
-  .home-discord-allow-grid {
-    grid-template-columns: 1fr;
-  }
-}
-
-.home-discord-allow-field {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  font-size: 12px;
-  font-weight: 600;
-  color: var(--text-secondary);
-}
-
-.home-input-sm {
-  padding: 8px 10px;
-  font-size: 13px;
+  color: var(--hud-text-muted);
 }
 
 .home-password-wrap {
@@ -303,19 +354,19 @@
 
 .home-password-toggle {
   position: absolute;
-  right: 8px;
+  right: 6px;
   padding: 5px 10px;
-  border-radius: 7px;
-  border: 1px solid rgba(148, 163, 184, 0.28);
-  background: var(--bg-elevated);
-  color: var(--text-secondary);
+  border-radius: 2px;
+  border: 1px solid var(--hud-border);
+  background: var(--hud-surface-elevated);
+  color: var(--hud-text-muted);
   font-size: 12px;
-  font-weight: 600;
+  font-weight: 700;
 }
 
 .home-password-toggle:hover {
-  background: var(--bg-elevated-hover);
-  color: var(--text-primary);
+  border-color: var(--hud-gold);
+  color: var(--hud-text);
 }
 
 .home-switch-row {
@@ -324,15 +375,15 @@
   justify-content: space-between;
   gap: 12px;
   padding: 10px 12px;
-  border-radius: 10px;
-  border: 1px solid rgba(148, 163, 184, 0.24);
-  background: var(--bg-canvas);
+  border-radius: 2px;
+  border: 1px solid var(--hud-border);
+  background: var(--hud-input);
 }
 
 .home-switch-label {
   font-size: 13px;
   font-weight: 600;
-  color: var(--text-secondary);
+  color: var(--hud-text-muted);
 }
 
 .home-switch-btn {
@@ -340,24 +391,25 @@
   align-items: center;
   gap: 8px;
   padding: 4px 10px 4px 5px;
-  border-radius: 999px;
-  border: 1px solid rgba(148, 163, 184, 0.3);
-  background: var(--bg-elevated);
-  color: var(--text-secondary);
-  font-size: 12px;
+  border-radius: 2px;
+  border: 1px solid var(--hud-border);
+  background: var(--hud-surface-elevated);
+  color: var(--hud-text-muted);
+  font-size: 11.5px;
   font-weight: 700;
+  font-family: var(--font-mono);
 }
 
 .home-switch-btn.is-on {
-  border-color: rgba(34, 197, 94, 0.55);
-  background: rgba(21, 128, 61, 0.28);
+  border-color: rgba(34, 197, 94, 0.6);
+  background: rgba(21, 128, 61, 0.25);
   color: var(--status-success-soft);
 }
 
 .home-switch-track {
-  width: 34px;
-  height: 18px;
-  border-radius: 999px;
+  width: 32px;
+  height: 16px;
+  border-radius: 2px;
   background: #334155;
   position: relative;
   transition: background-color 0.16s ease;
@@ -371,9 +423,9 @@
   position: absolute;
   top: 2px;
   left: 2px;
-  width: 14px;
-  height: 14px;
-  border-radius: 999px;
+  width: 12px;
+  height: 12px;
+  border-radius: 1px;
   background: #ffffff;
   transition: transform 0.16s ease;
 }
@@ -390,21 +442,21 @@
 
 .home-feedback {
   padding: 10px 12px;
-  border-radius: 8px;
+  border-radius: 2px;
   font-size: 13px;
   font-weight: 600;
   line-height: 1.45;
 }
 
 .home-feedback.error {
-  background: rgba(185, 28, 28, 0.24);
-  border: 1px solid rgba(248, 113, 113, 0.5);
+  background: rgba(185, 28, 28, 0.22);
+  border: 1px solid rgba(248, 113, 113, 0.55);
   color: var(--status-danger-text);
 }
 
 .home-feedback.info {
-  background: rgba(21, 128, 61, 0.24);
-  border: 1px solid rgba(74, 222, 128, 0.45);
+  background: rgba(21, 128, 61, 0.22);
+  border: 1px solid rgba(74, 222, 128, 0.5);
   color: var(--status-success-soft);
 }
 
@@ -413,7 +465,6 @@
   align-items: center;
   gap: 10px;
   flex-wrap: wrap;
-  
 }
 
 .home-primary-btn {
@@ -423,21 +474,29 @@
   justify-content: center;
   gap: 8px;
   padding: 12px 20px;
-  border-radius: 10px;
-  border: 1px solid #3b82f6;
-  background: #1d4ed8;
-  color: #ffffff;
-  font-size: 15px;
+  border-radius: 0;
+  border: none;
+  background: var(--hud-gold);
+  color: #090b10;
+  font-family: var(--font-display);
+  font-size: 14.5px;
   font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  clip-path: polygon(0 0, calc(100% - 10px) 0, 100% 10px, 100% 100%, 0 100%);
   cursor: pointer;
 }
 
+:root[data-theme="light"] .home-primary-btn {
+  color: #ffffff;
+}
+
 .home-primary-btn:hover:not(:disabled) {
-  background: #1e40af;
+  background: var(--hud-gold-hover);
 }
 
 .home-primary-btn:disabled {
-  opacity: 0.5;
+  opacity: 0.45;
   cursor: not-allowed;
 }
 
@@ -447,26 +506,26 @@
   justify-content: center;
   gap: 6px;
   padding: 11px 16px;
-  border-radius: 10px;
-  border: 1px solid rgba(148, 163, 184, 0.32);
-  background: var(--bg-elevated);
-  color: var(--text-secondary);
-  font-size: 14px;
+  border-radius: 2px;
+  border: 1px solid var(--hud-border);
+  background: var(--hud-surface-elevated);
+  color: var(--hud-text);
+  font-size: 13.5px;
   font-weight: 600;
   text-decoration: none;
 }
 
 .home-secondary-btn:hover {
-  background: var(--bg-elevated-hover);
-  color: var(--text-primary);
+  border-color: var(--hud-gold);
+  color: var(--hud-gold-text);
   text-decoration: none;
 }
 
-/* Generated Room Links List (Flattened via dividers — no nested cards) */
+/* Generated Room Links List */
 .home-links-list {
   display: flex;
   flex-direction: column;
-  border-top: 1px solid rgba(148, 163, 184, 0.2);
+  border-top: 1px solid var(--hud-border);
 }
 
 .home-link-item {
@@ -475,17 +534,17 @@
   align-items: center;
   gap: 12px;
   padding: 12px 0;
-  border-bottom: 1px solid rgba(148, 163, 184, 0.16);
+  border-bottom: 1px solid var(--hud-border);
 }
 
 .home-link-role {
   font-size: 13px;
   font-weight: 700;
-  color: var(--text-primary);
+  color: var(--hud-text);
 }
 
 .home-link-url {
-  font-family: 'JetBrains Mono', ui-monospace, monospace;
+  font-family: var(--font-mono);
   font-size: 12px;
   color: var(--status-info-bright);
   white-space: nowrap;
@@ -495,8 +554,8 @@
 
 .home-copy-btn {
   padding: 6px 12px;
-  border-radius: 8px;
-  font-size: 13px;
+  border-radius: 2px;
+  font-size: 12.5px;
   font-weight: 700;
   background: #15803d;
   border: 1px solid #22c55e;
@@ -508,21 +567,22 @@
   background: #166534;
 }
 
-/* Right Column: Open Community Tools */
-.home-left-col,
-.home-tools-col {
+/* Right Column: Unified Astral Broadcast Tools Module */
+.home-tools-panel {
+  background: var(--hud-surface);
+  border: 1px solid var(--hud-border);
+  border-top: 2px solid var(--hud-gold);
+  clip-path: polygon(
+    0 0,
+    calc(100% - 16px) 0,
+    100% 16px,
+    100% 100%,
+    16px 100%,
+    0 calc(100% - 16px)
+  );
   display: flex;
   flex-direction: column;
-  gap: 12px;
-  height: 100%;
-}
-
-.home-tools-heading {
-  margin: 0 0 2px;
-  font-family: 'Chakra Petch', 'Be Vietnam Pro', sans-serif;
-  font-size: 18px;
-  font-weight: 700;
-  color: var(--text-secondary);
+  flex: 1;
 }
 
 .home-tool-link {
@@ -530,23 +590,23 @@
   align-items: center;
   justify-content: space-between;
   gap: 16px;
-  padding: 18px 20px;
-  border-radius: 14px;
-  background: var(--bg-surface);
-  border: 1px solid rgba(148, 163, 184, 0.22);
-  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.45);
-  color: var(--text-primary);
+  padding: 20px 22px;
+  border-bottom: 1px solid var(--hud-border);
+  color: var(--hud-text);
   text-decoration: none;
-  transition: transform 0.16s ease, border-color 0.16s ease, background-color 0.16s ease;
+  transition: background-color 0.16s ease, padding-left 0.16s ease;
   flex: 1;
 }
 
+.home-tool-link:last-child {
+  border-bottom: none;
+}
+
 .home-tool-link:hover {
-  transform: translateY(-2px);
-  border-color: var(--accent-gold);
-  background: var(--bg-elevated);
+  background: var(--hud-gold-tint);
+  padding-left: 26px;
   text-decoration: none;
-  color: var(--text-primary);
+  color: var(--hud-text);
 }
 
 .home-tool-body {
@@ -557,43 +617,59 @@
 }
 
 .home-tool-name {
-  font-family: 'Chakra Petch', 'Be Vietnam Pro', sans-serif;
-  font-size: 18px;
+  font-family: var(--font-display);
+  font-size: 17.5px;
   font-weight: 700;
-  color: var(--text-primary);
+  letter-spacing: 0.01em;
+  color: var(--hud-text);
+}
+
+.home-tool-link:hover .home-tool-name {
+  color: var(--hud-gold-text);
 }
 
 .home-tool-desc {
   font-size: 13px;
   line-height: 1.45;
-  color: var(--text-secondary);
+  color: var(--hud-text-muted);
 }
 
 .home-tool-arrow {
-  width: 34px;
-  height: 34px;
-  border-radius: 999px;
-  background: var(--bg-elevated);
-  color: var(--accent-gold-text);
+  width: 32px;
+  height: 32px;
+  border: 1px solid var(--hud-border);
+  background: var(--hud-input);
+  color: var(--hud-gold-text);
   display: inline-flex;
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
+  transition: border-color 0.16s ease, background-color 0.16s ease;
+}
+
+.home-tool-link:hover .home-tool-arrow {
+  border-color: var(--hud-gold);
+  background: var(--hud-gold);
+  color: #090b10;
+}
+
+:root[data-theme="light"] .home-tool-link:hover .home-tool-arrow {
+  color: #ffffff;
 }
 
 .home-footer {
   width: 100%;
-  max-width: 1120px;
-  margin: 28px auto 0;
+  max-width: 1140px;
+  margin: 26px auto 0;
   padding-top: 14px;
-  border-top: 1px solid rgba(148, 163, 184, 0.16);
+  border-top: 1px solid var(--hud-border);
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
   flex-wrap: wrap;
-  font-size: 13px;
-  color: var(--text-muted);
+  font-size: 12.5px;
+  color: var(--hud-text-dim);
 }
 
 @media (max-width: 880px) {
@@ -609,6 +685,10 @@
 
   .home-room-panel {
     padding: 20px 18px;
+  }
+
+  .home-tool-link {
+    padding: 16px 18px;
   }
 
   .home-team-inputs {

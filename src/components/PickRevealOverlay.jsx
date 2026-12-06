@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { useLanguage } from "../context/LanguageContext";
 
 function measureSpotlightRect() {
   const mediaEl = document.querySelector(".staged-spotlight-media");
@@ -34,6 +35,7 @@ export default function PickRevealOverlay({
   resolveAssetUrl,
   isHydrated = true,
 }) {
+  const { t } = useLanguage();
   const [animState, setAnimState] = useState(null);
   const cardRef = useRef(null);
   const prevDraftLenRef = useRef(isHydrated ? draft.length : null);
@@ -173,7 +175,7 @@ export default function PickRevealOverlay({
       </div>
       <div className="pick-reveal-meta">
         <span className="pick-reveal-badge">
-          {teamLabel} · {isBan ? "CẤM (BAN)" : "CHỌN (PICK)"}
+          {teamLabel} · {isBan ? t("draft.revealBan") : t("draft.revealPick")}
         </span>
         <strong className="pick-reveal-name">{char.characterName}</strong>
       </div>

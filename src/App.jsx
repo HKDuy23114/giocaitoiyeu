@@ -1,6 +1,7 @@
 import { lazy, Suspense } from "react";
 import { BrowserRouter, Link, Route, Routes } from "react-router-dom";
 import { DiscordAuthProvider } from "./context/DiscordAuthContext";
+import { LanguageProvider, useLanguage } from "./context/LanguageContext";
 import { ThemeProvider } from "./context/ThemeContext";
 import HomePage from "./pages/HomePage";
 
@@ -12,6 +13,7 @@ const HistoryPage = lazy(() => import("./pages/HistoryPage"));
 const DiscordCallbackPage = lazy(() => import("./pages/DiscordCallbackPage"));
 
 function RouteFallback() {
+  const { t } = useLanguage();
   return (
     <div
       style={{
@@ -23,12 +25,13 @@ function RouteFallback() {
         fontSize: "15px",
       }}
     >
-      Đang tải giao diện...
+      {t("common.loadingUi")}
     </div>
   );
 }
 
 function NotFoundPage() {
+  const { t } = useLanguage();
   return (
     <div
       style={{
@@ -43,10 +46,10 @@ function NotFoundPage() {
       }}
     >
       <h1 style={{ margin: 0, fontFamily: "'Chakra Petch', sans-serif", fontSize: "28px" }}>
-        Không tìm thấy trang này
+        {t("common.notFoundTitle")}
       </h1>
       <p style={{ margin: 0, color: "var(--text-secondary)", maxWidth: "46ch" }}>
-        Đường dẫn bạn vừa mở không tồn tại trong hệ thống HSR Draft Tool — Giỏ Cải Tôi Yêu.
+        {t("common.notFoundDesc")}
       </p>
       <Link
         to="/"
@@ -59,7 +62,7 @@ function NotFoundPage() {
           textDecoration: "none",
         }}
       >
-        Quay về Trang chủ
+        {t("common.backHome")}
       </Link>
     </div>
   );
@@ -67,23 +70,25 @@ function NotFoundPage() {
 
 export default function App() {
   return (
-    <ThemeProvider>
-      <DiscordAuthProvider>
-        <BrowserRouter>
-          <Suspense fallback={<RouteFallback />}>
-            <Routes>
-              <Route path="/" element={<HomePage />} />
-              <Route path="/draft" element={<DraftPage />} />
-              <Route path="/rooms" element={<RoomsPage />} />
-              <Route path="/history" element={<HistoryPage />} />
-              <Route path="/calculator" element={<DraftCalculator />} />
-              <Route path="/data" element={<DataPage />} />
-              <Route path="/auth/discord/callback" element={<DiscordCallbackPage />} />
-              <Route path="*" element={<NotFoundPage />} />
-            </Routes>
-          </Suspense>
-        </BrowserRouter>
-      </DiscordAuthProvider>
-    </ThemeProvider>
+    <LanguageProvider>
+      <ThemeProvider>
+        <DiscordAuthProvider>
+          <BrowserRouter>
+            <Suspense fallback={<RouteFallback />}>
+              <Routes>
+                <Route path="/" element={<HomePage />} />
+                <Route path="/draft" element={<DraftPage />} />
+                <Route path="/rooms" element={<RoomsPage />} />
+                <Route path="/history" element={<HistoryPage />} />
+                <Route path="/calculator" element={<DraftCalculator />} />
+                <Route path="/data" element={<DataPage />} />
+                <Route path="/auth/discord/callback" element={<DiscordCallbackPage />} />
+                <Route path="*" element={<NotFoundPage />} />
+              </Routes>
+            </Suspense>
+          </BrowserRouter>
+        </DiscordAuthProvider>
+      </ThemeProvider>
+    </LanguageProvider>
   );
 }

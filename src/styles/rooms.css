@@ -19,7 +19,7 @@
   padding: 12px 18px;
   background: var(--bg-surface);
   border: 1px solid var(--border-subtle);
-  border-radius: 12px;
+  border-radius: 2px;
   box-shadow: var(--shadow-card);
   flex-wrap: wrap;
 }
@@ -41,7 +41,7 @@
 
 .rooms-count-pill {
   padding: 3px 10px;
-  border-radius: 999px;
+  border-radius: 2px;
   background: rgba(59, 130, 246, 0.16);
   border: 1px solid rgba(96, 165, 250, 0.4);
   color: var(--status-info-text);
@@ -62,7 +62,7 @@
   align-items: center;
   gap: 6px;
   padding: 7px 12px;
-  border-radius: 8px;
+  border-radius: 2px;
   background: var(--bg-elevated);
   border: 1px solid var(--border-subtle);
   color: var(--text-secondary);
@@ -78,13 +78,13 @@
 }
 
 .rooms-nav-btn.primary {
-  background: #1d4ed8;
-  border-color: #3b82f6;
-  color: #ffffff;
+  background: var(--accent-gold);
+  border-color: var(--accent-gold);
+  color: #090b10;
 }
 
 .rooms-nav-btn.primary:hover {
-  background: #1e40af;
+  background: var(--btn-amber-hover); color: #ffffff;
 }
 
 .rooms-toolbar {
@@ -99,7 +99,7 @@
   flex: 1 1 280px;
   max-width: 420px;
   padding: 10px 14px;
-  border-radius: 10px;
+  border-radius: 2px;
   border: 1px solid var(--border-strong);
   background: var(--bg-surface);
   color: var(--text-primary);
@@ -125,7 +125,7 @@
 
 .rooms-filter-btn {
   padding: 7px 14px;
-  border-radius: 999px;
+  border-radius: 2px;
   font-size: 13px;
   font-weight: 600;
   background: var(--bg-elevated);
@@ -139,15 +139,15 @@
 }
 
 .rooms-filter-btn.active {
-  background: #1d4ed8;
-  border-color: #60a5fa;
-  color: #ffffff;
+  background: var(--accent-gold);
+  border-color: var(--accent-gold);
+  color: #090b10;
 }
 
 .rooms-list-surface {
   background: var(--bg-surface);
   border: 1px solid var(--border-subtle);
-  border-radius: 14px;
+  border-radius: 2px;
   box-shadow: 0 14px 36px rgba(0, 0, 0, 0.45);
   overflow: hidden;
 }
@@ -233,7 +233,7 @@
   align-items: center;
   gap: 5px;
   padding: 2px 9px;
-  border-radius: 999px;
+  border-radius: 2px;
   font-size: 12px;
   font-weight: 600;
   border: 1px solid rgba(148, 163, 184, 0.24);
@@ -278,7 +278,7 @@
 .rooms-creator-avatar {
   width: 16px;
   height: 16px;
-  border-radius: 999px;
+  border-radius: 2px;
   object-fit: cover;
   flex-shrink: 0;
 }
@@ -294,7 +294,7 @@
   display: inline-flex;
   align-items: center;
   padding: 4px 10px;
-  border-radius: 8px;
+  border-radius: 2px;
   font-size: 12px;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
@@ -334,7 +334,7 @@
 
 .rooms-action-btn {
   padding: 8px 14px;
-  border-radius: 8px;
+  border-radius: 2px;
   font-size: 13px;
   font-weight: 700;
   border: 1px solid rgba(148, 163, 184, 0.28);
@@ -353,13 +353,13 @@
 }
 
 .rooms-action-btn.primary {
-  background: #1d4ed8;
-  border-color: #3b82f6;
-  color: #ffffff;
+  background: var(--accent-gold);
+  border-color: var(--accent-gold);
+  color: #090b10;
 }
 
 .rooms-action-btn.primary:hover {
-  background: #1e40af;
+  background: var(--btn-amber-hover); color: #ffffff;
 }
 
 .rooms-action-btn.danger {
@@ -432,7 +432,7 @@
   max-width: 460px;
   background: var(--bg-surface);
   border: 1px solid rgba(148, 163, 184, 0.28);
-  border-radius: 14px;
+  border-radius: 2px;
   padding: 22px 24px;
   box-shadow: 0 24px 48px rgba(0, 0, 0, 0.65);
   display: flex;
@@ -471,7 +471,7 @@
 
 .rooms-role-option {
   padding: 10px 12px;
-  border-radius: 10px;
+  border-radius: 2px;
   border: 1px solid rgba(148, 163, 184, 0.24);
   background: var(--bg-elevated);
   color: var(--text-secondary);
@@ -497,7 +497,7 @@
 
 .rooms-modal-error {
   padding: 9px 12px;
-  border-radius: 8px;
+  border-radius: 2px;
   background: rgba(185, 28, 28, 0.24);
   border: 1px solid rgba(248, 113, 113, 0.5);
   color: var(--status-danger-text);
@@ -530,4 +530,34 @@
   .rooms-role-grid {
     grid-template-columns: 1fr;
   }
+}
+
+/* ===== ASTRAL BROADCAST (STYLE 1) OVERRIDES ===== */
+.rooms-topbar,
+.rooms-list-surface,
+.rooms-modal-box {
+  border-top: 2px solid var(--accent-gold);
+}
+.rooms-title {
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+}
+.rooms-nav-btn.primary,
+.rooms-action-btn.primary {
+  background: var(--accent-gold);
+  border-color: var(--accent-gold);
+  color: #090b10;
+  font-family: var(--font-display);
+  letter-spacing: 0.03em;
+  clip-path: polygon(0 0, calc(100% - 8px) 0, 100% 8px, 100% 100%, 0 100%);
+}
+.rooms-nav-btn.primary:hover,
+.rooms-action-btn.primary:hover {
+  background: #e5c372;
+  color: #090b10;
+}
+:root[data-theme="light"] .rooms-nav-btn.primary,
+:root[data-theme="light"] .rooms-action-btn.primary,
+:root[data-theme="light"] .rooms-filter-btn.active {
+  color: #ffffff;
 }

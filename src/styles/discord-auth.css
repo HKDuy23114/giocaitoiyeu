@@ -9,26 +9,26 @@
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  padding: 8px 14px;
-  border-radius: 9px;
+  padding: 7px 13px;
+  border-radius: 2px;
   border: 1px solid rgba(129, 140, 248, 0.55);
-  background: rgba(88, 101, 242, 0.24);
+  background: rgba(88, 101, 242, 0.22);
   color: var(--text-primary);
   font-size: 13px;
   font-weight: 700;
   cursor: pointer;
-  transition: background-color 0.16s ease, border-color 0.16s ease, transform 0.14s ease;
+  transition: background-color 0.16s ease, border-color 0.16s ease;
   white-space: nowrap;
 }
 
 .discord-login-btn:hover {
-  background: rgba(88, 101, 242, 0.42);
+  background: rgba(88, 101, 242, 0.38);
   border-color: rgba(165, 180, 252, 0.85);
 }
 
 .discord-login-btn:focus-visible,
 .discord-logout-btn:focus-visible {
-  outline: 2px solid #93c5fd;
+  outline: 2px solid var(--accent-gold);
   outline-offset: 2px;
 }
 
@@ -41,19 +41,19 @@
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  padding: 4px 10px 4px 5px;
-  border-radius: 999px;
-  border: 1px solid rgba(129, 140, 248, 0.45);
+  padding: 3px 8px 3px 4px;
+  border-radius: 2px;
+  border: 1px solid var(--border-subtle);
   background: var(--bg-elevated);
   color: var(--text-primary);
 }
 
 .discord-user-avatar {
-  width: 26px;
-  height: 26px;
-  border-radius: 999px;
+  width: 24px;
+  height: 24px;
+  border-radius: 2px;
   object-fit: cover;
-  border: 1px solid rgba(165, 180, 252, 0.6);
+  border: 1px solid var(--accent-gold-border);
   flex-shrink: 0;
 }
 
@@ -75,6 +75,7 @@
 }
 
 .discord-user-id {
+  font-family: var(--font-mono);
   font-size: 10.5px;
   color: var(--text-secondary);
   font-variant-numeric: tabular-nums;
@@ -83,19 +84,19 @@
 .discord-logout-btn {
   margin-left: 2px;
   padding: 4px 8px;
-  border-radius: 999px;
-  border: 1px solid rgba(148, 163, 184, 0.35);
-  background: var(--bg-surface);
+  border-radius: 2px;
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-input);
   color: var(--text-secondary);
   font-size: 11px;
-  font-weight: 600;
+  font-weight: 700;
   cursor: pointer;
   transition: background-color 0.15s ease, border-color 0.15s ease;
 }
 
 .discord-logout-btn:hover {
-  background: rgba(239, 68, 68, 0.25);
-  border-color: rgba(248, 113, 113, 0.6);
+  background: rgba(190, 18, 60, 0.25);
+  border-color: rgba(244, 63, 94, 0.65);
   color: var(--status-danger-soft);
 }
 
@@ -105,7 +106,7 @@
   background: rgba(127, 29, 29, 0.72);
   border: 1px solid rgba(248, 113, 113, 0.45);
   padding: 6px 10px;
-  border-radius: 8px;
+  border-radius: 2px;
   max-width: 320px;
   text-align: left;
 }

@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { useDiscordAuth } from "../context/useDiscordAuth";
+import { useLanguage } from "../context/LanguageContext";
 import { completeDiscordCallback } from "../utils/discordAuth";
 
 // Deduplicate callback execution across React StrictMode double-mounts in dev
@@ -20,6 +21,7 @@ function runCallbackOnce(hash, search) {
 export default function DiscordCallbackPage() {
   const navigate = useNavigate();
   const { setUser } = useDiscordAuth();
+  const { t } = useLanguage();
   const [error, setError] = useState("");
 
   useEffect(() => {
@@ -42,13 +44,13 @@ export default function DiscordCallbackPage() {
           window.history.replaceState(null, "", window.location.pathname);
         }
         if (!active) return;
-        setError(err?.message || "Không thể hoàn tất đăng nhập Discord.");
+        setError(err?.message || t("common.discordAuthErrorFallback"));
       });
 
     return () => {
       active = false;
     };
-  }, [navigate, setUser]);
+  }, [navigate, setUser, t]);
 
   return (
     <div
@@ -67,7 +69,7 @@ export default function DiscordCallbackPage() {
       {error ? (
         <>
           <h1 style={{ margin: 0, fontFamily: "'Chakra Petch', sans-serif", fontSize: "24px" }}>
-            Đăng nhập Discord thất bại
+            {t("common.discordAuthFailed")}
           </h1>
           <p style={{ margin: 0, color: "#fecaca", maxWidth: "48ch" }}>{error}</p>
           <Link
@@ -81,12 +83,12 @@ export default function DiscordCallbackPage() {
               textDecoration: "none",
             }}
           >
-            Quay về Trang chủ
+            {t("common.backHome")}
           </Link>
         </>
       ) : (
         <p style={{ margin: 0, color: "#cbd5e1", fontSize: "15px" }}>
-          Đang xác thực tài khoản Discord...
+          {t("common.discordAuthLoading")}
         </p>
       )}
     </div>

@@ -1,26 +1,26 @@
 :root,
 :root[data-theme="dark"] {
-  --bg-canvas: #182132;
-  --bg-surface: #212d42;
-  --bg-elevated: #2b3a55;
-  --bg-elevated-hover: #354767;
-  --bg-input: #141c2b;
-  --bg-overlay: rgba(15, 23, 42, 0.72);
-  --border-subtle: rgba(148, 163, 184, 0.28);
-  --border-strong: rgba(148, 163, 184, 0.48);
+  --bg-canvas: #090b10;
+  --bg-surface: #0e111a;
+  --bg-elevated: #151a27;
+  --bg-elevated-hover: #1d2436;
+  --bg-input: #07090e;
+  --bg-overlay: rgba(6, 8, 13, 0.8);
+  --border-subtle: rgba(148, 163, 184, 0.22);
+  --border-strong: rgba(216, 178, 92, 0.52);
   --text-primary: #f8fafc;
   --text-secondary: #cbd5e1;
   --text-muted: #94a3b8;
   --link-color: #93c5fd;
   --link-hover: #bfdbfe;
-  --shadow-card: 0 8px 24px rgba(10, 15, 28, 0.35);
-  --shadow-elevated: 0 12px 32px rgba(10, 15, 28, 0.45);
-  --accent-gold: #facc15;
-  --accent-gold-text: #fef08a;
+  --shadow-card: 0 10px 26px rgba(0, 0, 0, 0.48);
+  --shadow-elevated: 0 14px 36px rgba(0, 0, 0, 0.62);
+  --accent-gold: #d8b25c;
+  --accent-gold-text: #f3d796;
   --accent-amber-text: #fde68a;
   --accent-amber-soft: #fef3c7;
-  --accent-gold-bg: rgba(250, 204, 21, 0.16);
-  --accent-gold-border: rgba(250, 204, 21, 0.45);
+  --accent-gold-bg: rgba(216, 178, 92, 0.14);
+  --accent-gold-border: rgba(216, 178, 92, 0.48);
   --status-info-text: #bfdbfe;
   --status-info-bright: #93c5fd;
   --status-success-text: #bbf7d0;
@@ -28,31 +28,31 @@
   --status-danger-text: #fecaca;
   --status-danger-soft: #fee2e2;
   --team1-bg: #1d4ed8;
-  --team1-tint: rgba(59, 130, 246, 0.2);
-  --team1-border: #3b82f6;
-  --team1-text: #bfdbfe;
-  --team2-bg: #b91c1c;
-  --team2-tint: rgba(239, 68, 68, 0.2);
-  --team2-border: #ef4444;
-  --team2-text: #fecaca;
-  --rarity-5: #d4a017;
+  --team1-tint: rgba(56, 189, 248, 0.16);
+  --team1-border: #38bdf8;
+  --team1-text: #bae6fd;
+  --team2-bg: #be123c;
+  --team2-tint: rgba(244, 63, 94, 0.16);
+  --team2-border: #f43f5e;
+  --team2-text: #fecdd3;
+  --rarity-5: #d8b25c;
   --rarity-4: #7c3aed;
   --btn-success: #15803d;
   --btn-success-hover: #166534;
-  --btn-danger: #b91c1c;
-  --btn-danger-hover: #991b1b;
+  --btn-danger: #be123c;
+  --btn-danger-hover: #9f1239;
   --btn-violet: #6d28d9;
   --btn-violet-hover: #5b21b6;
-  --btn-amber: #b45309;
-  --btn-amber-hover: #92400e;
-  --scrollbar-track: #141c2b;
-  --scrollbar-thumb: #475569;
-  --scrollbar-thumb-hover: #64748b;
+  --btn-amber: #b47b17;
+  --btn-amber-hover: #92620f;
+  --scrollbar-track: #07090e;
+  --scrollbar-thumb: #2b3242;
+  --scrollbar-thumb-hover: #475569;
   --home-bg-overlay: linear-gradient(
     180deg,
-    rgba(24, 33, 50, 0.55) 0%,
-    rgba(24, 33, 50, 0.72) 60%,
-    #182132 100%
+    rgba(9, 11, 16, 0.68) 0%,
+    rgba(9, 11, 16, 0.84) 55%,
+    #090b10 100%
   );
   --font-sans: 'Be Vietnam Pro', system-ui, -apple-system, 'Segoe UI', sans-serif;
   --font-display: 'Chakra Petch', 'Be Vietnam Pro', sans-serif;
@@ -174,7 +174,7 @@ a:hover {
 }
 
 button {
-  border-radius: 8px;
+  border-radius: 2px;
   border: 1px solid transparent;
   padding: 0.55em 1em;
   font-size: 0.95rem;
@@ -199,18 +199,18 @@ a:focus-visible {
   align-items: center;
   gap: 6px;
   padding: 7px 12px;
-  border-radius: 8px;
+  border-radius: 2px;
   background: var(--bg-elevated);
   border: 1px solid var(--border-subtle);
   color: var(--text-primary);
   font-size: 13px;
-  font-weight: 600;
+  font-weight: 700;
   white-space: nowrap;
 }
 
 .theme-toggle-btn:hover {
   background: var(--bg-elevated-hover);
-  border-color: var(--border-strong);
+  border-color: var(--accent-gold);
 }
 
 .theme-toggle-btn.compact {

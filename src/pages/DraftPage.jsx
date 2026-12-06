@@ -7,8 +7,10 @@ import PickRevealOverlay from "../components/PickRevealOverlay";
 import LineupStage from "../components/LineupStage";
 import HsrFilterIcons from "../components/HsrFilterIcons";
 import DiscordLoginButton from "../components/DiscordLoginButton";
+import LanguageToggleButton from "../components/LanguageToggleButton";
 import ThemeToggleButton from "../components/ThemeToggleButton";
 import { useDiscordAuth } from "../context/useDiscordAuth";
+import { useLanguage } from "../context/LanguageContext";
 import {
   isDiscordUserAllowedInRoom,
   isOfficialHostDiscord,
@@ -245,6 +247,7 @@ const TeamClockPair = memo(function TeamClockPair({ timerData, teamKey }) {
     };
   }, [shouldTick, timerData?.turnStartedAt]);
 
+  const { t } = useLanguage();
   const { reserve, penalty, isTicking } = computeLiveTeamClock(
     timerData,
     teamKey,
@@ -252,13 +255,13 @@ const TeamClockPair = memo(function TeamClockPair({ timerData, teamKey }) {
   );
 
   return (
-    <div className="team-times" aria-label={`Đồng hồ ${teamKey === "team1" ? "Đội 1" : "Đội 2"}`}>
+    <div className="team-times" aria-label={t("draft.teamClockAria", { team: teamKey === "team1" ? t("common.team1Default") : t("common.team2Default") })}>
       <div className={`time-box ${isTicking ? "is-ticking" : ""}`}>
-        <div className="label">Dự trữ</div>
+        <div className="label">{t("draft.reserveLabel")}</div>
         <div className="value">{formatClock(reserve)}</div>
       </div>
       <div className={`time-box ${penalty > 0 ? "has-penalty" : ""}`}>
-        <div className="label">Quá giờ</div>
+        <div className="label">{t("draft.overtimeLabel")}</div>
         <div className="value">{formatClock(penalty)}</div>
       </div>
     </div>
@@ -274,6 +277,7 @@ const CharacterTile = memo(function CharacterTile({
   isBanTurn,
   onSelect,
 }) {
+  const { t } = useLanguage();
   const rarity = Number(character.rarity) === 5 ? 5 : 4;
   const disabled = isPicked || isBanned || !canPick;
 
@@ -293,9 +297,9 @@ const CharacterTile = memo(function CharacterTile({
         loading="lazy"
       />
       {isBanned ? (
-        <span className="tile-status-tag">ĐÃ CẤM</span>
+        <span className="tile-status-tag">{t("draft.tileBanned")}</span>
       ) : isPicked ? (
-        <span className="tile-status-tag picked">ĐÃ CHỌN</span>
+        <span className="tile-status-tag picked">{t("draft.tilePicked")}</span>
       ) : null}
       <span className="tile-name">{character.characterName}</span>
     </button>
@@ -305,6 +309,7 @@ const CharacterTile = memo(function CharacterTile({
 export default function DraftPage() {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
+  const { t } = useLanguage();
 
   const roomID = (searchParams.get("room") || "").trim();
   const rawRole = (searchParams.get("role") || "").trim().toLowerCase();
@@ -331,11 +336,11 @@ export default function DraftPage() {
   const team1 =
     (team1Param && team1Param !== "null" ? team1Param : "") ||
     roomTeamNames.team1 ||
-    "Đội 1";
+    t("common.team1Default");
   const team2 =
     (team2Param && team2Param !== "null" ? team2Param : "") ||
     roomTeamNames.team2 ||
-    "Đội 2";
+    t("common.team2Default");
 
   const [banMode, setBanMode] = useState("global");
   const [bossPick, setBossPick] = useState([]);
@@ -493,9 +498,9 @@ export default function DraftPage() {
   // Dynamic page title for Caster / Browser tabs
   useEffect(() => {
     document.title = roomID
-      ? `${team1} vs ${team2} — Draft | Giỏ Cải Tôi Yêu`
-      : "Phòng Draft — Giỏ Cải Tôi Yêu";
-  }, [team1, team2, roomID]);
+      ? t("draft.docTitleMatch", { t1: team1, t2: team2 })
+      : t("draft.docTitleDefault");
+  }, [team1, team2, roomID, t]);
 
   // Load Google Sheets balance data with localStorage SWR cache, 4.5s timeout & local JSON fallback
   const loadBalanceData = useCallback((signal) => {
@@ -1531,17 +1536,16 @@ export default function DraftPage() {
           className="lc-box compact-modal"
           style={{ margin: "80px auto", textAlign: "center", alignItems: "center" }}
         >
-          <h3>Chưa có mã phòng thi đấu</h3>
+          <h3>{t("draft.missingRoomTitle")}</h3>
           <p className="modal-desc">
-            Đường dẫn hiện tại thiếu tham số phòng (<code>?room=...</code>). Vui lòng mở
-            đúng đường dẫn do Trọng tài gửi hoặc quay về Trang chủ để tạo phòng mới.
+            {t("draft.missingRoomDesc")}
           </p>
           <div className="lc-buttons" style={{ justifyContent: "center", width: "100%" }}>
             <Link to="/rooms" className="custom-btn btn-undo" style={{ textDecoration: "none" }}>
-              Xem phòng đang có
+              {t("home.viewActiveRoomsBtn")}
             </Link>
             <Link to="/" className="custom-btn btn-setup-boss" style={{ textDecoration: "none" }}>
-              Về Trang chủ
+              {t("common.backHome")}
             </Link>
           </div>
         </div>
@@ -1579,7 +1583,7 @@ export default function DraftPage() {
         setRoomAuthError("");
         setRoomUnlockedVersion((v) => v + 1);
       } else {
-        setRoomAuthError("Mật khẩu phòng không đúng. Vui lòng kiểm tra lại.");
+        setRoomAuthError(t("draft.wrongPassword"));
       }
     };
 
@@ -1594,11 +1598,9 @@ export default function DraftPage() {
           className="lc-box compact-modal"
           style={{ margin: "80px auto", maxWidth: "460px", gap: "14px" }}
         >
-          <h3>Phòng có mật khẩu bảo vệ</h3>
+          <h3>{t("draft.passwordTitle")}</h3>
           <p className="modal-desc">
-            Phòng <strong>#{roomID.slice(-6)}</strong> ({team1} vs {team2}) yêu cầu mật khẩu
-            để truy cập với vai trò điều khiển. Nếu tài khoản Discord của bạn có trong trận,
-            hãy đăng nhập Discord để vào thẳng không cần mật khẩu.
+            {t("draft.passwordDesc", { id: roomID.slice(-6), t1: team1, t2: team2 })}
           </p>
           <div style={{ display: "flex", justifyContent: "flex-start", width: "100%" }}>
             <DiscordLoginButton compact />
@@ -1606,7 +1608,7 @@ export default function DraftPage() {
           <input
             type="password"
             className="search-input"
-            placeholder="Nhập mật khẩu phòng..."
+            placeholder={t("draft.passwordPlaceholder")}
             value={roomAuthInput}
             onChange={(e) => {
               setRoomAuthInput(e.target.value);
@@ -1621,10 +1623,10 @@ export default function DraftPage() {
           )}
           <div className="lc-buttons" style={{ justifyContent: "flex-end", width: "100%" }}>
             <Link to={spectatorUrl} className="custom-btn btn-undo" style={{ textDecoration: "none" }}>
-              Xem chế độ Khán giả
+              {t("draft.watchAsSpectator")}
             </Link>
             <button type="submit" className="custom-btn btn-setup-boss">
-              Mở khóa phòng
+              {t("draft.unlockRoom")}
             </button>
           </div>
         </form>
@@ -1634,12 +1636,12 @@ export default function DraftPage() {
 
   const roleLabel =
     role === "host"
-      ? "Trọng tài (Host)"
+      ? t("draft.roleHost")
       : role === "team1"
-      ? `Tuyển thủ · ${team1}`
+      ? t("draft.roleTeam1", { name: team1 })
       : role === "team2"
-      ? `Tuyển thủ · ${team2}`
-      : "Chế độ Xem / Stream";
+      ? t("draft.roleTeam2", { name: team2 })
+      : t("draft.roleSpectator");
 
   const activeTeamDisplayName = currentTurn === "team2" ? team2 : team1;
   const activeStagedPick =
@@ -1664,7 +1666,7 @@ export default function DraftPage() {
             />
             <div className="staged-slot-overlay" />
             <span className="staged-slot-tag">
-              {isBan ? "Đang cấm..." : "Đang chọn..."}
+              {isBan ? t("draft.selectingBan") : t("draft.selectingPick")}
             </span>
             <span className="staged-slot-name" title={activeStagedPick.characterName}>
               {activeStagedPick.characterName}
@@ -1702,7 +1704,7 @@ export default function DraftPage() {
           ) : (
             <select
               className="slot-tier-select"
-              aria-label={`Tinh Hồn của ${char.characterName}`}
+              aria-label={t("draft.eidolonAria", { name: char.characterName })}
               disabled={!editable}
               value={char.eidolon || "E0"}
               onClick={(e) => e.stopPropagation()}
@@ -1737,12 +1739,12 @@ export default function DraftPage() {
             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
               <path d="M15 18l-6-6 6-6" />
             </svg>
-            Trang chủ
+            {t("common.home")}
           </Link>
-          <h1 className="draft-title">Giỏ Cải Tôi Yêu</h1>
-          <span className="meta-pill mono">Phòng #{roomID.slice(-6)}</span>
+          <h1 className="draft-title">{t("common.brandName")}</h1>
+          <span className="meta-pill mono">{t("draft.roomPill", { id: roomID.slice(-6) })}</span>
           <span className="meta-pill">
-            {banMode === "team" ? "Cấm Theo Đội (2/đội)" : "Cấm Chung (2 tướng)"}
+            {banMode === "team" ? t("draft.banModeTeam") : t("draft.banModeGlobal")}
           </span>
         </div>
 
@@ -1759,30 +1761,34 @@ export default function DraftPage() {
           aria-live="polite"
         >
           {isLocked ? (
-            <span>Bàn Draft đang khóa chỉnh sửa</span>
+            <span>{t("draft.draftLockedPill")}</span>
           ) : timerData?.paused && !isDraftComplete ? (
             <span>
-              Đồng hồ đang tạm dừng · Lượt #{nextPickIndex + 1}/{DRAFT_ORDER.length}
+              {t("draft.timerPausedText", { turn: nextPickIndex + 1, total: DRAFT_ORDER.length })}
             </span>
           ) : isDraftComplete ? (
             <span>
               {matchResult.isFinalized
-                ? "Đã công bố kết quả trận đấu"
-                : `Hoàn tất ${DRAFT_ORDER.length} lượt Ban/Pick · Chờ chấm Cycle`}
+                ? t("draft.statusFinalized")
+                : t("draft.statusDraftDone", { total: DRAFT_ORDER.length })}
             </span>
           ) : (
             <>
               <span className="turn-step-tag">
-                Lượt {nextPickIndex + 1}/{DRAFT_ORDER.length}
+                {t("draft.turnBadge", { turn: nextPickIndex + 1, total: DRAFT_ORDER.length })}
               </span>
               <span>
-                {activeTeamDisplayName} đang {isCurrentTurnBan ? "CẤM (BAN)" : "CHỌN (PICK)"}
+                {t("draft.teamTurnAction", {
+                  team: activeTeamDisplayName,
+                  action: isCurrentTurnBan ? t("draft.actionBanUpper") : t("draft.actionPickUpper"),
+                })}
               </span>
             </>
           )}
         </div>
 
         <div className="topbar-actions">
+          <LanguageToggleButton compact />
           <ThemeToggleButton compact />
           <DiscordLoginButton compact />
           <span className={`meta-pill role-${role}`}>{roleLabel}</span>
@@ -1793,7 +1799,7 @@ export default function DraftPage() {
               className={`screen-switch-btn ${hostShowcaseMode ? "active" : ""}`}
               onClick={toggleHostShowcaseMode}
             >
-              {hostShowcaseMode ? "Xem bảng Ban/Pick" : "Xem đội hình 2 đội"}
+              {hostShowcaseMode ? t("draft.hostShowcaseToBanPick") : t("draft.hostShowcaseToLineup")}
             </button>
           )}
 
@@ -1803,7 +1809,7 @@ export default function DraftPage() {
               className={`screen-switch-btn ${!teamPeekBanPick ? "active" : ""}`}
               onClick={() => setTeamPeekBanPick((v) => !v)}
             >
-              {teamPeekBanPick ? "Về xếp đội hình" : "Xem lại Ban/Pick"}
+              {teamPeekBanPick ? t("draft.teamPeekToLineup") : t("draft.teamPeekToBanPick")}
             </button>
           )}
         </div>
@@ -1812,10 +1818,10 @@ export default function DraftPage() {
       {usingFallbackData && (
         <div className="data-notice-bar" role="status">
           <span>
-            Không kết nối được Google Sheets trực tuyến — đang hiển thị bảng điểm dự phòng cục bộ.
+            {t("common.sheetsFallbackNotice")}
           </span>
           <button type="button" onClick={loadBalanceData}>
-            Thử tải lại
+            {t("common.retryLoad")}
           </button>
         </div>
       )}
@@ -1864,22 +1870,22 @@ export default function DraftPage() {
                   onClick={toggleFinalizeResult}
                   title={
                     isOfficialBtc
-                      ? "BTC Chính thức — công bố và lưu vào Lịch sử giải đấu"
-                      : "Phòng tự tạo — chỉ hiện kết quả trong phòng, không lưu lên Lịch sử giải đấu"
+                      ? t("draft.officialMatchLabel")
+                      : t("draft.customRoomLabel")
                   }
                 >
                   {matchResult.isFinalized
-                    ? "Mở lại chỉnh sửa điểm"
+                    ? t("draft.reopenScoring")
                     : isOfficialBtc
-                    ? "Chốt & Công bố (Lưu Lịch sử Giải)"
-                    : "Chốt & Công bố Kết quả"}
+                    ? t("draft.finalizeOfficial")
+                    : t("draft.finalizeRoom")}
                 </button>
                 <button
                   type="button"
                   className="custom-btn btn-setup-boss"
                   onClick={() => setShowBossModal(true)}
                 >
-                  Chọn Boss ({bossPick.length}/2)
+                  {t("draft.selectBossBtn", { count: bossPick.length })}
                 </button>
                 <button
                   type="button"
@@ -1888,7 +1894,7 @@ export default function DraftPage() {
                   }`}
                   onClick={toggleLock}
                 >
-                  {isLocked ? "Mở khóa chỉnh sửa" : "Khóa bàn Draft"}
+                  {isLocked ? t("draft.unlockDraftBtn") : t("draft.lockDraftBtn")}
                 </button>
                 <button
                   type="button"
@@ -1896,7 +1902,7 @@ export default function DraftPage() {
                   onClick={undoPick}
                   disabled={draft.length === 0}
                 >
-                  Hoàn tác lượt
+                  {t("draft.undoTurnBtn")}
                 </button>
               </div>
               <div className="button-group">
@@ -1905,14 +1911,14 @@ export default function DraftPage() {
                   className="custom-btn btn-reset"
                   onClick={() => setConfirmDialog("reset")}
                 >
-                  Đặt lại phòng
+                  {t("draft.resetRoomBtn")}
                 </button>
                 <button
                   type="button"
                   className="custom-btn btn-close-room"
                   onClick={() => setConfirmDialog("close")}
                 >
-                  Đóng phòng
+                  {t("draft.closeRoomBtn")}
                 </button>
               </div>
             </div>
@@ -1928,7 +1934,7 @@ export default function DraftPage() {
             className={`team-col ${
               !isDraftComplete && currentTurn === "team1" ? "is-active-team-blue" : ""
             }`}
-            aria-label={`Đội hình ${team1}`}
+            aria-label={t("draft.teamLineupAria", { team: team1 })}
           >
             <div className="team-top-row">
               <div
@@ -1939,13 +1945,13 @@ export default function DraftPage() {
                 <span>{team1}</span>
                 {!isDraftComplete && currentTurn === "team1" && (
                   <span className="turn-live-pill">
-                    {isCurrentTurnBan ? "Đang Cấm" : "Đang Chọn"}
+                    {isCurrentTurnBan ? t("draft.actionBanLabel") : t("draft.actionPickLabel")}
                   </span>
                 )}
               </div>
 
               {banMode === "team" && (
-                <div className="team-ban-row" aria-label={`Tướng cấm của ${team1}`}>
+                <div className="team-ban-row" aria-label={t("draft.teamBansAria", { team: team1 })}>
                   {[0, 1].map((slot) => {
                     const c = (teamBans.team1 || [])[slot];
                     return (
@@ -1957,8 +1963,8 @@ export default function DraftPage() {
                         disabled={!isAdmin}
                         title={
                           c
-                            ? `${team1} cấm: ${c.characterName}`
-                            : `Ô cấm riêng #${slot + 1} của ${team1}`
+                            ? t("draft.teamBanTooltip", { team: team1, name: c.characterName })
+                            : t("draft.teamBanEmptyTooltip", { team: team1, slot: slot + 1 })
                         }
                       >
                         {c ? (
@@ -1967,7 +1973,7 @@ export default function DraftPage() {
                             <div className="ban-overlay">BAN</div>
                           </>
                         ) : (
-                          <div className="ban-placeholder">Cấm {slot + 1}</div>
+                          <div className="ban-placeholder">{t("draft.banPlaceholder", { slot: slot + 1 })}</div>
                         )}
                       </button>
                     );
@@ -1995,8 +2001,8 @@ export default function DraftPage() {
                       data-slot-index={s.index}
                       aria-label={
                         hasChar
-                          ? `Lượt #${s.index + 1}: ${draft[s.index].characterName}`
-                          : `Lượt #${s.index + 1} (${isBanSlot ? "Ban" : "Pick"})`
+                          ? t("draft.turnSlotFilled", { turn: s.index + 1, name: draft[s.index].characterName })
+                          : t("draft.turnSlotEmpty", { turn: s.index + 1, type: isBanSlot ? "Ban" : "Pick" })
                       }
                       className={`${s.cls} ${isBanSlot ? "is-ban-slot" : ""} ${
                         nextPickIndex === s.index ? "blink-slot" : ""
@@ -2013,7 +2019,7 @@ export default function DraftPage() {
           {/* CENTER STRIP: BOSSES, MATCH VERDICT, GLOBAL BANS */}
           <div className="top-center-row">
             <div className="boss-container">
-              <span className="cluster-heading">Boss thi đấu</span>
+              <span className="cluster-heading">{t("draft.bossHeading")}</span>
               <div className="boss-list">
                 {[0, 1].map((slot) => {
                   const b = bossPick[slot];
@@ -2024,7 +2030,7 @@ export default function DraftPage() {
                       className={`boss-card ${isAdmin ? "is-clickable" : ""}`}
                       onClick={() => isAdmin && setShowBossModal(true)}
                       disabled={!isAdmin}
-                      title={b ? `Boss: ${b.name}` : `Ô Boss #${slot + 1}`}
+                      title={b ? `Boss: ${b.name}` : t("draft.bossSlotTooltip", { slot: slot + 1 })}
                     >
                       {b ? (
                         <>
@@ -2045,22 +2051,24 @@ export default function DraftPage() {
                 {finalWinner ? (
                   <div className="label is-final-winner">
                     {finalWinner === "DRAW"
-                      ? `HÒA ĐIỂM (${team1TotalPoint.toFixed(2)})`
-                      : `${finalWinner} CHIẾN THẮNG! (${team1TotalPoint.toFixed(
-                          2
-                        )} - ${team2TotalPoint.toFixed(2)})`}
+                      ? t("draft.drawResultBanner", { score: team1TotalPoint.toFixed(2) })
+                      : t("draft.winnerResultBanner", {
+                          winner: finalWinner,
+                          s1: team1TotalPoint.toFixed(2),
+                          s2: team2TotalPoint.toFixed(2),
+                        })}
                   </div>
                 ) : isDraftComplete ? (
                   <div className="label">
-                    Đã khóa đủ {DRAFT_ORDER.length} lượt · Đang thi đấu & nhập Cycle
+                    {t("draft.allTurnsLockedNote", { total: DRAFT_ORDER.length })}
                   </div>
                 ) : (
                   <div className="label">
                     {nextPickIndex < CLOCK_START_INDEX
-                      ? `Đồng hồ Dự trữ bắt đầu tính từ Lượt #${CLOCK_START_INDEX + 1}`
-                      : `Chênh lệch Cost: ${Math.abs(
-                          t1Stats.totalCost - t2Stats.totalCost
-                        ).toFixed(1)}`}
+                      ? t("draft.clockStartNote", { turn: CLOCK_START_INDEX + 1 })
+                      : t("draft.costDiffNote", {
+                          diff: Math.abs(t1Stats.totalCost - t2Stats.totalCost).toFixed(1),
+                        })}
                   </div>
                 )}
 
@@ -2073,8 +2081,8 @@ export default function DraftPage() {
                     onClick={toggleFinalizeResult}
                   >
                     {matchResult.isFinalized
-                      ? "Mở lại chỉnh sửa điểm"
-                      : "Chốt & Công bố Kết quả"}
+                      ? t("draft.reopenScoring")
+                      : t("draft.finalizeRoom")}
                   </button>
                 )}
               </div>
@@ -2082,7 +2090,7 @@ export default function DraftPage() {
 
             {banMode === "global" ? (
               <div className="ban-container">
-                <span className="cluster-heading">Cấm chung</span>
+                <span className="cluster-heading">{t("draft.globalBanHeading")}</span>
                 <div className="ban-list">
                   {[0, 1].map((slot) => {
                     const c = bannedCharacters[slot];
@@ -2094,7 +2102,7 @@ export default function DraftPage() {
                         onClick={() => isAdmin && setShowBanModal(true)}
                         disabled={!isAdmin}
                         title={
-                          c ? `Cấm chung: ${c.characterName}` : `Ô cấm chung #${slot + 1}`
+                          c ? t("draft.globalBanTooltip", { name: c.characterName }) : t("draft.globalBanEmptyTooltip", { slot: slot + 1 })
                         }
                       >
                         {c ? (
@@ -2106,7 +2114,7 @@ export default function DraftPage() {
                             <div className="ban-overlay">BAN</div>
                           </>
                         ) : (
-                          <div className="ban-placeholder">Cấm {slot + 1}</div>
+                          <div className="ban-placeholder">{t("draft.banPlaceholder", { slot: slot + 1 })}</div>
                         )}
                       </button>
                     );
@@ -2115,7 +2123,7 @@ export default function DraftPage() {
               </div>
             ) : (
               <div className="center-cluster">
-                <span className="meta-pill">Chế độ Cấm Theo Đội</span>
+                <span className="meta-pill">{t("draft.teamBanModePill")}</span>
               </div>
             )}
           </div>
@@ -2125,7 +2133,7 @@ export default function DraftPage() {
             className={`team-col ${
               !isDraftComplete && currentTurn === "team2" ? "is-active-team-red" : ""
             }`}
-            aria-label={`Đội hình ${team2}`}
+            aria-label={t("draft.teamLineupAria", { team: team2 })}
           >
             <div className="team-top-row">
               <div
@@ -2136,13 +2144,13 @@ export default function DraftPage() {
                 <span>{team2}</span>
                 {!isDraftComplete && currentTurn === "team2" && (
                   <span className="turn-live-pill">
-                    {isCurrentTurnBan ? "Đang Cấm" : "Đang Chọn"}
+                    {isCurrentTurnBan ? t("draft.actionBanLabel") : t("draft.actionPickLabel")}
                   </span>
                 )}
               </div>
 
               {banMode === "team" && (
-                <div className="team-ban-row" aria-label={`Tướng cấm của ${team2}`}>
+                <div className="team-ban-row" aria-label={t("draft.teamBansAria", { team: team2 })}>
                   {[0, 1].map((slot) => {
                     const c = (teamBans.team2 || [])[slot];
                     return (
@@ -2154,8 +2162,8 @@ export default function DraftPage() {
                         disabled={!isAdmin}
                         title={
                           c
-                            ? `${team2} cấm: ${c.characterName}`
-                            : `Ô cấm riêng #${slot + 1} của ${team2}`
+                            ? t("draft.teamBanTooltip", { team: team2, name: c.characterName })
+                            : t("draft.teamBanEmptyTooltip", { team: team2, slot: slot + 1 })
                         }
                       >
                         {c ? (
@@ -2164,7 +2172,7 @@ export default function DraftPage() {
                             <div className="ban-overlay">BAN</div>
                           </>
                         ) : (
-                          <div className="ban-placeholder">Cấm {slot + 1}</div>
+                          <div className="ban-placeholder">{t("draft.banPlaceholder", { slot: slot + 1 })}</div>
                         )}
                       </button>
                     );
@@ -2192,8 +2200,8 @@ export default function DraftPage() {
                       data-slot-index={s.index}
                       aria-label={
                         hasChar
-                          ? `Lượt #${s.index + 1}: ${draft[s.index].characterName}`
-                          : `Lượt #${s.index + 1} (${isBanSlot ? "Ban" : "Pick"})`
+                          ? t("draft.turnSlotFilled", { turn: s.index + 1, name: draft[s.index].characterName })
+                          : t("draft.turnSlotEmpty", { turn: s.index + 1, type: isBanSlot ? "Ban" : "Pick" })
                       }
                       className={`${s.cls} ${isBanSlot ? "is-ban-slot" : ""} ${
                         nextPickIndex === s.index ? "blink-slot" : ""
@@ -2212,15 +2220,17 @@ export default function DraftPage() {
           className={`staged-spotlight-panel ${
             currentTurn === "team2" ? "is-team2" : "is-team1"
           } ${isCurrentTurnBan ? "is-ban" : ""}`}
-          aria-label="Xem trước nhân vật đang chọn"
+          aria-label={t("draft.spotlightAria")}
         >
           <div className="staged-spotlight-head">
             <span className="staged-spotlight-turn">
               {isDraftComplete
-                ? "Hoàn tất 22/22 lượt"
-                : `Lượt ${nextPickIndex + 1}/${DRAFT_ORDER.length} · ${
-                    isCurrentTurnBan ? "CẤM" : "CHỌN"
-                  }`}
+                ? t("draft.completedAllTurns")
+                : t("draft.turnSpotlightHeader", {
+                    turn: nextPickIndex + 1,
+                    total: DRAFT_ORDER.length,
+                    action: isCurrentTurnBan ? t("draft.actionBanShort") : t("draft.actionPickShort"),
+                  })}
             </span>
             <span className="staged-spotlight-team">{activeTeamDisplayName}</span>
           </div>
@@ -2237,7 +2247,9 @@ export default function DraftPage() {
                 <div className="staged-spotlight-vignette" />
                 <div className="staged-spotlight-meta">
                   <span className="staged-spotlight-status">
-                    {isCurrentTurnBan ? "Đang cân nhắc CẤM" : "Đang cân nhắc CHỌN"}
+                    {t("draft.consideringAction", {
+                      action: isCurrentTurnBan ? t("draft.actionBanShort") : t("draft.actionPickShort"),
+                    })}
                   </span>
                   <div className="staged-spotlight-name">
                     {activeStagedPick.characterName}
@@ -2258,15 +2270,15 @@ export default function DraftPage() {
                     onClick={() => commitCharacterPick(stagedChar)}
                   >
                     {isCurrentTurnBan
-                      ? `Khóa Cấm ${stagedChar.characterName}`
-                      : `Khóa Chọn ${stagedChar.characterName}`}
+                      ? t("draft.lockBanBtn", { name: stagedChar.characterName })
+                      : t("draft.lockPickBtn", { name: stagedChar.characterName })}
                   </button>
                   <button
                     type="button"
                     className="btn-cancel-stage"
                     onClick={() => setStagedChar(null)}
                   >
-                    Hủy chọn
+                    {t("draft.cancelPickBtn")}
                   </button>
                 </div>
               )}
@@ -2275,13 +2287,13 @@ export default function DraftPage() {
             <div className="staged-spotlight-empty">
               <div className="staged-spotlight-empty-title">
                 {isDraftComplete
-                  ? "Đã khóa đủ đội hình 2 đội"
-                  : `${activeTeamDisplayName} đang chọn...`}
+                  ? t("draft.lockedBothTeamsTitle")
+                  : t("draft.teamSelectingTitle", { team: activeTeamDisplayName })}
               </div>
               <p className="staged-spotlight-empty-sub">
                 {isDraftComplete
-                  ? "Chuyển sang màn hình xếp đội hình để gắn Nón Ánh Sáng và chấm Cycle."
-                  : "Nhân vật được chọn trước khi khóa sẽ hiển thị lớn tại đây cho cả 2 đội và Stream cùng thấy."}
+                  ? t("draft.lockedBothTeamsDesc")
+                  : t("draft.spotlightEmptyDesc")}
               </p>
             </div>
           )}
@@ -2302,12 +2314,12 @@ export default function DraftPage() {
         isHydrated={isDraftHydrated}
       />
 
-              <section className="grid-wrap" aria-label="Danh sách nhân vật">
+              <section className="grid-wrap" aria-label={t("draft.charListAria")}>
           {activeStagedPick && (
             <div
               className={`staged-pick-bar ${!(canPick && stagedChar) ? "is-preview" : ""}`}
               role="region"
-              aria-label="Nhân vật đang cân nhắc"
+              aria-label={t("draft.stagedCharAria")}
             >
               <div className="staged-pick-info">
                 <img
@@ -2319,15 +2331,16 @@ export default function DraftPage() {
                   <span className="staged-pick-title">
                     {canPick && stagedChar
                       ? isCurrentTurnBan
-                        ? "Chuẩn bị CẤM"
-                        : "Chuẩn bị CHỌN"
-                      : `${activeTeamDisplayName} đang cân nhắc ${
-                          isCurrentTurnBan ? "CẤM" : "CHỌN"
-                        }`}
+                        ? t("draft.preparingBan")
+                        : t("draft.preparingPick")
+                      : t("draft.teamConsidering", {
+                          team: activeTeamDisplayName,
+                          action: isCurrentTurnBan ? t("draft.actionBanShort") : t("draft.actionPickShort"),
+                        })}
                     : {activeStagedPick.characterName}
                   </span>
                   <span className="staged-pick-sub">
-                    Lượt #{nextPickIndex + 1} ({activeTeamDisplayName}) ·{" "}
+                    {t("draft.turnTeamMeta", { turn: nextPickIndex + 1, team: activeTeamDisplayName })} ·{" "}
                     {Number(activeStagedPick.rarity) === 5 ? "5★" : "4★"}
                   </span>
                 </div>
@@ -2339,7 +2352,7 @@ export default function DraftPage() {
                     className="btn-cancel-stage"
                     onClick={() => setStagedChar(null)}
                   >
-                    Hủy chọn
+                    {t("draft.cancelPickBtn")}
                   </button>
                   <button
                     type="button"
@@ -2349,8 +2362,8 @@ export default function DraftPage() {
                     onClick={() => commitCharacterPick(stagedChar)}
                   >
                     {isCurrentTurnBan
-                      ? `Khóa Cấm ${stagedChar.characterName}`
-                      : `Khóa Chọn ${stagedChar.characterName}`}
+                      ? t("draft.lockBanBtn", { name: stagedChar.characterName })
+                      : t("draft.lockPickBtn", { name: stagedChar.characterName })}
                   </button>
                 </div>
               )}
@@ -2361,8 +2374,8 @@ export default function DraftPage() {
             <div className="search-container">
               <input
                 className="search-bar"
-                aria-label="Tìm kiếm nhân vật"
-                placeholder="Tìm tên nhân vật... (Nhấn Enter để chọn nhanh)"
+                aria-label={t("draft.searchCharAria")}
+                placeholder={t("draft.searchCharPlaceholder")}
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 onKeyDown={(e) => {
@@ -2383,18 +2396,18 @@ export default function DraftPage() {
 
               <select
                 className="sort-select"
-                aria-label="Sắp xếp nhân vật"
+                aria-label={t("draft.sortCharAria")}
                 value={sortBy}
                 onChange={(e) => setSortBy(e.target.value)}
               >
-                <option value="name">Sắp xếp: Tên A → Z</option>
+                <option value="name">{t("draft.sortNameAZ")}</option>
               </select>
             </div>
 
             <div className="filter-strip">
               <div className="filter-pills">
                 {[
-                  { id: "all", label: "Tất cả bậc" },
+                  { id: "all", label: t("draft.allRarities") },
                   { id: "5", label: "5★" },
                   { id: "4", label: "4★" },
                 ].map((tab) => (
@@ -2421,7 +2434,7 @@ export default function DraftPage() {
                 className={`filter-chip ${hideUnavailable ? "active" : ""}`}
                 onClick={() => setHideUnavailable((v) => !v)}
               >
-                {hideUnavailable ? "Đang ẩn tướng đã chọn/cấm" : "Ẩn tướng đã chọn/cấm"}
+                {hideUnavailable ? t("draft.hidingUnavailable") : t("draft.hideUnavailable")}
               </button>
             </div>
 
@@ -2433,14 +2446,14 @@ export default function DraftPage() {
                     className="custom-btn btn-setup-boss"
                     onClick={() => setShowBossModal(true)}
                   >
-                    Chọn Boss ({bossPick.length}/2)
+                    {t("draft.selectBossBtn", { count: bossPick.length })}
                   </button>
                   <button
                     type="button"
                     className="custom-btn btn-setup-ban"
                     onClick={() => setShowBanModeModal(true)}
                   >
-                    Thiết lập Cấm Tướng
+                    {t("draft.setupBansBtn")}
                   </button>
                   <button
                     type="button"
@@ -2450,7 +2463,7 @@ export default function DraftPage() {
                     onClick={togglePauseClock}
                     disabled={isDraftComplete}
                   >
-                    {timerData?.paused ? "Tiếp tục đồng hồ" : "Tạm dừng đồng hồ"}
+                    {timerData?.paused ? t("draft.resumeTimerBtn") : t("draft.pauseTimerBtn")}
                   </button>
                   <button
                     type="button"
@@ -2459,7 +2472,7 @@ export default function DraftPage() {
                     }`}
                     onClick={toggleLock}
                   >
-                    {isLocked ? "Mở khóa chỉnh sửa" : "Khóa bàn Draft"}
+                    {isLocked ? t("draft.unlockDraftBtn") : t("draft.lockDraftBtn")}
                   </button>
                   <button
                     type="button"
@@ -2467,7 +2480,7 @@ export default function DraftPage() {
                     onClick={undoPick}
                     disabled={draft.length === 0}
                   >
-                    Hoàn tác lượt
+                    {t("draft.undoTurnBtn")}
                   </button>
                 </div>
 
@@ -2477,14 +2490,14 @@ export default function DraftPage() {
                     className="custom-btn btn-reset"
                     onClick={() => setConfirmDialog("reset")}
                   >
-                    Đặt lại phòng
+                    {t("draft.resetRoomBtn")}
                   </button>
                   <button
                     type="button"
                     className="custom-btn btn-close-room"
                     onClick={() => setConfirmDialog("close")}
                   >
-                    Đóng phòng
+                    {t("draft.closeRoomBtn")}
                   </button>
                 </div>
               </div>
@@ -2494,11 +2507,11 @@ export default function DraftPage() {
           <div className="grid">
             {isLoadingData ? (
               <div className="empty-pool-state">
-                Đang tải danh sách nhân vật và bảng điểm cân bằng...
+                {t("draft.loadingPool")}
               </div>
             ) : filteredCharacters.length === 0 ? (
               <div className="empty-pool-state">
-                Không tìm thấy nhân vật phù hợp với bộ lọc hiện tại.
+                {t("draft.emptyPoolFilter")}
               </div>
             ) : (
               filteredCharacters.map((character) => (
@@ -2533,9 +2546,9 @@ export default function DraftPage() {
           onClick={() => setShowBanModeModal(false)}
         >
           <div className="lc-box compact-modal" onClick={(e) => e.stopPropagation()}>
-            <h3 id="ban-mode-title">Chọn chế độ cấm nhân vật</h3>
+            <h3 id="ban-mode-title">{t("draft.banModeModalTitle")}</h3>
             <p className="modal-desc">
-              Thiết lập cấm bổ sung ngoài 4 lượt Ban trực tiếp trên bàn Draft:
+              {t("draft.banModeModalDesc")}
             </p>
             <div className="ban-mode-choices">
               <button
@@ -2548,8 +2561,8 @@ export default function DraftPage() {
                   setShowBanModal(true);
                 }}
               >
-                <strong>Cấm Chung (Global Ban)</strong>
-                <span>Áp dụng 2 nhân vật cấm chung cho cả hai đội</span>
+                <strong>{t("draft.globalBanOptionTitle")}</strong>
+                <span>{t("draft.globalBanOptionDesc")}</span>
               </button>
 
               <button
@@ -2562,8 +2575,8 @@ export default function DraftPage() {
                   setShowBanModal(true);
                 }}
               >
-                <strong>Cấm Theo Đội (Team Ban)</strong>
-                <span>Mỗi đội có 2 suất cấm riêng áp dụng ở lượt Pick</span>
+                <strong>{t("draft.teamBanOptionTitle")}</strong>
+                <span>{t("draft.teamBanOptionDesc")}</span>
               </button>
             </div>
             <div className="lc-buttons">
@@ -2572,7 +2585,7 @@ export default function DraftPage() {
                 className="custom-btn btn-undo"
                 onClick={() => setShowBanModeModal(false)}
               >
-                Đóng
+                {t("common.close")}
               </button>
             </div>
           </div>
@@ -2589,7 +2602,7 @@ export default function DraftPage() {
           onClick={() => setShowBossModal(false)}
         >
           <div className="lc-box" onClick={(e) => e.stopPropagation()}>
-            <h3 id="boss-modal-title">Chọn tối đa 2 Boss thi đấu ({bossPick.length}/2)</h3>
+            <h3 id="boss-modal-title">{t("draft.bossModalTitle", { count: bossPick.length })}</h3>
             <div className="boss-grid">
               {BOSSES.map((b) => {
                 const isActive = bossPick.some((x) => x.name === b.name);
@@ -2614,7 +2627,7 @@ export default function DraftPage() {
                 className="custom-btn btn-lock-safe"
                 onClick={() => setShowBossModal(false)}
               >
-                Xong
+                {t("draft.doneBtn")}
               </button>
             </div>
           </div>
@@ -2633,14 +2646,14 @@ export default function DraftPage() {
           <div className="lc-box" onClick={(e) => e.stopPropagation()}>
             <h3 id="ban-char-title">
               {banMode === "global"
-                ? `Chọn tướng Cấm Chung (${bannedCharacters.length}/2)`
-                : "Chọn tướng Cấm Theo Đội (Tối đa 2 tướng/đội)"}
+                ? t("draft.globalBanListTitle", { count: bannedCharacters.length })
+                : t("draft.teamBanListTitle")}
             </h3>
 
             <input
               className="lc-search"
-              aria-label="Tìm nhân vật cần cấm"
-              placeholder="Tìm nhanh tên nhân vật cần cấm..."
+              aria-label={t("draft.searchBanAria")}
+              placeholder={t("draft.searchBanPlaceholder")}
               value={banSearch}
               onChange={(e) => setBanSearch(e.target.value)}
             />
@@ -2670,7 +2683,7 @@ export default function DraftPage() {
               <div style={{ overflowY: "auto", maxHeight: "56vh", display: "flex", flexDirection: "column", gap: "16px" }}>
                 <div>
                   <p className="modal-desc" style={{ fontWeight: 700, marginBottom: "8px" }}>
-                    Danh sách cấm áp cho {team1} ({(teamBans.team1 || []).length}/2)
+                    {t("draft.teamBanListHeading", { team: team1, count: (teamBans.team1 || []).length })}
                   </p>
                   <div className="lc-grid" style={{ maxHeight: "none" }}>
                     {filteredBanCharacters.map((c) => {
@@ -2697,7 +2710,7 @@ export default function DraftPage() {
 
                 <div>
                   <p className="modal-desc" style={{ fontWeight: 700, marginBottom: "8px" }}>
-                    Danh sách cấm áp cho {team2} ({(teamBans.team2 || []).length}/2)
+                    {t("draft.teamBanListHeading", { team: team2, count: (teamBans.team2 || []).length })}
                   </p>
                   <div className="lc-grid" style={{ maxHeight: "none" }}>
                     {filteredBanCharacters.map((c) => {
@@ -2730,7 +2743,7 @@ export default function DraftPage() {
                 className="custom-btn btn-lock-safe"
                 onClick={() => setShowBanModal(false)}
               >
-                Hoàn tất
+                {t("draft.doneBtn")}
               </button>
             </div>
           </div>
@@ -2748,13 +2761,15 @@ export default function DraftPage() {
         >
           <div className="lc-box" onClick={(e) => e.stopPropagation()}>
             <h3 id="lc-modal-title">
-              Gắn Nón Ánh Sáng {slotOwnerName ? `cho ${slotOwnerName}` : ""}
+              {t("draft.lcModalTitle", {
+                owner: slotOwnerName ? t("draft.lcModalOwnerPrefix", { name: slotOwnerName }) : "",
+              })}
             </h3>
 
             <input
               className="lc-search"
-              aria-label="Tìm kiếm Light Cone"
-              placeholder="Tìm theo tên Light Cone hoặc tên nhân vật sở hữu..."
+              aria-label={t("draft.lcSearchAria")}
+              placeholder={t("draft.lcSearchPlaceholder")}
               value={lcSearch}
               onChange={(e) => setLcSearch(e.target.value)}
             />
@@ -2770,7 +2785,7 @@ export default function DraftPage() {
                   applyLightConeToSlot({ lightConeName: "none", imageUrl: "" })
                 }
               >
-                <p>Không gắn / Gỡ Light Cone</p>
+                <p>{t("draft.lcNoneTitle")}</p>
                 <span className="lc-sub-owner">0.0 Cost</span>
               </button>
 
@@ -2787,7 +2802,7 @@ export default function DraftPage() {
                     onClick={() => setSelectedLC(lc)}
                     onDoubleClick={() => applyLightConeToSlot(lc)}
                   >
-                    {isSig && <span className="lc-sig-badge">Trấn</span>}
+                    {isSig && <span className="lc-sig-badge">{t("common.signature")}</span>}
                     <span className="lc-cost-tag">S1 +{s1Cost.toFixed(1)}</span>
                     <img
                       src={resolveAssetUrl(lc.imageUrl)}
@@ -2809,7 +2824,7 @@ export default function DraftPage() {
                 className="custom-btn btn-undo"
                 onClick={() => setShowLCModal(false)}
               >
-                Hủy
+                {t("common.cancel")}
               </button>
               <button
                 type="button"
@@ -2817,7 +2832,7 @@ export default function DraftPage() {
                 disabled={!selectedLC}
                 onClick={() => applyLightConeToSlot(selectedLC)}
               >
-                Xác nhận gắn Nón
+                {t("draft.confirmAttachLc")}
               </button>
             </div>
           </div>
@@ -2836,13 +2851,13 @@ export default function DraftPage() {
           <div className="lc-box compact-modal" onClick={(e) => e.stopPropagation()}>
             <h3 id="confirm-dialog-title">
               {confirmDialog === "reset"
-                ? "Đặt lại toàn bộ phòng Draft?"
-                : "Đóng và xóa vĩnh viễn phòng này?"}
+                ? t("draft.confirmResetTitle")
+                : t("draft.confirmCloseTitle")}
             </h3>
             <p className="modal-desc">
               {confirmDialog === "reset"
-                ? `Toàn bộ ${DRAFT_ORDER.length} lượt Ban/Pick, Boss đã chọn, danh sách cấm, điểm Cycle và đồng hồ của cả hai đội sẽ bị xóa trắng về trạng thái ban đầu.`
-                : "Phòng thi đấu sẽ bị xóa khỏi hệ thống Firebase và mọi đường dẫn hiện tại sẽ ngừng hoạt động."}
+                ? t("draft.confirmResetDesc", { total: DRAFT_ORDER.length })
+                : t("draft.confirmCloseDesc")}
             </p>
             <div className="lc-buttons">
               <button
@@ -2850,7 +2865,7 @@ export default function DraftPage() {
                 className="custom-btn btn-undo"
                 onClick={() => setConfirmDialog(null)}
               >
-                Giữ nguyên phòng
+                {t("draft.keepRoomBtn")}
               </button>
               {confirmDialog === "reset" ? (
                 <button
@@ -2858,7 +2873,7 @@ export default function DraftPage() {
                   className="custom-btn btn-close-room"
                   onClick={executeResetRoom}
                 >
-                  Đặt lại phòng
+                  {t("draft.confirmResetBtn")}
                 </button>
               ) : (
                 <button
@@ -2866,7 +2881,7 @@ export default function DraftPage() {
                   className="custom-btn btn-close-room"
                   onClick={executeCloseRoom}
                 >
-                  Xóa phòng & Về Trang chủ
+                  {t("draft.confirmCloseBtn")}
                 </button>
               )}
             </div>

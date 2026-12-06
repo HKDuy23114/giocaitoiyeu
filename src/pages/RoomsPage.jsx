@@ -3,8 +3,10 @@ import { onValue, ref, remove, update } from "firebase/database";
 import { Link, useNavigate } from "react-router-dom";
 import { db } from "../firebase";
 import DiscordLoginButton from "../components/DiscordLoginButton";
+import LanguageToggleButton from "../components/LanguageToggleButton";
 import ThemeToggleButton from "../components/ThemeToggleButton";
 import { useDiscordAuth } from "../context/useDiscordAuth";
+import { useLanguage } from "../context/LanguageContext";
 import {
   isDiscordRoomCreator,
   isDiscordUserAllowedInRoom,
@@ -17,11 +19,11 @@ import {
 } from "../utils/roomPassword";
 import "../styles/rooms.css";
 
-function formatDateTime(ts) {
+function formatDateTime(ts, lang = "vi") {
   if (!ts) return "—";
   const d = new Date(Number(ts));
   if (Number.isNaN(d.getTime())) return "—";
-  return d.toLocaleString("vi-VN", {
+  return d.toLocaleString(lang === "en" ? "en-US" : "vi-VN", {
     hour: "2-digit",
     minute: "2-digit",
     day: "2-digit",
@@ -50,26 +52,27 @@ function getRoomCreatorInfo(room) {
   };
 }
 
-function getRoomStatus(room) {
+function getRoomStatus(room, t) {
   const draftCount = Array.isArray(room.draft) ? room.draft.length : 0;
   if (room.matchResult?.isFinalized) {
-    return { key: "finalized", label: "Đã công bố KQ", tone: "finalized", sub: "22/22 lượt" };
+    return { key: "finalized", label: t("rooms.statusFinalized"), tone: "finalized", sub: t("rooms.turnsProgress", { done: 22 }) };
   }
   if (draftCount >= 22) {
-    return { key: "locked", label: "Hoàn tất Draft", tone: "paused", sub: "Chờ chấm Cycle" };
+    return { key: "locked", label: t("rooms.statusDraftDone"), tone: "paused", sub: t("rooms.statusWaitingCycle") };
   }
   if (room.locked) {
-    return { key: "locked", label: "Đã khóa phòng", tone: "paused", sub: `${draftCount}/22 lượt` };
+    return { key: "locked", label: t("rooms.statusLocked"), tone: "paused", sub: t("rooms.turnsProgress", { done: draftCount }) };
   }
   if (draftCount === 0) {
-    return { key: "drafting", label: "Chờ bắt đầu", tone: "live", sub: "0/22 lượt" };
+    return { key: "drafting", label: t("rooms.statusWaitingStart"), tone: "live", sub: t("rooms.turnsProgress", { done: 0 }) };
   }
-  return { key: "drafting", label: "Đang Ban/Pick", tone: "live", sub: `${draftCount}/22 lượt` };
+  return { key: "drafting", label: t("rooms.statusDrafting"), tone: "live", sub: t("rooms.turnsProgress", { done: draftCount }) };
 }
 
 export default function RoomsPage() {
   const navigate = useNavigate();
   const { user: discordUser } = useDiscordAuth();
+  const { lang, t } = useLanguage();
   const [rooms, setRooms] = useState([]);
   const [isLoading, setIsLoading] = useState(true);
   const [search, setSearch] = useState("");
@@ -88,8 +91,8 @@ export default function RoomsPage() {
   const [privacyError, setPrivacyError] = useState("");
 
   useEffect(() => {
-    document.title = "Phòng Đang Hoạt Động — Giỏ Cải Tôi Yêu";
-  }, []);
+    document.title = t("rooms.docTitle");
+  }, [t]);
 
   useEffect(() => {
     const hostsRef = ref(db, "config/officialHosts");
@@ -145,7 +148,7 @@ export default function RoomsPage() {
   const filteredRooms = useMemo(() => {
     const q = search.trim().toLowerCase();
     return visibleRooms.filter((room) => {
-      const status = getRoomStatus(room);
+      const status = getRoomStatus(room, t);
       if (statusFilter !== "all" && status.key !== statusFilter) return false;
       if (!q) return true;
       const t1 = (room.team1Name || "").toLowerCase();
@@ -154,11 +157,11 @@ export default function RoomsPage() {
       const creator = (getRoomCreatorInfo(room)?.name || "").toLowerCase();
       return t1.includes(q) || t2.includes(q) || id.includes(q) || creator.includes(q);
     });
-  }, [visibleRooms, search, statusFilter]);
+  }, [visibleRooms, search, statusFilter, t]);
 
   const buildDraftUrl = (room, role) => {
-    const t1 = encodeURIComponent(room.team1Name || "Đội 1");
-    const t2 = encodeURIComponent(room.team2Name || "Đội 2");
+    const t1 = encodeURIComponent(room.team1Name || t("common.team1Default"));
+    const t2 = encodeURIComponent(room.team2Name || t("common.team2Default"));
     const base = `/draft?room=${encodeURIComponent(room.roomID)}&team1=${t1}&team2=${t2}`;
     if (role === "spectator") return base;
     return `${base}&role=${role}`;
@@ -193,7 +196,7 @@ export default function RoomsPage() {
       });
       setPrivacyTarget(null);
     } catch (err) {
-      setPrivacyError(err?.message || "Không thể đổi trạng thái phòng. Vui lòng thử lại.");
+      setPrivacyError(err?.message || t("rooms.privacyUpdateError"));
     } finally {
       setIsUpdatingPrivacy(false);
     }
@@ -212,7 +215,7 @@ export default function RoomsPage() {
       await remove(ref(db, `rooms/${deleteTarget.roomID}`));
       setDeleteTarget(null);
     } catch (err) {
-      setDeleteError(err?.message || "Không thể xóa phòng. Vui lòng thử lại.");
+      setDeleteError(err?.message || t("rooms.deleteError"));
     } finally {
       setIsDeleting(false);
     }
@@ -245,7 +248,7 @@ export default function RoomsPage() {
           matched = typed === legacyPlain;
         }
         if (!matched) {
-          setJoinError("Mật khẩu phòng không chính xác.");
+          setJoinError(t("rooms.wrongPassword"));
           return;
         }
         saveRoomSessionAuth(joinTarget.roomID, expectedSecret);
@@ -283,24 +286,25 @@ export default function RoomsPage() {
     <div className="rooms-page">
       <header className="rooms-topbar">
         <div className="rooms-topbar-left">
-          <h1 className="rooms-title">Phòng Đang Hoạt Động</h1>
-          <span className="rooms-count-pill">{visibleRooms.length} phòng</span>
+          <h1 className="rooms-title">{t("rooms.title")}</h1>
+          <span className="rooms-count-pill">{t("rooms.countPill", { count: visibleRooms.length })}</span>
         </div>
 
-        <nav className="rooms-nav-links" aria-label="Điều hướng">
+        <nav className="rooms-nav-links" aria-label={t("home.toolsNavAria")}>
+          <LanguageToggleButton compact />
           <ThemeToggleButton compact />
           <DiscordLoginButton compact />
           <Link to="/" className="rooms-nav-btn primary">
-            + Tạo phòng mới
+            {t("rooms.createNewRoom")}
           </Link>
           <Link to="/history" className="rooms-nav-btn">
-            Lịch sử đấu
+            {t("common.history")}
           </Link>
           <Link to="/calculator" className="rooms-nav-btn">
-            Máy Tính Cost
+            {t("common.calculator")}
           </Link>
           <Link to="/data" className="rooms-nav-btn">
-            Bảng Điểm
+            {t("common.balanceSheet")}
           </Link>
         </nav>
       </header>
@@ -309,18 +313,18 @@ export default function RoomsPage() {
         <input
           type="search"
           className="rooms-search-input"
-          placeholder="Tìm theo tên đội hoặc mã phòng..."
+          placeholder={t("rooms.searchPlaceholder")}
           value={search}
           onChange={(e) => setSearch(e.target.value)}
-          aria-label="Tìm phòng theo tên đội hoặc mã phòng"
+          aria-label={t("rooms.searchAria")}
         />
 
-        <div className="rooms-filter-group" role="group" aria-label="Lọc trạng thái phòng">
+        <div className="rooms-filter-group" role="group" aria-label={t("rooms.filterAria")}>
           {[
-            { id: "all", label: "Tất cả" },
-            { id: "drafting", label: "Đang Ban/Pick" },
-            { id: "locked", label: "Đã khóa / Chờ chấm" },
-            { id: "finalized", label: "Đã công bố KQ" },
+            { id: "all", label: t("rooms.filterAll") },
+            { id: "drafting", label: t("rooms.filterDrafting") },
+            { id: "locked", label: t("rooms.filterLocked") },
+            { id: "finalized", label: t("rooms.filterFinalized") },
           ].map((tab) => (
             <button
               key={tab.id}
@@ -337,27 +341,27 @@ export default function RoomsPage() {
       <main className="rooms-list-surface">
         {isLoading ? (
           <div className="rooms-empty">
-            <p>Đang đồng bộ danh sách phòng từ máy chủ...</p>
+            <p>{t("rooms.loadingRooms")}</p>
           </div>
         ) : filteredRooms.length === 0 ? (
           <div className="rooms-empty">
             <h2>
               {rooms.length === 0
-                ? "Hiện chưa có phòng nào đang mở"
-                : "Không tìm thấy phòng phù hợp"}
+                ? t("rooms.emptyTitleNone")
+                : t("rooms.emptyTitleFilter")}
             </h2>
             <p>
               {rooms.length === 0
-                ? "Trọng tài có thể tạo phòng thi đấu mới tại Trang chủ để bắt đầu lượt Ban/Pick."
-                : "Thử xóa từ khóa tìm kiếm hoặc chuyển bộ lọc trạng thái sang Tất cả."}
+                ? t("rooms.emptyDescNone")
+                : t("rooms.emptyDescFilter")}
             </p>
             <Link to="/" className="rooms-action-btn primary">
-              Về Trang chủ tạo phòng
+              {t("rooms.emptyBackHome")}
             </Link>
           </div>
         ) : (
           filteredRooms.map((room) => {
-            const status = getRoomStatus(room);
+            const status = getRoomStatus(room, t);
             const hasPassword = Boolean(room.passwordHash || room.password);
             const creatorInfo = getRoomCreatorInfo(room);
             const bosses = Array.isArray(room.bossPick)
@@ -368,14 +372,14 @@ export default function RoomsPage() {
               <div key={room.roomID} className="rooms-row">
                 <div className="rooms-meta-col">
                   <span className="rooms-id-code">#{room.roomID.slice(-6)}</span>
-                  <span className="rooms-time">{formatDateTime(room.createdAt)}</span>
+                  <span className="rooms-time">{formatDateTime(room.createdAt, lang)}</span>
                 </div>
 
                 <div className="rooms-matchup-col">
                   <div className="rooms-teams-line">
-                    <span className="rooms-team-1">{room.team1Name || "Đội 1"}</span>
+                    <span className="rooms-team-1">{room.team1Name || t("common.team1Default")}</span>
                     <span className="rooms-vs">vs</span>
-                    <span className="rooms-team-2">{room.team2Name || "Đội 2"}</span>
+                    <span className="rooms-team-2">{room.team2Name || t("common.team2Default")}</span>
                   </div>
                   <div className="rooms-badges-line">
                     {hasPassword && (
@@ -384,7 +388,7 @@ export default function RoomsPage() {
                           <rect x="3" y="11" width="18" height="11" rx="2" ry="2" />
                           <path d="M7 11V7a5 5 0 0 1 10 0v4" />
                         </svg>
-                        Có mật khẩu
+                        {t("rooms.hasPassword")}
                       </span>
                     )}
 
@@ -405,7 +409,7 @@ export default function RoomsPage() {
                           />
                         )}
                         <span>
-                          Người tạo: <strong>{creatorInfo.name}</strong>
+                          {t("rooms.creatorPrefix")} <strong>{creatorInfo.name}</strong>
                         </span>
                       </span>
                     )}
@@ -429,11 +433,11 @@ export default function RoomsPage() {
                       onClick={() => openPrivacyModal(room)}
                       title={
                         room.isPrivate
-                          ? "Chuyển phòng sang Công khai (Public)"
-                          : "Chuyển phòng sang Riêng tư (Private)"
+                          ? t("rooms.setPublicTitle")
+                          : t("rooms.setPrivateTitle")
                       }
                     >
-                      {room.isPrivate ? "Đặt Public" : "Đặt Private"}
+                      {room.isPrivate ? t("rooms.setPublic") : t("rooms.setPrivate")}
                     </button>
                   )}
                   {canDeleteRoom(room) && (
@@ -442,21 +446,21 @@ export default function RoomsPage() {
                       className="rooms-action-btn danger"
                       onClick={() => openDeleteModal(room)}
                     >
-                      Xóa phòng
+                      {t("rooms.deleteRoom")}
                     </button>
                   )}
                   <Link
                     to={buildDraftUrl(room, "spectator")}
                     className="rooms-action-btn"
                   >
-                    Xem Stream
+                    {t("rooms.watchStream")}
                   </Link>
                   <button
                     type="button"
                     className="rooms-action-btn primary"
                     onClick={() => openJoinModal(room)}
                   >
-                    Vào phòng
+                    {t("rooms.joinRoom")}
                   </button>
                 </div>
               </div>
@@ -480,11 +484,11 @@ export default function RoomsPage() {
               <div>
                 <h2 id="privacy-modal-title" className="rooms-modal-title">
                   {privacyTarget.isPrivate
-                    ? `Chuyển phòng #${privacyTarget.roomID.slice(-6)} sang Public?`
-                    : `Chuyển phòng #${privacyTarget.roomID.slice(-6)} sang Private?`}
+                    ? t("rooms.privacyModalTitlePublic", { id: privacyTarget.roomID.slice(-6) })
+                    : t("rooms.privacyModalTitlePrivate", { id: privacyTarget.roomID.slice(-6) })}
                 </h2>
                 <div style={{ fontSize: "13px", color: "var(--text-secondary)", marginTop: "4px" }}>
-                  {privacyTarget.team1Name || "Đội 1"} vs {privacyTarget.team2Name || "Đội 2"}
+                  {privacyTarget.team1Name || t("common.team1Default")} vs {privacyTarget.team2Name || t("common.team2Default")}
                 </div>
               </div>
               <button
@@ -492,7 +496,7 @@ export default function RoomsPage() {
                 className="rooms-modal-close"
                 disabled={isUpdatingPrivacy}
                 onClick={() => setPrivacyTarget(null)}
-                aria-label="Đóng hộp thoại"
+                aria-label={t("common.closeDialog")}
               >
                 ✕
               </button>
@@ -500,8 +504,8 @@ export default function RoomsPage() {
 
             <p style={{ margin: 0, fontSize: "14px", color: "var(--text-secondary)", lineHeight: 1.5 }}>
               {privacyTarget.isPrivate
-                ? "Phòng sẽ hiển thị công khai trong danh sách phòng để mọi người đều có thể nhìn thấy."
-                : "Phòng sẽ chuyển sang Riêng tư — chỉ người tạo phòng mới nhìn thấy trong danh sách phòng."}
+                ? t("rooms.privacyModalDescPublic")
+                : t("rooms.privacyModalDescPrivate")}
             </p>
 
             {privacyError && <div className="rooms-modal-error">{privacyError}</div>}
@@ -513,7 +517,7 @@ export default function RoomsPage() {
                 disabled={isUpdatingPrivacy}
                 onClick={() => setPrivacyTarget(null)}
               >
-                Hủy
+                {t("common.cancel")}
               </button>
               <button
                 type="button"
@@ -522,10 +526,10 @@ export default function RoomsPage() {
                 onClick={handleConfirmPrivacy}
               >
                 {isUpdatingPrivacy
-                  ? "Đang cập nhật..."
+                  ? t("rooms.privacyUpdating")
                   : privacyTarget.isPrivate
-                  ? "Xác nhận đặt Public"
-                  : "Xác nhận đặt Private"}
+                  ? t("rooms.privacyConfirmPublic")
+                  : t("rooms.privacyConfirmPrivate")}
               </button>
             </div>
           </div>
@@ -546,10 +550,10 @@ export default function RoomsPage() {
             <div className="rooms-modal-header">
               <div>
                 <h2 id="delete-modal-title" className="rooms-modal-title">
-                  Xác nhận xóa phòng #{deleteTarget.roomID.slice(-6)}
+                  {t("rooms.deleteModalTitle", { id: deleteTarget.roomID.slice(-6) })}
                 </h2>
                 <div style={{ fontSize: "13px", color: "var(--text-secondary)", marginTop: "4px" }}>
-                  {deleteTarget.team1Name || "Đội 1"} vs {deleteTarget.team2Name || "Đội 2"}
+                  {deleteTarget.team1Name || t("common.team1Default")} vs {deleteTarget.team2Name || t("common.team2Default")}
                 </div>
               </div>
               <button
@@ -557,14 +561,14 @@ export default function RoomsPage() {
                 className="rooms-modal-close"
                 disabled={isDeleting}
                 onClick={() => setDeleteTarget(null)}
-                aria-label="Đóng hộp thoại"
+                aria-label={t("common.closeDialog")}
               >
                 ✕
               </button>
             </div>
 
             <p style={{ margin: 0, fontSize: "14px", color: "var(--text-secondary)", lineHeight: 1.5 }}>
-              Bạn có chắc muốn xóa phòng này khỏi danh sách? Hành động này không thể hoàn tác.
+              {t("rooms.deleteModalDesc")}
             </p>
 
             {deleteError && <div className="rooms-modal-error">{deleteError}</div>}
@@ -576,7 +580,7 @@ export default function RoomsPage() {
                 disabled={isDeleting}
                 onClick={() => setDeleteTarget(null)}
               >
-                Hủy
+                {t("common.cancel")}
               </button>
               <button
                 type="button"
@@ -584,7 +588,7 @@ export default function RoomsPage() {
                 disabled={isDeleting}
                 onClick={handleConfirmDelete}
               >
-                {isDeleting ? "Đang xóa..." : "Xác nhận xóa"}
+                {isDeleting ? t("rooms.deleting") : t("rooms.confirmDelete")}
               </button>
             </div>
           </div>
@@ -607,17 +611,17 @@ export default function RoomsPage() {
             <div className="rooms-modal-header">
               <div>
                 <h2 id="join-modal-title" className="rooms-modal-title">
-                  Vào phòng #{joinTarget.roomID.slice(-6)}
+                  {t("rooms.joinModalTitle", { id: joinTarget.roomID.slice(-6) })}
                 </h2>
                 <div style={{ fontSize: "13px", color: "var(--text-secondary)", marginTop: "4px" }}>
-                  {joinTarget.team1Name || "Đội 1"} vs {joinTarget.team2Name || "Đội 2"}
+                  {joinTarget.team1Name || t("common.team1Default")} vs {joinTarget.team2Name || t("common.team2Default")}
                 </div>
               </div>
               <button
                 type="button"
                 className="rooms-modal-close"
                 onClick={() => setJoinTarget(null)}
-                aria-label="Đóng hộp thoại"
+                aria-label={t("common.closeDialog")}
               >
                 ✕
               </button>
@@ -625,10 +629,10 @@ export default function RoomsPage() {
 
             <div className="rooms-role-grid">
               {[
-                { id: "host", title: "Trọng tài (Host)", sub: "Điều khiển & chấm điểm" },
-                { id: "team1", title: joinTarget.team1Name || "Đội 1", sub: "Tuyển thủ Đội Xanh" },
-                { id: "team2", title: joinTarget.team2Name || "Đội 2", sub: "Tuyển thủ Đội Đỏ" },
-                { id: "spectator", title: "Khán giả / Stream", sub: "Chỉ xem, không cần MK" },
+                { id: "host", title: t("rooms.roleHostTitle"), sub: t("rooms.roleHostSub") },
+                { id: "team1", title: joinTarget.team1Name || t("common.team1Default"), sub: t("rooms.roleTeam1Sub") },
+                { id: "team2", title: joinTarget.team2Name || t("common.team2Default"), sub: t("rooms.roleTeam2Sub") },
+                { id: "spectator", title: t("rooms.roleSpectatorTitle"), sub: t("rooms.roleSpectatorSub") },
               ].map((item) => (
                 <button
                   key={item.id}
@@ -651,14 +655,14 @@ export default function RoomsPage() {
                   htmlFor="join-room-password"
                   style={{ fontSize: "13px", fontWeight: 600, color: "var(--text-secondary)" }}
                 >
-                  Mật khẩu phòng
+                  {t("rooms.roomPasswordLabel")}
                 </label>
                 <input
                   id="join-room-password"
                   type="password"
                   className="rooms-search-input"
                   style={{ maxWidth: "none" }}
-                  placeholder="Nhập mật khẩu do người tạo phòng đặt..."
+                  placeholder={t("rooms.roomPasswordPlaceholder")}
                   value={passwordInput}
                   onChange={(e) => {
                     setPasswordInput(e.target.value);
@@ -680,8 +684,7 @@ export default function RoomsPage() {
                   padding: "8px 10px",
                 }}
               >
-                Tài khoản Discord <strong>{discordUser?.displayName}</strong> nằm trong danh sách
-                trận đấu — được miễn mật khẩu.
+                {t("rooms.discordBypassPrefix")}<strong>{discordUser?.displayName}</strong>{t("rooms.discordBypassSuffix")}
               </div>
             )}
 
@@ -693,10 +696,10 @@ export default function RoomsPage() {
                 className="rooms-action-btn"
                 onClick={() => setJoinTarget(null)}
               >
-                Hủy
+                {t("common.cancel")}
               </button>
               <button type="submit" className="rooms-action-btn primary">
-                Xác nhận vào phòng
+                {t("rooms.confirmJoin")}
               </button>
             </div>
           </form>

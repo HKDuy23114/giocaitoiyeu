@@ -19,7 +19,7 @@
   padding: 12px 18px;
   background: var(--bg-surface);
   border: 1px solid var(--border-subtle);
-  border-radius: 12px;
+  border-radius: 2px;
   box-shadow: var(--shadow-card);
   flex-wrap: wrap;
 }
@@ -41,7 +41,7 @@
 
 .history-count-pill {
   padding: 3px 10px;
-  border-radius: 999px;
+  border-radius: 2px;
   background: var(--accent-gold-bg);
   border: 1px solid var(--accent-gold-border);
   color: var(--accent-gold-text);
@@ -62,7 +62,7 @@
   align-items: center;
   gap: 6px;
   padding: 7px 12px;
-  border-radius: 8px;
+  border-radius: 2px;
   background: var(--bg-elevated);
   border: 1px solid var(--border-subtle);
   color: var(--text-secondary);
@@ -89,7 +89,7 @@
   flex: 1 1 300px;
   max-width: 480px;
   padding: 10px 14px;
-  border-radius: 10px;
+  border-radius: 2px;
   border: 1px solid var(--border-strong);
   background: var(--bg-surface);
   color: var(--text-primary);
@@ -120,7 +120,7 @@
 .history-match-panel {
   background: var(--bg-surface);
   border: 1px solid var(--border-subtle);
-  border-radius: 14px;
+  border-radius: 2px;
   box-shadow: 0 12px 30px rgba(0, 0, 0, 0.42);
   overflow: hidden;
 }
@@ -161,7 +161,7 @@
 
 .history-boss-chip {
   padding: 2px 9px;
-  border-radius: 999px;
+  border-radius: 2px;
   background: rgba(148, 163, 184, 0.14);
   border: 1px solid rgba(148, 163, 184, 0.24);
   color: var(--text-secondary);
@@ -183,7 +183,7 @@
   justify-content: space-between;
   gap: 12px;
   padding: 12px 14px;
-  border-radius: 10px;
+  border-radius: 2px;
   background: var(--bg-input);
   border: 1px solid rgba(148, 163, 184, 0.18);
 }
@@ -224,7 +224,7 @@
 
 .history-winner-badge {
   padding: 2px 8px;
-  border-radius: 6px;
+  border-radius: 2px;
   background: rgba(250, 204, 21, 0.22);
   border: 1px solid rgba(250, 204, 21, 0.55);
   color: var(--accent-gold-text);
@@ -235,7 +235,7 @@
 
 .history-draw-badge {
   padding: 2px 8px;
-  border-radius: 6px;
+  border-radius: 2px;
   background: var(--border-subtle);
   border: 1px solid rgba(148, 163, 184, 0.4);
   color: var(--text-secondary);
@@ -286,7 +286,7 @@
 
 .history-toggle-btn {
   padding: 7px 14px;
-  border-radius: 8px;
+  border-radius: 2px;
   background: var(--bg-elevated);
   border: 1px solid rgba(148, 163, 184, 0.28);
   color: var(--text-secondary);
@@ -330,7 +330,7 @@
   align-items: center;
   gap: 6px;
   padding: 4px 10px;
-  border-radius: 999px;
+  border-radius: 2px;
   background: rgba(185, 28, 28, 0.18);
   border: 1px solid rgba(248, 113, 113, 0.35);
   color: var(--status-danger-text);
@@ -341,7 +341,7 @@
 .history-ban-pill img {
   width: 20px;
   height: 20px;
-  border-radius: 999px;
+  border-radius: 2px;
   object-fit: cover;
 }
 
@@ -373,7 +373,7 @@
 
 .history-breakdown-cell {
   padding: 8px 10px;
-  border-radius: 8px;
+  border-radius: 2px;
   background: var(--bg-surface);
   border: 1px solid rgba(148, 163, 184, 0.16);
   display: flex;
@@ -416,7 +416,7 @@
   flex-direction: column;
   gap: 4px;
   padding: 8px;
-  border-radius: 10px;
+  border-radius: 2px;
   background: var(--bg-surface);
   border: 1px solid var(--border-subtle);
 }
@@ -434,7 +434,7 @@
 .history-pick-avatar {
   width: 36px;
   height: 36px;
-  border-radius: 8px;
+  border-radius: 2px;
   object-fit: cover;
   background: var(--bg-canvas);
   flex-shrink: 0;
@@ -458,7 +458,7 @@
 
 .history-tier-tag {
   padding: 1px 6px;
-  border-radius: 5px;
+  border-radius: 2px;
   font-size: 11px;
   font-weight: 700;
   background: var(--bg-elevated);
@@ -471,7 +471,7 @@
   align-items: center;
   gap: 5px;
   padding: 2px 6px 2px 3px;
-  border-radius: 6px;
+  border-radius: 2px;
   font-size: 11px;
   font-weight: 700;
   background: var(--bg-elevated);
@@ -482,7 +482,7 @@
 .history-lc-thumb {
   width: 22px;
   height: 22px;
-  border-radius: 4px;
+  border-radius: 2px;
   object-fit: cover;
   background: var(--bg-canvas);
   flex-shrink: 0;
@@ -494,7 +494,7 @@
   justify-content: center;
   gap: 6px;
   padding: 7px 14px;
-  border-radius: 8px;
+  border-radius: 2px;
   background: #1d4ed8;
   border: 1px solid #3b82f6;
   color: #ffffff;
@@ -505,7 +505,7 @@
 }
 
 .history-spectator-btn:hover {
-  background: #1e40af;
+  background: var(--btn-amber-hover); color: #ffffff;
   color: #ffffff;
   text-decoration: none;
 }
@@ -522,7 +522,7 @@
   text-align: center;
   background: var(--bg-surface);
   border: 1px solid var(--border-subtle);
-  border-radius: 14px;
+  border-radius: 2px;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -569,4 +569,28 @@
   .history-picks-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
+}
+
+/* ===== ASTRAL BROADCAST (STYLE 1) OVERRIDES ===== */
+.history-topbar,
+.history-match-panel {
+  border-top: 2px solid var(--accent-gold);
+}
+.history-title {
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+}
+.history-spectator-btn {
+  background: var(--accent-gold);
+  border-color: var(--accent-gold);
+  color: #090b10;
+  font-family: var(--font-display);
+  clip-path: polygon(0 0, calc(100% - 8px) 0, 100% 8px, 100% 100%, 0 100%);
+}
+.history-spectator-btn:hover {
+  background: #e5c372;
+  color: #090b10;
+}
+:root[data-theme="light"] .history-spectator-btn {
+  color: #ffffff;
 }

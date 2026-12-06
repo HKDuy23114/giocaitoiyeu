@@ -2,7 +2,9 @@ import "../styles/calculator.css";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import HsrFilterIcons from "../components/HsrFilterIcons";
+import LanguageToggleButton from "../components/LanguageToggleButton";
 import ThemeToggleButton from "../components/ThemeToggleButton";
+import { useLanguage } from "../context/LanguageContext";
 import {
   filterAndSortLightCones,
   getCharPath,
@@ -66,6 +68,7 @@ function resolveAssetUrl(src) {
 }
 
 export default function DraftCalculator() {
+  const { t } = useLanguage();
   const [characters, setCharacters] = useState([]);
   const [lightcones, setLightcones] = useState([]);
   const [isLoading, setIsLoading] = useState(true);
@@ -97,8 +100,8 @@ export default function DraftCalculator() {
   });
 
   useEffect(() => {
-    document.title = "Tính Cost Đội Hình — Giỏ Cải Tôi Yêu";
-  }, []);
+    document.title = t("calculator.docTitle");
+  }, [t]);
 
   const loadData = useCallback((signal) => {
     return loadBalanceSheet({
@@ -281,7 +284,7 @@ export default function DraftCalculator() {
 
   const handleSaveTeam = () => {
     if (filledCount === 0) return;
-    const defaultName = `Đội hình #${savedTeams.length + 1}`;
+    const defaultName = t("calculator.defaultSavedName", { num: savedTeams.length + 1 });
     const name = teamNameInput.trim() || defaultName;
     const payload = buildCurrentPayload(name);
     const newEntry = {
@@ -294,12 +297,12 @@ export default function DraftCalculator() {
     setSavedTeams(next);
     writeSavedTeams(next);
     setTeamNameInput("");
-    showToast(`Đã lưu "${name}"`);
+    showToast(t("calculator.toastSaved", { name }));
   };
 
   const handleLoadSavedTeam = (entry) => {
     hydrateTeamPayload(entry);
-    showToast(`Đã nạp "${entry.n || "Đội hình"}"`);
+    showToast(t("calculator.toastLoaded", { name: entry.n || t("calculator.defaultLineupName") }));
   };
 
   const handleDeleteSavedTeam = (id) => {
@@ -311,8 +314,8 @@ export default function DraftCalculator() {
 
   const handleCopyShareLink = async (entry = null) => {
     const payload = entry
-      ? { n: entry.n || "Đội hình chia sẻ", c: Number(entry.c) || 0, s: entry.s || [] }
-      : buildCurrentPayload(teamNameInput.trim() || "Đội hình chia sẻ");
+      ? { n: entry.n || t("calculator.sharedLineupName"), c: Number(entry.c) || 0, s: entry.s || [] }
+      : buildCurrentPayload(teamNameInput.trim() || t("calculator.sharedLineupName"));
     if (!entry && filledCount === 0) return;
     const encoded = encodeSharePayload(payload);
     const url = new URL(window.location.href);
@@ -320,9 +323,9 @@ export default function DraftCalculator() {
     const shareUrl = url.toString();
     try {
       await navigator.clipboard.writeText(shareUrl);
-      showToast(entry ? `Đã copy link "${payload.n}"!` : "Đã copy link đội hình!");
+      showToast(entry ? t("calculator.toastCopiedItem", { name: payload.n }) : t("calculator.toastCopiedCurrent"));
     } catch {
-      window.prompt("Copy link đội hình bên dưới:", shareUrl);
+      window.prompt(t("calculator.copyPrompt"), shareUrl);
     }
   };
 
@@ -430,15 +433,16 @@ export default function DraftCalculator() {
             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
               <path d="M15 18l-6-6 6-6" />
             </svg>
-            Trang chủ
+            {t("common.home")}
           </Link>
-          <h1 className="calc-title">Tính Cost Đội Hình — Giỏ Cải Tôi Yêu</h1>
+          <h1 className="calc-title">{t("calculator.title")}</h1>
         </div>
 
-        <nav className="calc-nav-links" aria-label="Chuyển nhanh công cụ">
+        <nav className="calc-nav-links" aria-label={t("home.toolsNavAria")}>
+          <LanguageToggleButton compact />
           <ThemeToggleButton compact />
           <Link to="/data" className="calc-nav-btn">
-            Bảng điểm cân bằng
+            {t("common.balanceSheetFull")}
           </Link>
         </nav>
       </header>
@@ -446,10 +450,10 @@ export default function DraftCalculator() {
       {usingFallback && (
         <div className="data-notice-bar" role="status">
           <span>
-            Không kết nối được Google Sheets trực tuyến — đang dùng dữ liệu dự phòng cục bộ.
+            {t("common.sheetsFallbackNotice")}
           </span>
           <button type="button" onClick={loadData}>
-            Thử tải lại
+            {t("common.retryLoad")}
           </button>
         </div>
       )}
@@ -458,11 +462,11 @@ export default function DraftCalculator() {
         {/* LEFT: 4-SLOT LINEUP & SUMMARY */}
         <section className="left-panel" aria-labelledby="team-builder-heading">
           <div className="calc-section-header">
-            <h2 id="team-builder-heading">Đội Hình 4 Nhân Vật ({filledCount}/4)</h2>
+            <h2 id="team-builder-heading">{t("calculator.teamHeading", { count: filledCount })}</h2>
             <span className="calc-section-hint">
               {activeSlot !== null
-                ? `Đang chọn nhân vật thay thế cho Vị trí #${activeSlot + 1}`
-                : "Bấm vào vị trí bất kỳ để thay tướng hoặc gắn Light Cone"}
+                ? t("calculator.replacingHint", { slot: activeSlot + 1 })
+                : t("calculator.defaultHint")}
             </span>
           </div>
 
@@ -480,9 +484,9 @@ export default function DraftCalculator() {
                         setActiveSlot((prev) => (prev === index ? null : index))
                       }
                     >
-                      <span className="calc-empty-num">Vị trí #{index + 1}</span>
+                      <span className="calc-empty-num">{t("calculator.slotLabel", { slot: index + 1 })}</span>
                       <span className="calc-empty-hint">
-                        {isSelectedTarget ? "Chọn tướng bên phải" : "Trống"}
+                        {isSelectedTarget ? t("calculator.pickRightHint") : t("calculator.emptySlot")}
                       </span>
                     </button>
                   </div>
@@ -501,7 +505,7 @@ export default function DraftCalculator() {
                   <div
                     role="button"
                     tabIndex={0}
-                    aria-label={`Vị trí #${index + 1}: ${char.characterName}`}
+                    aria-label={t("calculator.slotAria", { slot: index + 1, name: char.characterName })}
                     className={`slot-box filled rarity-${rarity} ${
                       isSelectedTarget ? "is-target-slot" : ""
                     }`}
@@ -523,7 +527,7 @@ export default function DraftCalculator() {
 
                     <div className="calc-slot-top">
                       <select
-                        aria-label={`Tinh Hồn của ${char.characterName}`}
+                        aria-label={t("calculator.eidolonAria", { name: char.characterName })}
                         value={char.eidolon}
                         onClick={(e) => e.stopPropagation()}
                         onChange={(e) => changeEidolon(index, e.target.value)}
@@ -547,7 +551,7 @@ export default function DraftCalculator() {
                           <button
                             type="button"
                             className="calc-lc-trigger"
-                            title="Đổi hoặc gỡ Nón Ánh Sáng"
+                            title={t("calculator.lcTriggerTitle")}
                             onClick={(e) => {
                               e.stopPropagation();
                               openLCModal(index);
@@ -561,7 +565,7 @@ export default function DraftCalculator() {
 
                           <div className="calc-lc-meta">
                             <select
-                              aria-label={`Tích Tầng Light Cone của ${char.characterName}`}
+                              aria-label={t("calculator.superimpositionAria", { name: char.characterName })}
                               value={char.superimposition}
                               onClick={(e) => e.stopPropagation()}
                               onChange={(e) =>
@@ -587,7 +591,7 @@ export default function DraftCalculator() {
                             openLCModal(index);
                           }}
                         >
-                          + Gắn Light Cone
+                          {t("calculator.addLcBtn")}
                         </button>
                       )}
 
@@ -602,7 +606,7 @@ export default function DraftCalculator() {
                     onClick={() => removeCharacter(index)}
                     className="slot-delete"
                   >
-                    Gỡ {char.characterName}
+                    {t("calculator.removeCharBtn", { name: char.characterName })}
                   </button>
                 </div>
               );
@@ -612,14 +616,14 @@ export default function DraftCalculator() {
           <div className="calc-summary-panel">
             <div className="calc-summary-row">
               <span className="calc-summary-label">
-                Cost Đội Hình (Nhân vật + Light Cone)
+                {t("calculator.rosterCostLabel")}
               </span>
               <span className="calc-summary-num">{rosterCost.toFixed(1)}</span>
             </div>
 
             <div className="calc-summary-row">
               <label htmlFor="calc-cycle-input" className="calc-summary-label">
-                Số Cycle sử dụng (× 5 Cost / Cycle)
+                {t("calculator.cycleLabel")}
               </label>
               <input
                 id="calc-cycle-input"
@@ -637,7 +641,7 @@ export default function DraftCalculator() {
             <div className="calc-total-footer">
               <div className="calc-total-block">
                 <span className="calc-total-caption">
-                  Tổng quy đổi ({rosterCost.toFixed(1)} Cost + {safeCycle} Cycle × 5)
+                  {t("calculator.totalConverted", { cost: rosterCost.toFixed(1), cycle: safeCycle })}
                 </span>
                 <span className="calc-total-val">{totalPoint.toFixed(2)}</span>
               </div>
@@ -649,7 +653,7 @@ export default function DraftCalculator() {
                   disabled={filledCount === 0}
                   onClick={handleSaveTeam}
                 >
-                  Lưu team
+                  {t("calculator.saveTeamBtn")}
                 </button>
 
                 {confirmClearAll ? (
@@ -659,14 +663,14 @@ export default function DraftCalculator() {
                       className="calc-saved-del-confirm"
                       onClick={clearAll}
                     >
-                      Xác nhận xóa
+                      {t("calculator.confirmClearAll")}
                     </button>
                     <button
                       type="button"
                       className="calc-saved-cancel"
                       onClick={() => setConfirmClearAll(false)}
                     >
-                      Hủy
+                      {t("common.cancel")}
                     </button>
                   </>
                 ) : (
@@ -676,7 +680,7 @@ export default function DraftCalculator() {
                     disabled={filledCount === 0 && safeCycle === 0}
                     className="clear-btn"
                   >
-                    Xóa toàn bộ đội hình
+                    {t("calculator.clearAllBtn")}
                   </button>
                 )}
               </div>
@@ -685,7 +689,7 @@ export default function DraftCalculator() {
 
           <div className="calc-saved-panel">
             <div className="calc-saved-header">
-              <h3>Đội Hình Đã Lưu ({savedTeams.length})</h3>
+              <h3>{t("calculator.savedTeamsHeading", { count: savedTeams.length })}</h3>
               {shareToast && <span className="calc-toast-msg">{shareToast}</span>}
             </div>
 
@@ -693,8 +697,8 @@ export default function DraftCalculator() {
               <input
                 type="text"
                 className="calc-save-input"
-                aria-label="Tên đội hình để lưu"
-                placeholder="Đặt tên đội hình trước khi bấm Lưu team (tùy chọn)..."
+                aria-label={t("calculator.savedNameAria")}
+                placeholder={t("calculator.savedNamePlaceholder")}
                 value={teamNameInput}
                 maxLength={40}
                 onChange={(e) => setTeamNameInput(e.target.value)}
@@ -706,7 +710,7 @@ export default function DraftCalculator() {
 
             {savedTeams.length === 0 ? (
               <p className="calc-saved-empty">
-                Chưa có đội hình nào được lưu trên trình duyệt này.
+                {t("calculator.savedEmpty")}
               </p>
             ) : (
               <div className="calc-saved-list">
@@ -717,7 +721,7 @@ export default function DraftCalculator() {
                     <div key={entry.id} className="calc-saved-item">
                       <div className="calc-saved-info">
                         <span className="calc-saved-title">
-                          {entry.n || "Đội hình"} — {Number(entry.totalPoint ?? 0).toFixed(2)} đ
+                          {entry.n || t("calculator.defaultLineupName")} — {Number(entry.totalPoint ?? 0).toFixed(2)} {t("calculator.pointUnit")}
                           {Number(entry.c) > 0 ? ` (${entry.c} Cycle)` : ""}
                         </span>
                         <div className="calc-saved-roster">
@@ -766,14 +770,14 @@ export default function DraftCalculator() {
                               className="calc-saved-del-confirm"
                               onClick={() => handleDeleteSavedTeam(entry.id)}
                             >
-                              Xác nhận
+                              {t("common.confirm")}
                             </button>
                             <button
                               type="button"
                               className="calc-saved-cancel"
                               onClick={() => setConfirmDeleteId(null)}
                             >
-                              Hủy
+                              {t("common.cancel")}
                             </button>
                           </>
                         ) : (
@@ -783,23 +787,23 @@ export default function DraftCalculator() {
                               className="calc-saved-load"
                               onClick={() => handleLoadSavedTeam(entry)}
                             >
-                              Nạp
+                              {t("calculator.loadBtn")}
                             </button>
                             <button
                               type="button"
                               className="calc-saved-link"
-                              aria-label={`Copy link ${entry.n || "đội hình"}`}
+                              aria-label={t("calculator.copyLinkAria", { name: entry.n || t("calculator.defaultLineupName") })}
                               onClick={() => handleCopyShareLink(entry)}
                             >
-                              Link
+                              {t("calculator.linkBtn")}
                             </button>
                             <button
                               type="button"
                               className="calc-saved-del"
-                              aria-label={`Xóa ${entry.n || "đội hình"}`}
+                              aria-label={t("calculator.deleteAria", { name: entry.n || t("calculator.defaultLineupName") })}
                               onClick={() => setConfirmDeleteId(entry.id)}
                             >
-                              Xóa
+                              {t("common.delete")}
                             </button>
                           </>
                         )}
@@ -815,14 +819,14 @@ export default function DraftCalculator() {
         {/* RIGHT: CHARACTER POOL */}
         <section className="char-panel" aria-labelledby="calc-pool-heading">
           <div className="calc-section-header">
-            <h2 id="calc-pool-heading">Kho Nhân Vật ({filteredCharacters.length})</h2>
+            <h2 id="calc-pool-heading">{t("calculator.poolHeading", { count: filteredCharacters.length })}</h2>
           </div>
 
           <div className="calc-filter-bar">
             <input
               type="text"
-              aria-label="Tìm nhân vật"
-              placeholder="Tìm tên nhân vật..."
+              aria-label={t("calculator.searchCharAria")}
+              placeholder={t("calculator.searchCharPlaceholder")}
               value={charSearch}
               onChange={(e) => setCharSearch(e.target.value)}
               onKeyDown={(e) => {
@@ -837,7 +841,7 @@ export default function DraftCalculator() {
             />
 
             {[
-              { id: "all", label: "Tất cả" },
+              { id: "all", label: t("common.all") },
               { id: "5", label: "5★" },
               { id: "4", label: "4★" },
             ].map((tab) => (
@@ -859,19 +863,19 @@ export default function DraftCalculator() {
             />
 
             <select
-              aria-label="Sắp xếp nhân vật"
+              aria-label={t("calculator.sortCharAria")}
               className="calc-sort-select"
               value={sortBy}
               onChange={(e) => setSortBy(e.target.value)}
             >
-              <option value="name">Tên A → Z</option>
+              <option value="name">{t("calculator.sortNameAZ")}</option>
             </select>
           </div>
 
           <div className="char-grid">
             {isLoading ? (
               <p style={{ gridColumn: "1 / -1", color: "#94a3b8" }}>
-                Đang tải danh sách nhân vật...
+                {t("calculator.loadingChars")}
               </p>
             ) : (
               filteredCharacters.map((c) => {
@@ -913,13 +917,15 @@ export default function DraftCalculator() {
         >
           <div className="calc-modal-box" onClick={(e) => e.stopPropagation()}>
             <h2 id="calc-lc-title">
-              Gắn Nón Ánh Sáng {modalOwnerName ? `cho ${modalOwnerName}` : ""}
+              {t("calculator.lcModalTitle", {
+                owner: modalOwnerName ? t("calculator.lcModalOwnerPrefix", { name: modalOwnerName }) : "",
+              })}
             </h2>
 
             <input
               type="text"
-              aria-label="Tìm kiếm Light Cone"
-              placeholder="Tìm theo tên Light Cone hoặc tên nhân vật..."
+              aria-label={t("calculator.lcSearchAria")}
+              placeholder={t("calculator.lcSearchPlaceholder")}
               value={lcSearch}
               onChange={(e) => setLcSearch(e.target.value)}
               className="search-input"
@@ -935,8 +941,8 @@ export default function DraftCalculator() {
                 onClick={() => setSelectedLC({ lightConeName: "none", imageUrl: "" })}
                 onDoubleClick={() => applyLC({ lightConeName: "none", imageUrl: "" })}
               >
-                <p>Không dùng / Gỡ Nón</p>
-                <span className="calc-lc-owner">0.0 Cost</span>
+                <p>{t("calculator.lcNoneTitle")}</p>
+                <span className="calc-lc-owner">{t("calculator.lcNoneCost")}</span>
               </button>
 
               {filteredLightcones.map((lc) => {
@@ -952,7 +958,7 @@ export default function DraftCalculator() {
                     onClick={() => setSelectedLC(lc)}
                     onDoubleClick={() => applyLC(lc)}
                   >
-                    {isSig && <span className="calc-lc-sig">Trấn</span>}
+                    {isSig && <span className="calc-lc-sig">{t("common.signature")}</span>}
                     <span className="calc-lc-s1">S1 +{s1.toFixed(1)}</span>
                     <img
                       src={resolveAssetUrl(lc.imageUrl)}
@@ -974,7 +980,7 @@ export default function DraftCalculator() {
                 className="calc-btn-cancel"
                 onClick={() => setShowLCModal(false)}
               >
-                Hủy
+                {t("common.cancel")}
               </button>
               <button
                 type="button"
@@ -982,7 +988,7 @@ export default function DraftCalculator() {
                 disabled={!selectedLC}
                 onClick={() => applyLC(selectedLC)}
               >
-                Xác nhận gắn Nón
+                {t("calculator.confirmAttachLc")}
               </button>
             </div>
           </div>

@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useLanguage } from "../context/LanguageContext";
 
 /**
  * LineupStage:
@@ -36,6 +37,7 @@ export default function LineupStage({
   isAdmin = false,
   onUpdateMatchField,
 }) {
+  const { t } = useLanguage();
   const [selectedItem, setSelectedItem] = useState(null);
   const [dragItem, setDragItem] = useState(null);
   const [dragOverKey, setDragOverKey] = useState(null);
@@ -310,7 +312,7 @@ export default function LineupStage({
             <div className="lineup-card-top-right">
               <select
                 className="slot-tier-select"
-                aria-label={`Tinh Hồn của ${char.characterName}`}
+                aria-label={t("lineup.eidolonAria", { name: char.characterName })}
                 disabled={!canEditGear}
                 value={char.eidolon || "E0"}
                 onClick={(e) => e.stopPropagation()}
@@ -341,7 +343,7 @@ export default function LineupStage({
                 }}
                 title={
                   canEditGear
-                    ? `${char.lightCone?.lightConeName || "Light Cone"} — Nhấn để đổi Nón`
+                    ? t("lineup.lcChangeTitle", { lc: char.lightCone?.lightConeName || "Light Cone" })
                     : char.lightCone?.lightConeName || "Light Cone"
                 }
               >
@@ -355,7 +357,7 @@ export default function LineupStage({
                     <span className="slot-lc-cost">+{lcPoint.toFixed(1)}</span>
                     <select
                       className="slot-tier-select"
-                      aria-label={`Tích Tầng Nón của ${char.characterName}`}
+                      aria-label={t("lineup.lcSuperAria", { name: char.characterName })}
                       disabled={!canEditGear}
                       value={char.superimposition || "S1"}
                       onClick={(e) => e.stopPropagation()}
@@ -371,12 +373,12 @@ export default function LineupStage({
                 ) : (
                   <div className="lineup-lc-info">
                     <span className="lineup-lc-name">
-                      {char.lightCone?.lightConeName || "Nón Ánh Sáng"}
+                      {char.lightCone?.lightConeName || t("lineup.lcDefaultName")}
                     </span>
                     <div className="lineup-lc-sub-row">
                       <select
                         className="slot-tier-select"
-                        aria-label={`Tích Tầng Nón của ${char.characterName}`}
+                        aria-label={t("lineup.lcSuperAria", { name: char.characterName })}
                         disabled={!canEditGear}
                         value={char.superimposition || "S1"}
                         onClick={(e) => e.stopPropagation()}
@@ -402,7 +404,7 @@ export default function LineupStage({
                   onOpenLCModal(draftIndex);
                 }}
               >
-                + Chọn Nón Ánh Sáng
+                {t("lineup.addLcBtn")}
               </button>
             ) : null}
           </div>
@@ -436,8 +438,8 @@ export default function LineupStage({
                   type="button"
                   className="lineup-act-btn icon-only"
                   disabled={posIndex === 0}
-                  title="Di chuyển sang trái"
-                  aria-label="Di chuyển sang trái"
+                  title={t("lineup.moveLeft")}
+                  aria-label={t("lineup.moveLeft")}
                   onClick={() => handleReorderInNode(teamKey, location, draftIndex, -1)}
                 >
                   ‹
@@ -446,8 +448,8 @@ export default function LineupStage({
                   type="button"
                   className="lineup-act-btn icon-only"
                   disabled={posIndex >= nodeLength - 1}
-                  title="Di chuyển sang phải"
-                  aria-label="Di chuyển sang phải"
+                  title={t("lineup.moveRight")}
+                  aria-label={t("lineup.moveRight")}
                   onClick={() => handleReorderInNode(teamKey, location, draftIndex, 1)}
                 >
                   ›
@@ -458,8 +460,8 @@ export default function LineupStage({
                   disabled={!canMoveToOtherNode}
                   title={
                     canMoveToOtherNode
-                      ? `Chuyển sang ${otherNode === "node1" ? "Node 1" : "Node 2"}`
-                      : `${otherNode === "node1" ? "Node 1" : "Node 2"} đã đủ 4/4`
+                      ? t("lineup.moveToNode", { node: otherNode === "node1" ? "Node 1" : "Node 2" })
+                      : t("lineup.nodeFull", { node: otherNode === "node1" ? "Node 1" : "Node 2" })
                   }
                   onClick={() => handleAssignToNode(teamKey, draftIndex, otherNode)}
                 >
@@ -468,8 +470,8 @@ export default function LineupStage({
                 <button
                   type="button"
                   className="lineup-act-btn danger icon-only"
-                  title="Bỏ khỏi Node"
-                  aria-label="Bỏ khỏi Node"
+                  title={t("lineup.removeFromNode")}
+                  aria-label={t("lineup.removeFromNode")}
                   onClick={() => handleRemoveFromNodes(teamKey, draftIndex)}
                 >
                   ×
@@ -543,15 +545,15 @@ export default function LineupStage({
                   handleAssignToNode(teamKey, selectedItem.draftIndex, nodeKey)
                 }
               >
-                <span className="lineup-empty-pos">Vị trí {slotNumber}</span>
+                <span className="lineup-empty-pos">{t("lineup.slotPosition", { slot: slotNumber })}</span>
                 <span className="lineup-empty-hint">
                   {hasDragForTeam
-                    ? "Thả vào đây"
+                    ? t("lineup.dropHere")
                     : canClickEmpty
-                    ? "Nhấn để đặt vào đây"
+                    ? t("lineup.clickToPlace")
                     : editable
-                    ? "Kéo thả hoặc chọn"
-                    : "Trống"}
+                    ? t("lineup.dragOrSelect")
+                    : t("lineup.empty")}
                 </span>
               </button>
             );
@@ -564,15 +566,13 @@ export default function LineupStage({
   return (
     <section
       className={`lineup-stage ${isSingleTeamRole ? "is-single-team" : "is-dual-team"}`}
-      aria-label="Sắp xếp đội hình Node 1 và Node 2"
+      aria-label={t("lineup.stageAria")}
     >
       {finalWinner && (
         <div className="lineup-winner-banner">
           {finalWinner === "DRAW"
-            ? `HÒA ĐIỂM (${team1TotalPoint.toFixed(2)} - ${team2TotalPoint.toFixed(2)})`
-            : `${finalWinner} CHIẾN THẮNG! (${team1TotalPoint.toFixed(
-                2
-              )} - ${team2TotalPoint.toFixed(2)})`}
+            ? t("lineup.drawBanner", { s1: team1TotalPoint.toFixed(2), s2: team2TotalPoint.toFixed(2) })
+            : t("lineup.winnerBanner", { winner: finalWinner, s1: team1TotalPoint.toFixed(2), s2: team2TotalPoint.toFixed(2) })}
         </div>
       )}
 
@@ -594,18 +594,18 @@ export default function LineupStage({
             <article
               key={teamKey}
               className={`lineup-team-board ${meta.accentClass}`}
-              aria-label={`Đội hình ${meta.name}`}
+              aria-label={t("lineup.teamAria", { name: meta.name })}
             >
               <header className="lineup-team-header">
                 <div className="lineup-team-identity">
                   <h2>{meta.name}</h2>
                   <span className="lineup-progress-pill">
-                    Đã xếp {placedTotal}/8
+                    {t("lineup.placedCount", { count: placedTotal })}
                   </span>
                   <span
                     className={`lineup-commit-pill ${isCommitted ? "is-committed" : "is-pending"}`}
                   >
-                    {isCommitted ? "Đã chốt" : "Chưa chốt"}
+                    {isCommitted ? t("lineup.committedBadge") : t("lineup.uncommittedBadge")}
                   </span>
                 </div>
 
@@ -614,24 +614,24 @@ export default function LineupStage({
                     Cost: <strong>{meta.stats.totalCost.toFixed(1)}</strong>
                   </span>
                   <span className="telemetry-pill">
-                    Chấp:{" "}
+                    {t("lineup.handicapLabel")}{" "}
                     <strong>
                       {meta.stats.basePoint >= 0 ? "+" : ""}
                       {meta.stats.basePoint.toFixed(2)}
                     </strong>
                   </span>
                   <span className="telemetry-pill highlight">
-                    Tổng: <strong>{meta.totalPoint.toFixed(2)}</strong>
+                    {t("lineup.totalLabel")} <strong>{meta.totalPoint.toFixed(2)}</strong>
                   </span>
                 </div>
               </header>
 
               {(isAdmin || matchResult?.isFinalized) && (
-                <div className="lineup-cycle-strip" aria-label={`Điểm Cycle ${meta.name}`}>
+                <div className="lineup-cycle-strip" aria-label={t("lineup.cycleStripAria", { name: meta.name })}>
                   {isAdmin && onUpdateMatchField ? (
                     <>
                       <label className="lineup-cycle-field">
-                        <span>Nửa 1</span>
+                        <span>{t("lineup.half1")}</span>
                         <input
                           type="number"
                           min="0"
@@ -643,7 +643,7 @@ export default function LineupStage({
                         />
                       </label>
                       <label className="lineup-cycle-field">
-                        <span>Nửa 2</span>
+                        <span>{t("lineup.half2")}</span>
                         <input
                           type="number"
                           min="0"
@@ -667,7 +667,7 @@ export default function LineupStage({
                         />
                       </label>
                       <label className="lineup-cycle-field">
-                        <span>Phạt</span>
+                        <span>{t("lineup.penalty")}</span>
                         <input
                           type="number"
                           min="0"
@@ -681,10 +681,10 @@ export default function LineupStage({
                     </>
                   ) : (
                     <div className="lineup-cycle-readonly">
-                      <span>Nửa 1: <strong>{meta.scoreData?.firstHalf ?? 0}</strong></span>
-                      <span>Nửa 2: <strong>{meta.scoreData?.secondHalf ?? 0}</strong></span>
-                      <span>Deaths: <strong>{meta.scoreData?.deaths ?? 0}</strong></span>
-                      <span>Phạt: <strong>{meta.scoreData?.penalty ?? 0}</strong></span>
+                      <span>{t("lineup.half1")}: <strong>{meta.scoreData?.firstHalf ?? 0}</strong></span>
+                      <span>{t("lineup.half2")}: <strong>{meta.scoreData?.secondHalf ?? 0}</strong></span>
+                      <span>{t("lineup.deaths")}: <strong>{meta.scoreData?.deaths ?? 0}</strong></span>
+                      <span>{t("lineup.penalty")}: <strong>{meta.scoreData?.penalty ?? 0}</strong></span>
                     </div>
                   )}
                 </div>
@@ -695,10 +695,10 @@ export default function LineupStage({
                   {role !== "host" && (
                     <p className="lineup-instruction">
                       {isLocked
-                        ? "Bàn Draft đang bị khóa bởi Trọng tài."
+                        ? t("lineup.lockedNotice")
                         : selectedItem?.teamKey === teamKey
-                        ? "Đang chọn 1 nhân vật — nhấn vào ô trống hoặc nhân vật khác để đặt / đổi chỗ."
-                        : "Xếp 8 nhân vật vào Node 1 & Node 2, nhấn vào nhân vật để đổi vị trí hoặc chọn Nón Ánh Sáng."}
+                        ? t("lineup.selectedCharNotice")
+                        : t("lineup.defaultLineupNotice")}
                     </p>
                   )}
                   <div className="lineup-toolbar-btns">
@@ -708,7 +708,7 @@ export default function LineupStage({
                         className="lineup-tool-btn"
                         onClick={() => handleAutoFill(teamKey, meta.pickIndices)}
                       >
-                        Tự xếp nhanh
+                        {t("lineup.autoArrange")}
                       </button>
                     )}
                     {placedTotal > 0 && (
@@ -717,7 +717,7 @@ export default function LineupStage({
                         className="lineup-tool-btn subtle"
                         onClick={() => handleClearNodes(teamKey)}
                       >
-                        Xếp lại
+                        {t("lineup.resetArrange")}
                       </button>
                     )}
                     {onCommitTeamLineup && !isCommitted && role !== "host" && (
@@ -727,7 +727,7 @@ export default function LineupStage({
                         disabled={isLocked}
                         onClick={() => onCommitTeamLineup(teamKey)}
                       >
-                        Chốt đội hình &amp; Nón
+                        {t("lineup.commitLineup")}
                       </button>
                     )}
                   </div>
@@ -736,10 +736,11 @@ export default function LineupStage({
 
               {isHiddenFromViewer ? (
                 <div className="lineup-hidden-notice">
-                  <strong>{meta.name} đang xếp đội hình &amp; lắp Nón Ánh Sáng</strong>
+                  <strong>{t("lineup.hiddenTitle", { name: meta.name })}</strong>
                   <p>
-                    Cách chia Node 1 / Node 2 và Nón Ánh Sáng đang được ẩn. Sau khi đội bấm{" "}
-                    <strong>Chốt đội hình &amp; Nón</strong>, toàn bộ thông tin sẽ hiện lên tại đây.
+                    {t("lineup.hiddenDescStart")}
+                    <strong>{t("lineup.commitLineup")}</strong>
+                    {t("lineup.hiddenDescEnd")}
                   </p>
                 </div>
               ) : (
@@ -775,10 +776,10 @@ export default function LineupStage({
                   onDrop={(e) => editable && handleDropOnPool(e, teamKey)}
                 >
                   <div className="lineup-pool-header">
-                    <span>Nhân vật chưa xếp ({unassignedIndices.length})</span>
+                    <span>{t("lineup.unassignedHeading", { count: unassignedIndices.length })}</span>
                     {editable && (
                       <span className="lineup-pool-tip">
-                        Kéo thả nhân vật vào Node 1 / Node 2 hoặc nhấn + Node
+                        {t("lineup.unassignedHint")}
                       </span>
                     )}
                   </div>
@@ -790,7 +791,7 @@ export default function LineupStage({
                     </div>
                   ) : (
                     <div className="lineup-pool-drop-hint">
-                      Thả nhân vật vào đây để bỏ khỏi Node
+                      {t("lineup.dropToUnassign")}
                     </div>
                   )}
                 </div>
@@ -801,14 +802,14 @@ export default function LineupStage({
                 {renderNodeBlock(
                   teamKey,
                   "node1",
-                  "Node 1 · Nửa 1",
+                  t("lineup.node1Title"),
                   bossPick[0] || null,
                   teamLineup.node1
                 )}
                 {renderNodeBlock(
                   teamKey,
                   "node2",
-                  "Node 2 · Nửa 2",
+                  t("lineup.node2Title"),
                   bossPick[1] || null,
                   teamLineup.node2
                 )}
@@ -829,7 +830,7 @@ export default function LineupStage({
                 className="lineup-tool-btn subtle"
                 onClick={() => onUncommitTeamLineup("team1")}
               >
-                Mở chốt {team1Name}
+                {t("lineup.unlockTeam", { team: team1Name })}
               </button>
             )}
           </div>
@@ -841,8 +842,8 @@ export default function LineupStage({
               onClick={() => setHostEditMode((v) => !v)}
             >
               {hostEditMode
-                ? "Xong chỉnh sửa đội hình (Thu gọn để chụp)"
-                : "Chỉnh sửa đội hình (Host)"}
+                ? t("lineup.hostDoneEdit")
+                : t("lineup.hostStartEdit")}
             </button>
           </div>
 
@@ -853,7 +854,7 @@ export default function LineupStage({
                 className="lineup-tool-btn subtle"
                 onClick={() => onUncommitTeamLineup("team2")}
               >
-                Mở chốt {team2Name}
+                {t("lineup.unlockTeam", { team: team2Name })}
               </button>
             )}
           </div>

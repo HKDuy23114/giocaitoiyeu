@@ -1,7 +1,9 @@
+import { useLanguage } from "../context/LanguageContext";
 import { useTheme } from "../context/ThemeContext";
 
 export default function ThemeToggleButton({ compact = false }) {
   const { theme, toggleTheme } = useTheme();
+  const { t } = useLanguage();
   const isDark = theme === "dark";
 
   return (
@@ -9,8 +11,8 @@ export default function ThemeToggleButton({ compact = false }) {
       type="button"
       className={`theme-toggle-btn${compact ? " compact" : ""}`}
       onClick={toggleTheme}
-      aria-label={isDark ? "Chuyển sang giao diện Sáng" : "Chuyển sang giao diện Tối"}
-      title={isDark ? "Chuyển sang giao diện Sáng" : "Chuyển sang giao diện Tối"}
+      aria-label={isDark ? t("common.switchToLight") : t("common.switchToDark")}
+      title={isDark ? t("common.switchToLight") : t("common.switchToDark")}
     >
       {isDark ? (
         <svg
@@ -49,7 +51,7 @@ export default function ThemeToggleButton({ compact = false }) {
           <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z" />
         </svg>
       )}
-      <span>{isDark ? "Sáng" : "Tối"}</span>
+      <span>{isDark ? t("common.themeLight") : t("common.themeDark")}</span>
     </button>
   );
 }
