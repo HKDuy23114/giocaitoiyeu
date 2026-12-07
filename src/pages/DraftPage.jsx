@@ -1,4 +1,4 @@
-import { memo, useCallback, useEffect, useMemo, useState } from "react";
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import "../styles/draft.css";
 import { onValue, ref, remove, set, update } from "firebase/database";
 import { db } from "../firebase";
@@ -380,6 +380,9 @@ export default function DraftPage() {
     initialView === "lineup" ? "lineup" : null
   );
   const [roomCreatedAt, setRoomCreatedAt] = useState(null);
+  const videoCacheRef = useRef(new Map());
+  const [preloadedVideoUrls, setPreloadedVideoUrls] = useState({});
+  const [failedVideoUrls, setFailedVideoUrls] = useState({});
   const { user: discordUser } = useDiscordAuth();
   const [roomPasswordHash, setRoomPasswordHash] = useState("");
   const [roomLegacyPassword, setRoomLegacyPassword] = useState("");
@@ -865,6 +868,105 @@ export default function DraftPage() {
 
     return () => unsub();
   }, [roomID, role, isDraftHydrated, draft.length]);
+
+  // Background-preload .webm videos as characters are picked; abort/revoke on undo or room reset
+  useEffect(() => {
+    const cache = videoCacheRef.current;
+    const neededUrls = new Set();
+
+    if (isRoomAuthorized) {
+      draft.forEach((char, idx) => {
+        if (!char || BAN_SLOTS_SET.has(idx)) return;
+        const url = getCharacterVideoUrl(char);
+        if (url) neededUrls.add(url);
+      });
+    }
+
+    // Revoke & abort videos removed by Undo or Reset
+    let removedAny = false;
+    for (const [url, entry] of cache.entries()) {
+      if (!neededUrls.has(url)) {
+        entry.controller.abort();
+        if (entry.blobUrl) {
+          URL.revokeObjectURL(entry.blobUrl);
+        }
+        cache.delete(url);
+        removedAny = true;
+      }
+    }
+    if (removedAny) {
+      setPreloadedVideoUrls((prev) => {
+        let changed = false;
+        const next = {};
+        for (const [u, b] of Object.entries(prev)) {
+          if (neededUrls.has(u)) next[u] = b;
+          else changed = true;
+        }
+        return changed ? next : prev;
+      });
+      setFailedVideoUrls((prev) => {
+        let changed = false;
+        const next = {};
+        for (const [u, v] of Object.entries(prev)) {
+          if (neededUrls.has(u)) next[u] = v;
+          else changed = true;
+        }
+        return changed ? next : prev;
+      });
+    }
+
+    // Start background fetch for newly picked characters
+    for (const url of neededUrls) {
+      if (cache.has(url)) continue;
+      const controller = new AbortController();
+      const entry = { controller, blobUrl: null, status: "loading" };
+      cache.set(url, entry);
+
+      fetch(url, { signal: controller.signal })
+        .then(async (res) => {
+          const ct = (res.headers.get("content-type") || "").toLowerCase();
+          if (!res.ok || (ct && !ct.startsWith("video/"))) {
+            throw new Error("Not a video asset");
+          }
+          const blob = await res.blob();
+          if (controller.signal.aborted || cache.get(url) !== entry) return;
+          const blobUrl = URL.createObjectURL(blob);
+          entry.blobUrl = blobUrl;
+          entry.status = "ready";
+          setPreloadedVideoUrls((prev) => ({ ...prev, [url]: blobUrl }));
+        })
+        .catch((err) => {
+          if (err?.name === "AbortError" || controller.signal.aborted) return;
+          if (cache.get(url) === entry) {
+            entry.status = "error";
+            setFailedVideoUrls((prev) => ({ ...prev, [url]: true }));
+          }
+        });
+    }
+  }, [draft, isRoomAuthorized]);
+
+  // Clean up all cached Blob URLs when leaving DraftPage
+  useEffect(() => {
+    const cache = videoCacheRef.current;
+    return () => {
+      for (const entry of cache.values()) {
+        entry.controller.abort();
+        if (entry.blobUrl) {
+          URL.revokeObjectURL(entry.blobUrl);
+        }
+      }
+      cache.clear();
+    };
+  }, []);
+
+  const resolvePreloadedVideoUrl = useCallback(
+    (char) => {
+      const raw = getCharacterVideoUrl(char);
+      if (!raw || failedVideoUrls[raw]) return "";
+      return preloadedVideoUrls[raw] || raw;
+    },
+    [preloadedVideoUrls, failedVideoUrls]
+  );
 
   // Upgrade legacy timer state (without turnStartedAt) once when clock becomes eligible
   useEffect(() => {
@@ -1962,7 +2064,7 @@ export default function DraftPage() {
             onChangeEidolon={changeEidolon}
             onChangeSuperimposition={changeSuperimposition}
             resolveAssetUrl={resolveAssetUrl}
-            getCharacterVideoUrl={getCharacterVideoUrl}
+            getCharacterVideoUrl={resolvePreloadedVideoUrl}
             t1Stats={t1Stats}
             t2Stats={t2Stats}
             team1TotalPoint={team1TotalPoint}
