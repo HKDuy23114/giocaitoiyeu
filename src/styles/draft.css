@@ -3231,7 +3231,7 @@
 
 .lineup-lc-row.compact {
   flex-direction: row-reverse;
-  align-items: center;
+  align-items: flex-end;
   justify-content: flex-start;
   gap: 6px;
   padding: 0;
@@ -3256,6 +3256,9 @@
 
 .lineup-lc-row.compact.is-clickable:hover .lineup-lc-thumb {
   border-color: var(--accent-gold);
+  box-shadow:
+    0 0 0 2px rgba(7, 10, 18, 0.96),
+    0 8px 18px rgba(0, 0, 0, 0.9);
 }
 
 .lineup-lc-thumb {
@@ -3263,13 +3266,23 @@
   height: 52px;
   border-radius: 2px;
   object-fit: cover;
-  border: 1px solid rgba(250, 204, 21, 0.35);
+  border: 1.5px solid rgba(250, 204, 21, 0.65);
+  background: #0b0e14;
+  box-shadow:
+    0 0 0 1.5px rgba(7, 10, 18, 0.88),
+    0 4px 10px rgba(0, 0, 0, 0.78);
   flex-shrink: 0;
 }
 
 .lineup-lc-row.compact .lineup-lc-thumb {
   width: 58px;
   height: 68px;
+  border-radius: 4px;
+  border: 1.5px solid rgba(250, 204, 21, 0.78);
+  box-shadow:
+    0 0 0 2px rgba(7, 10, 18, 0.94),
+    0 6px 14px rgba(0, 0, 0, 0.88);
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
 }
 
 .lineup-lc-info {
@@ -3593,4 +3606,17 @@
 
 :root[lang="en"] .grid .tile.is-staged.is-ban-turn::after {
   content: "BANNING";
+}
+
+/* ===== LINEUP VIDEO TOGGLE BAR ===== */
+.lineup-media-bar {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.lineup-tool-btn.is-video-on {
+  border-color: var(--accent-gold);
+  color: var(--accent-gold-text);
 }

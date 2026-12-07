@@ -428,7 +428,7 @@ export default function HistoryPage() {
                           m.roomID
                         )}&team1=${encodeURIComponent(
                           m.team1Name
-                        )}&team2=${encodeURIComponent(m.team2Name)}`}
+                        )}&team2=${encodeURIComponent(m.team2Name)}&view=lineup`}
                         className="history-spectator-btn"
                       >
                         {t("history.viewAsSpectator")}

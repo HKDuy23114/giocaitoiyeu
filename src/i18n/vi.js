@@ -503,6 +503,10 @@ const vi = {
     timerResumeBtn: "Tiếp tục",
     timerStartBtn: "Bắt đầu 2:00",
     timerResetBtn: "Đặt lại 2:00",
+    videoOn: "Video động: BẬT",
+    videoOff: "Video động: TẮT",
+    videoToggleTitle:
+      "Bật hoặc tắt video động trên thẻ nhân vật (tắt giúp giảm giật lag khi máy yếu hoặc mạng chậm)",
   },
 };
 

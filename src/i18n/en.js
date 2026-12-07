@@ -503,6 +503,10 @@ const en = {
     timerResumeBtn: "Resume",
     timerStartBtn: "Start 2:00",
     timerResetBtn: "Reset 2:00",
+    videoOn: "Motion Video: ON",
+    videoOff: "Motion Video: OFF",
+    videoToggleTitle:
+      "Toggle animated character videos (turn off to reduce lag on slower devices or networks)",
   },
 };
 

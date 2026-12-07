@@ -22,6 +22,7 @@ import {
   matchesElementAndPath,
 } from "../utils/hsrMeta";
 import {
+  decodeRoleParam,
   hashRoomPassword,
   isRoomSessionAuthorized,
   resolveRoleFromToken,
@@ -158,19 +159,19 @@ function sanitizeTeamLineup(rawTeam, allowedPickSet, draftLength) {
 
 const BOSSES = [
   {
-    name: "Flame Reaver",
-    image: "/images/HGTL2.png",
-    showImage: "/images/HGTL.png",
+    name: "Harbinger of Death",
+    image: "/images/DS.webp",
+    showImage: "/images/DS.webp",
   },
   {
-    name: "Graphia",
-    image: "/images/Graphia2.png",
-    showImage: "/images/Graphia.png",
+    name: "Nikador",
+    image: "/images/Nikador.webp",
+    showImage: "/images/Nikador.webp",
   },
   {
-    name: "SparxieCon",
-    image: "/images/SparxieCon2.png",
-    showImage: "/images/SparxieCon.png",
+    name: "King Pom-Pom",
+    image: "/images/Pompom.webp",
+    showImage: "/images/Pompom.webp",
   },
 ];
 
@@ -330,21 +331,20 @@ export default function DraftPage() {
   const { t } = useLanguage();
 
   const roomID = (searchParams.get("room") || "").trim();
-  const rawRole = (searchParams.get("role") || "").trim().toLowerCase();
+  const urlRoleCode = (searchParams.get("r") || "").trim();
   const urlToken = (searchParams.get("token") || "").trim();
   const [roleTokenHashes, setRoleTokenHashes] = useState(undefined);
   const [verifiedTokenRole, setVerifiedTokenRole] = useState("spectator");
+  const [decodedRole, setDecodedRole] = useState("spectator");
 
-  const legacyRole =
-    rawRole === "host" || rawRole === "team1" || rawRole === "team2"
-      ? rawRole
-      : "spectator";
   const role =
     roleTokenHashes === undefined
       ? "spectator"
       : urlToken && roleTokenHashes
       ? verifiedTokenRole
-      : legacyRole;
+      : urlRoleCode
+      ? decodedRole
+      : "spectator";
   const isAdmin = role === "host";
 
   const team1Param = (searchParams.get("team1") || "").trim();
@@ -375,6 +375,10 @@ export default function DraftPage() {
   const [lineupCommitted, setLineupCommitted] = useState(DEFAULT_LINEUP_COMMITTED);
   const [hostShowcaseMode, setHostShowcaseMode] = useState(false);
   const [teamPeekBanPick, setTeamPeekBanPick] = useState(false);
+  const initialView = (searchParams.get("view") || "").trim().toLowerCase();
+  const [spectatorViewScreen, setSpectatorViewScreen] = useState(
+    initialView === "lineup" ? "lineup" : null
+  );
   const [roomCreatedAt, setRoomCreatedAt] = useState(null);
   const { user: discordUser } = useDiscordAuth();
   const [roomPasswordHash, setRoomPasswordHash] = useState("");
@@ -418,15 +422,19 @@ export default function DraftPage() {
   const isClockEligible = nextPickIndex >= CLOCK_START_INDEX && !isDraftComplete;
 
   const isTeamRole = role === "team1" || role === "team2";
+  const effectiveSpectatorScreen =
+    spectatorViewScreen ?? (hostShowcaseMode ? "lineup" : "ban-pick");
   const activeScreen = !isDraftComplete
     ? "ban-pick"
     : isTeamRole
     ? teamPeekBanPick
       ? "ban-pick"
       : "lineup"
-    : hostShowcaseMode
-    ? "lineup"
-    : "ban-pick";
+    : isAdmin
+    ? hostShowcaseMode
+      ? "lineup"
+      : "ban-pick"
+    : effectiveSpectatorScreen;
 
   const lineup = useMemo(() => {
     const publicT1 = sanitizeTeamLineup(rawLineup.team1, TEAM1_PICK_SET, draft.length);
@@ -741,6 +749,20 @@ export default function DraftPage() {
     };
   }, [roomID, urlToken, roleTokenHashes]);
 
+  useEffect(() => {
+    let cancelled = false;
+    if (!roomID || !urlRoleCode) {
+      setDecodedRole("spectator");
+      return undefined;
+    }
+    decodeRoleParam(roomID, urlRoleCode).then((resolved) => {
+      if (!cancelled) setDecodedRole(resolved);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [roomID, urlRoleCode]);
+
   const expectedRoomSecret = roomPasswordHash || roomLegacyPassword;
   const isDiscordAllowed = isDiscordUserAllowedInRoom(discordUser, {
     creatorDiscordId,
@@ -818,6 +840,8 @@ export default function DraftPage() {
             node2: Array.isArray(val.lineup.team2?.node2) ? val.lineup.team2.node2 : [],
           },
         });
+        setLineupCommitted({ team1: true, team2: true });
+        setSpectatorViewScreen((prev) => prev ?? "lineup");
       }
       if (val.matchResult) {
         setMatchResult({
@@ -1888,6 +1912,20 @@ export default function DraftPage() {
               {teamPeekBanPick ? t("draft.teamPeekToLineup") : t("draft.teamPeekToBanPick")}
             </button>
           )}
+
+          {isDraftComplete && role === "spectator" && (
+            <button
+              type="button"
+              className={`screen-switch-btn ${activeScreen === "lineup" ? "active" : ""}`}
+              onClick={() =>
+                setSpectatorViewScreen(activeScreen === "lineup" ? "ban-pick" : "lineup")
+              }
+            >
+              {activeScreen === "lineup"
+                ? t("draft.teamPeekToBanPick")
+                : t("draft.hostShowcaseToLineup")}
+            </button>
+          )}
         </div>
       </header>
 
@@ -2393,7 +2431,8 @@ export default function DraftPage() {
         isHydrated={isDraftHydrated}
       />
 
-              <section className="grid-wrap" aria-label={t("draft.charListAria")}>
+        {!isDraftComplete && (
+          <section className="grid-wrap" aria-label={t("draft.charListAria")}>
           {!isDraftComplete && (
             <div
               className={`staged-pick-bar ${
@@ -2642,6 +2681,7 @@ export default function DraftPage() {
             )}
           </div>
         </section>
+        )}
       
         </>
       )}

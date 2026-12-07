@@ -13,6 +13,7 @@ import {
   isOfficialHostDiscord,
 } from "../utils/discordAuth";
 import {
+  encodeRoleParam,
   hashRoomPassword,
   isRoomSessionAuthorized,
   saveRoomSessionAuth,
@@ -79,7 +80,7 @@ export default function RoomsPage() {
   const [statusFilter, setStatusFilter] = useState("all");
 
   const [joinTarget, setJoinTarget] = useState(null);
-  const [selectedRole, setSelectedRole] = useState("team1");
+  const [selectedRole, setSelectedRole] = useState("host");
   const [passwordInput, setPasswordInput] = useState("");
   const [joinError, setJoinError] = useState("");
   const [officialHostsMap, setOfficialHostsMap] = useState(null);
@@ -159,12 +160,12 @@ export default function RoomsPage() {
     });
   }, [visibleRooms, search, statusFilter, t]);
 
-  const buildDraftUrl = (room, role) => {
+  const buildDraftUrl = (room, encodedRole = "") => {
     const t1 = encodeURIComponent(room.team1Name || t("common.team1Default"));
     const t2 = encodeURIComponent(room.team2Name || t("common.team2Default"));
     const base = `/draft?room=${encodeURIComponent(room.roomID)}&team1=${t1}&team2=${t2}`;
-    if (role === "spectator") return base;
-    return `${base}&role=${role}`;
+    if (!encodedRole) return base;
+    return `${base}&r=${encodeURIComponent(encodedRole)}`;
   };
 
   const isOfficialHost = isOfficialHostDiscord(discordUser, officialHostsMap);
@@ -223,7 +224,7 @@ export default function RoomsPage() {
 
   const openJoinModal = (room) => {
     setJoinTarget(room);
-    setSelectedRole("team1");
+    setSelectedRole("host");
     setPasswordInput("");
     setJoinError("");
   };
@@ -265,7 +266,11 @@ export default function RoomsPage() {
       }
     }
 
-    const url = buildDraftUrl(joinTarget, selectedRole);
+    const encodedRole =
+      selectedRole === "spectator"
+        ? ""
+        : await encodeRoleParam(joinTarget.roomID, selectedRole);
+    const url = buildDraftUrl(joinTarget, encodedRole);
     setJoinTarget(null);
     navigate(url);
   };
@@ -450,7 +455,7 @@ export default function RoomsPage() {
                     </button>
                   )}
                   <Link
-                    to={buildDraftUrl(room, "spectator")}
+                    to={buildDraftUrl(room)}
                     className="rooms-action-btn"
                   >
                     {t("rooms.watchStream")}

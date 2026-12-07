@@ -176,3 +176,31 @@ export function saveRoomSessionAuth(roomID, secret) {
     // Ignore storage errors in restricted environments
   }
 }
+
+/**
+ * Encode a role ("host" | "team1" | "team2") into an opaque room-bound URL parameter.
+ * Prevents users from editing "role=team1" to "role=team2" in the address bar.
+ */
+export async function encodeRoleParam(roomID, role) {
+  if (!roomID || (role !== "host" && role !== "team1" && role !== "team2")) {
+    return "";
+  }
+  const digest = await sha256Hex(`gcty-role-v1:${roomID}:${role}`);
+  return digest.slice(0, 16);
+}
+
+/**
+ * Decode and verify an opaque "&r=" role parameter for a given roomID.
+ * Returns "host" | "team1" | "team2" | "spectator".
+ */
+export async function decodeRoleParam(roomID, code) {
+  const cleanCode = (code || "").trim().toLowerCase();
+  if (!roomID || !cleanCode) return "spectator";
+  for (const roleKey of ["host", "team1", "team2"]) {
+    const expected = await encodeRoleParam(roomID, roleKey);
+    if (cleanCode === expected) {
+      return roleKey;
+    }
+  }
+  return "spectator";
+}

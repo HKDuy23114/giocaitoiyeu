@@ -16,6 +16,8 @@ function LineupTimerBar({
   isAdmin,
   onToggleLineupTimer,
   onResetLineupTimer,
+  videosEnabled,
+  onToggleVideos,
   t,
 }) {
   const [nowMs, setNowMs] = useState(() => Date.now());
@@ -66,32 +68,45 @@ function LineupTimerBar({
         {statusText && <span className="lineup-timer-badge">{statusText}</span>}
       </div>
 
-      {isAdmin && !isFinalized && (
-        <div className="lineup-timer-actions">
-          {onToggleLineupTimer && (
-            <button
-              type="button"
-              className="lineup-tool-btn"
-              onClick={onToggleLineupTimer}
-            >
-              {isRunning
-                ? t("lineup.timerPauseBtn")
-                : lineupTimer?.startedAt === null && remaining === LINEUP_TIMER_SECONDS
-                ? t("lineup.timerStartBtn")
-                : t("lineup.timerResumeBtn")}
-            </button>
-          )}
-          {onResetLineupTimer && (
-            <button
-              type="button"
-              className="lineup-tool-btn subtle"
-              onClick={onResetLineupTimer}
-            >
-              {t("lineup.timerResetBtn")}
-            </button>
-          )}
-        </div>
-      )}
+      <div className="lineup-timer-actions">
+        {isAdmin && !isFinalized && (
+          <>
+            {onToggleLineupTimer && (
+              <button
+                type="button"
+                className="lineup-tool-btn"
+                onClick={onToggleLineupTimer}
+              >
+                {isRunning
+                  ? t("lineup.timerPauseBtn")
+                  : lineupTimer?.startedAt === null && remaining === LINEUP_TIMER_SECONDS
+                  ? t("lineup.timerStartBtn")
+                  : t("lineup.timerResumeBtn")}
+              </button>
+            )}
+            {onResetLineupTimer && (
+              <button
+                type="button"
+                className="lineup-tool-btn subtle"
+                onClick={onResetLineupTimer}
+              >
+                {t("lineup.timerResetBtn")}
+              </button>
+            )}
+          </>
+        )}
+        {onToggleVideos && (
+          <button
+            type="button"
+            className={`lineup-tool-btn subtle ${videosEnabled ? "is-video-on" : ""}`}
+            aria-pressed={videosEnabled}
+            title={t("lineup.videoToggleTitle")}
+            onClick={onToggleVideos}
+          >
+            {videosEnabled ? t("lineup.videoOn") : t("lineup.videoOff")}
+          </button>
+        )}
+      </div>
     </div>
   );
 }
@@ -156,6 +171,40 @@ export default function LineupStage({
 
   const isSingleTeamRole = role === "team1" || role === "team2";
   const teamsToRender = isSingleTeamRole ? [role] : ["team1", "team2"];
+  const videoPrefKey = `hsr_lineup_video_${isSingleTeamRole ? "player" : "viewer"}`;
+  const [videosEnabled, setVideosEnabled] = useState(() => {
+    try {
+      const saved = localStorage.getItem(videoPrefKey);
+      if (saved === "true") return true;
+      if (saved === "false") return false;
+    } catch {
+      // ignore storage errors
+    }
+    return !isSingleTeamRole;
+  });
+
+  useEffect(() => {
+    try {
+      const saved = localStorage.getItem(videoPrefKey);
+      if (saved === "true") setVideosEnabled(true);
+      else if (saved === "false") setVideosEnabled(false);
+      else setVideosEnabled(!isSingleTeamRole);
+    } catch {
+      setVideosEnabled(!isSingleTeamRole);
+    }
+  }, [videoPrefKey, isSingleTeamRole]);
+
+  const toggleVideosEnabled = () => {
+    setVideosEnabled((prev) => {
+      const next = !prev;
+      try {
+        localStorage.setItem(videoPrefKey, String(next));
+      } catch {
+        // ignore storage errors
+      }
+      return next;
+    });
+  };
 
   const getTeamMeta = (teamKey) => {
     if (teamKey === "team1") {
@@ -348,7 +397,7 @@ export default function LineupStage({
         : 0;
     const totalCharCost = point + lcPoint;
 
-    const rawVideoUrl = getCharacterVideoUrl(char);
+    const rawVideoUrl = videosEnabled ? getCharacterVideoUrl(char) : "";
     const videoUrl = rawVideoUrl && !failedVideos.has(rawVideoUrl) ? rawVideoUrl : "";
     const isSelected =
       selectedItem?.teamKey === teamKey && selectedItem?.draftIndex === draftIndex;
@@ -667,7 +716,19 @@ export default function LineupStage({
       className={`lineup-stage ${isSingleTeamRole ? "is-single-team" : "is-dual-team"}`}
       aria-label={t("lineup.stageAria")}
     >
-      {!matchResult?.isFinalized && (
+      {matchResult?.isFinalized ? (
+        <div className="lineup-media-bar">
+          <button
+            type="button"
+            className={`lineup-tool-btn subtle ${videosEnabled ? "is-video-on" : ""}`}
+            aria-pressed={videosEnabled}
+            title={t("lineup.videoToggleTitle")}
+            onClick={toggleVideosEnabled}
+          >
+            {videosEnabled ? t("lineup.videoOn") : t("lineup.videoOff")}
+          </button>
+        </div>
+      ) : (
         <LineupTimerBar
           lineupTimer={lineupTimer}
           bothCommitted={Boolean(lineupCommitted?.team1 && lineupCommitted?.team2)}
@@ -675,6 +736,8 @@ export default function LineupStage({
           isAdmin={isAdmin}
           onToggleLineupTimer={onToggleLineupTimer}
           onResetLineupTimer={onResetLineupTimer}
+          videosEnabled={videosEnabled}
+          onToggleVideos={toggleVideosEnabled}
           t={t}
         />
       )}
