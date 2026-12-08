@@ -190,8 +190,12 @@ const vi = {
     roomPasswordLabel: "Mật khẩu phòng",
     roomPasswordPlaceholder: "Nhập mật khẩu do người tạo phòng đặt...",
     wrongPassword: "Mật khẩu phòng không chính xác.",
+    discordRequiredJoin: "Vui lòng đăng nhập Discord để vào phòng thi đấu.",
     discordBypassPrefix: "Tài khoản Discord ",
     discordBypassSuffix: " nằm trong danh sách trận đấu — được miễn mật khẩu.",
+    playingTeamBypassSuffix: " thuộc 2 đội thi đấu — được miễn mật khẩu.",
+    notInPlayingTeamsHint:
+      "Tài khoản Discord hiện tại không nằm trong 2 đội thi đấu — bắt buộc nhập mật khẩu phòng.",
     confirmJoin: "Xác nhận vào phòng",
   },
   history: {
@@ -312,9 +316,12 @@ const vi = {
     missingRoomTitle: "Chưa có mã phòng thi đấu",
     missingRoomDesc:
       "Đường dẫn hiện tại thiếu tham số phòng (?room=...). Vui lòng mở đúng đường dẫn do Trọng tài gửi hoặc quay về Trang chủ để tạo phòng mới.",
+    loginRequiredTitle: "Bắt buộc đăng nhập Discord để vào phòng",
+    loginRequiredDesc:
+      "Phòng #{id} ({t1} vs {t2}) yêu cầu đăng nhập Discord để tham gia với vai trò Trọng tài hoặc Tuyển thủ. Chế độ Khán giả / Stream mở tự do không cần đăng nhập.",
     passwordTitle: "Phòng có mật khẩu bảo vệ",
     passwordDesc:
-      "Phòng #{id} ({t1} vs {t2}) yêu cầu mật khẩu để truy cập với vai trò điều khiển. Nếu tài khoản Discord của bạn có trong trận, hãy đăng nhập Discord để vào thẳng không cần mật khẩu.",
+      "Tài khoản Discord hiện tại không thuộc 2 đội đang thi đấu trong phòng #{id} ({t1} vs {t2}). Vui lòng nhập mật khẩu phòng để truy cập (hoặc chuyển sang đúng tài khoản Discord trong đội).",
     passwordPlaceholder: "Nhập mật khẩu phòng...",
     wrongPassword: "Mật khẩu phòng không đúng. Vui lòng kiểm tra lại.",
     watchAsSpectator: "Xem chế độ Khán giả",

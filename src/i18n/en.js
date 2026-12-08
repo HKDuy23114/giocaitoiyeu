@@ -190,8 +190,12 @@ const en = {
     roomPasswordLabel: "Room password",
     roomPasswordPlaceholder: "Enter the password set by the room creator...",
     wrongPassword: "Incorrect room password.",
+    discordRequiredJoin: "Please sign in with Discord to join a match room.",
     discordBypassPrefix: "Discord account ",
     discordBypassSuffix: " is authorized in this match — password bypassed.",
+    playingTeamBypassSuffix: " belongs to the playing teams — password bypassed.",
+    notInPlayingTeamsHint:
+      "Your Discord account is not in the two playing teams — room password is required.",
     confirmJoin: "Join Room",
   },
   history: {
@@ -312,9 +316,12 @@ const en = {
     missingRoomTitle: "Missing room ID",
     missingRoomDesc:
       "This URL is missing the room parameter (?room=...). Please open the exact link sent by the Host or return to Home to create a new room.",
+    loginRequiredTitle: "Discord sign-in required to enter room",
+    loginRequiredDesc:
+      "Room #{id} ({t1} vs {t2}) requires Discord sign-in to join as Host or Player. Spectator / Stream mode remains freely open without sign-in.",
     passwordTitle: "Password-protected room",
     passwordDesc:
-      "Room #{id} ({t1} vs {t2}) requires a password for control access. If your Discord account is registered in this match, sign in with Discord to enter directly.",
+      "Your current Discord account is not listed in the two playing teams for room #{id} ({t1} vs {t2}). Please enter the room password to access (or switch to your registered team Discord account).",
     passwordPlaceholder: "Enter room password...",
     wrongPassword: "Incorrect room password. Please check and try again.",
     watchAsSpectator: "Watch as Spectator",

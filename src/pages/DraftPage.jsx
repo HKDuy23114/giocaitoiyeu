@@ -29,6 +29,10 @@ import {
   saveRoomSessionAuth,
 } from "../utils/roomPassword";
 import { loadBalanceSheet } from "../utils/balanceSheet";
+import {
+  fetchTournamentTeams,
+  getCachedTournamentTeams,
+} from "../utils/teamSheet";
 
 const DRAFT_ORDER = [
   // Phase 1 Ban: mỗi bên 2
@@ -334,22 +338,13 @@ export default function DraftPage() {
   const urlRoleCode = (searchParams.get("r") || "").trim();
   const urlToken = (searchParams.get("token") || "").trim();
   const [roleTokenHashes, setRoleTokenHashes] = useState(undefined);
-  const [verifiedTokenRole, setVerifiedTokenRole] = useState("spectator");
-  const [decodedRole, setDecodedRole] = useState("spectator");
-
-  const role =
-    roleTokenHashes === undefined
-      ? "spectator"
-      : urlToken && roleTokenHashes
-      ? verifiedTokenRole
-      : urlRoleCode
-      ? decodedRole
-      : "spectator";
-  const isAdmin = role === "host";
+  const [resolvedToken, setResolvedToken] = useState({ key: "", role: "spectator" });
+  const [resolvedCode, setResolvedCode] = useState({ key: "", role: "spectator" });
 
   const team1Param = (searchParams.get("team1") || "").trim();
   const team2Param = (searchParams.get("team2") || "").trim();
   const [roomTeamNames, setRoomTeamNames] = useState({ team1: "", team2: "" });
+  const [roomTeamMembers, setRoomTeamMembers] = useState({ team1: null, team2: null });
 
   const team1 =
     (team1Param && team1Param !== "null" ? team1Param : "") ||
@@ -359,6 +354,113 @@ export default function DraftPage() {
     (team2Param && team2Param !== "null" ? team2Param : "") ||
     roomTeamNames.team2 ||
     t("common.team2Default");
+
+  const { user: discordUser } = useDiscordAuth();
+  const [sheetTeams, setSheetTeams] = useState(() => getCachedTournamentTeams());
+  const [teamsLoading, setTeamsLoading] = useState(
+    () => getCachedTournamentTeams().length === 0
+  );
+  const [roomPasswordHash, setRoomPasswordHash] = useState(undefined);
+  const [roomLegacyPassword, setRoomLegacyPassword] = useState(undefined);
+  const [creatorDiscordId, setCreatorDiscordId] = useState(undefined);
+  const [allowedDiscordIds, setAllowedDiscordIds] = useState(undefined);
+  const [officialHostsMap, setOfficialHostsMap] = useState(null);
+  const [roomAuthInput, setRoomAuthInput] = useState("");
+  const [roomAuthError, setRoomAuthError] = useState("");
+  const [roomUnlockedVersion, setRoomUnlockedVersion] = useState(0);
+
+  const hasControlParam = Boolean(urlToken || urlRoleCode);
+  const tokenResolutionKey =
+    urlToken && roleTokenHashes
+      ? `${roomID}:${urlToken}:${roleTokenHashes.host || ""}:${
+          roleTokenHashes.team1 || ""
+        }:${roleTokenHashes.team2 || ""}`
+      : "";
+  const codeResolutionKey = !urlToken && urlRoleCode ? `${roomID}:${urlRoleCode}` : "";
+
+  const isRoleResolved =
+    !roomID || !hasControlParam
+      ? true
+      : urlToken
+      ? roleTokenHashes !== undefined &&
+        (roleTokenHashes === null || resolvedToken.key === tokenResolutionKey)
+      : resolvedCode.key === codeResolutionKey;
+
+  const requestedRole = !isRoleResolved
+    ? "spectator"
+    : urlToken
+    ? roleTokenHashes
+      ? resolvedToken.role
+      : "spectator"
+    : urlRoleCode
+    ? resolvedCode.role
+    : "spectator";
+
+  const isRoomSecurityLoaded =
+    roomPasswordHash !== undefined &&
+    roomLegacyPassword !== undefined &&
+    creatorDiscordId !== undefined &&
+    allowedDiscordIds !== undefined &&
+    roomTeamMembers.team1 !== null &&
+    roomTeamMembers.team2 !== null;
+
+  const expectedRoomSecret = (roomPasswordHash || "") || (roomLegacyPassword || "");
+  const roomMatchContext = useMemo(
+    () => ({
+      team1Name: team1,
+      team2Name: team2,
+      team1Members: roomTeamMembers.team1 || [],
+      team2Members: roomTeamMembers.team2 || [],
+      creatorDiscordId: creatorDiscordId || "",
+      allowedDiscordIds: allowedDiscordIds || null,
+    }),
+    [team1, team2, roomTeamMembers, creatorDiscordId, allowedDiscordIds]
+  );
+
+  const isDiscordAllowed = isDiscordUserAllowedInRoom(
+    discordUser,
+    roomMatchContext,
+    sheetTeams
+  );
+
+  // Reference roomUnlockedVersion so React re-evaluates sessionStorage auth after unlock
+  void roomUnlockedVersion;
+
+  const isPasswordBypassedOrUnlocked =
+    !expectedRoomSecret ||
+    isDiscordAllowed ||
+    isRoomSessionAuthorized(roomID, expectedRoomSecret, discordUser?.id);
+
+  const isWaitingForSheetAuth =
+    requestedRole !== "spectator" &&
+    Boolean(discordUser?.id) &&
+    isRoomSecurityLoaded &&
+    Boolean(expectedRoomSecret) &&
+    !isPasswordBypassedOrUnlocked &&
+    teamsLoading;
+
+  const isGateCheckPending =
+    Boolean(roomID) &&
+    hasControlParam &&
+    (!isRoleResolved ||
+      (requestedRole !== "spectator" &&
+        Boolean(discordUser?.id) &&
+        (!isRoomSecurityLoaded || isWaitingForSheetAuth)));
+
+  const requiresDiscordLogin =
+    Boolean(roomID) &&
+    isRoleResolved &&
+    requestedRole !== "spectator" &&
+    !discordUser?.id;
+
+  const isRoomAuthorized =
+    requestedRole === "spectator" ||
+    (!isGateCheckPending &&
+      Boolean(discordUser?.id) &&
+      isPasswordBypassedOrUnlocked);
+
+  const role = isRoomAuthorized ? requestedRole : "spectator";
+  const isAdmin = role === "host";
 
   const [banMode, setBanMode] = useState("global");
   const [bossPick, setBossPick] = useState([]);
@@ -383,15 +485,6 @@ export default function DraftPage() {
   const videoCacheRef = useRef(new Map());
   const [preloadedVideoUrls, setPreloadedVideoUrls] = useState({});
   const [failedVideoUrls, setFailedVideoUrls] = useState({});
-  const { user: discordUser } = useDiscordAuth();
-  const [roomPasswordHash, setRoomPasswordHash] = useState("");
-  const [roomLegacyPassword, setRoomLegacyPassword] = useState("");
-  const [creatorDiscordId, setCreatorDiscordId] = useState("");
-  const [allowedDiscordIds, setAllowedDiscordIds] = useState(null);
-  const [officialHostsMap, setOfficialHostsMap] = useState(null);
-  const [roomAuthInput, setRoomAuthInput] = useState("");
-  const [roomAuthError, setRoomAuthError] = useState("");
-  const [roomUnlockedVersion, setRoomUnlockedVersion] = useState(0);
 
   const [characters, setCharacters] = useState([]);
   const [lightcones, setLightcones] = useState([]);
@@ -551,6 +644,21 @@ export default function DraftPage() {
     return () => controller.abort();
   }, [loadBalanceData]);
 
+  useEffect(() => {
+    const controller = new AbortController();
+    fetchTournamentTeams(controller.signal)
+      .then((list) => {
+        setSheetTeams(list);
+      })
+      .catch(() => {})
+      .finally(() => {
+        if (!controller.signal.aborted) {
+          setTeamsLoading(false);
+        }
+      });
+    return () => controller.abort();
+  }, []);
+
   // Subscribe to Firebase room data safely (only when roomID is non-empty)
   useEffect(() => {
     if (!roomID) return undefined;
@@ -563,6 +671,20 @@ export default function DraftPage() {
       onValue(ref(db, `rooms/${roomID}/team2Name`), (snap) => {
         const val = snap.val();
         if (val) setRoomTeamNames((prev) => ({ ...prev, team2: String(val) }));
+      }),
+      onValue(ref(db, `rooms/${roomID}/team1Members`), (snap) => {
+        const val = snap.val();
+        setRoomTeamMembers((prev) => ({
+          ...prev,
+          team1: Array.isArray(val) ? val : [],
+        }));
+      }),
+      onValue(ref(db, `rooms/${roomID}/team2Members`), (snap) => {
+        const val = snap.val();
+        setRoomTeamMembers((prev) => ({
+          ...prev,
+          team2: Array.isArray(val) ? val : [],
+        }));
       }),
       onValue(ref(db, `rooms/${roomID}/createdAt`), (snap) => {
         const val = snap.val();
@@ -740,45 +862,33 @@ export default function DraftPage() {
 
   useEffect(() => {
     let cancelled = false;
-    if (!roomID || !urlToken || !roleTokenHashes) {
-      setVerifiedTokenRole("spectator");
+    if (!roomID || !urlToken || !roleTokenHashes || !tokenResolutionKey) {
       return undefined;
     }
     resolveRoleFromToken(roomID, urlToken, roleTokenHashes).then((resolved) => {
-      if (!cancelled) setVerifiedTokenRole(resolved);
+      if (!cancelled) {
+        setResolvedToken({ key: tokenResolutionKey, role: resolved });
+      }
     });
     return () => {
       cancelled = true;
     };
-  }, [roomID, urlToken, roleTokenHashes]);
+  }, [roomID, urlToken, roleTokenHashes, tokenResolutionKey]);
 
   useEffect(() => {
     let cancelled = false;
-    if (!roomID || !urlRoleCode) {
-      setDecodedRole("spectator");
+    if (!roomID || urlToken || !urlRoleCode || !codeResolutionKey) {
       return undefined;
     }
     decodeRoleParam(roomID, urlRoleCode).then((resolved) => {
-      if (!cancelled) setDecodedRole(resolved);
+      if (!cancelled) {
+        setResolvedCode({ key: codeResolutionKey, role: resolved });
+      }
     });
     return () => {
       cancelled = true;
     };
-  }, [roomID, urlRoleCode]);
-
-  const expectedRoomSecret = roomPasswordHash || roomLegacyPassword;
-  const isDiscordAllowed = isDiscordUserAllowedInRoom(discordUser, {
-    creatorDiscordId,
-    allowedDiscordIds,
-  });
-  const isPlayerMatchLink =
-    Boolean(urlToken) && (verifiedTokenRole === "team1" || verifiedTokenRole === "team2");
-  const isRoomAuthorized =
-    !expectedRoomSecret ||
-    role === "spectator" ||
-    isDiscordAllowed ||
-    isPlayerMatchLink ||
-    isRoomSessionAuthorized(roomID, expectedRoomSecret);
+  }, [roomID, urlToken, urlRoleCode, codeResolutionKey]);
 
   useEffect(() => {
     if (!roomID || !discordUser?.id || !isRoomAuthorized || role === "spectator") {
@@ -792,18 +902,7 @@ export default function DraftPage() {
       role,
       lastSeen: Date.now(),
     }).catch(() => {});
-
-    if (isPlayerMatchLink && !allowedDiscordIds?.[discordUser.id]) {
-      update(ref(db, `rooms/${roomID}/allowedDiscordIds/${discordUser.id}`), {
-        id: discordUser.id,
-        displayName: discordUser.displayName,
-        username: discordUser.username,
-        avatarUrl: discordUser.avatarUrl,
-        role,
-        addedAt: Date.now(),
-      }).catch(() => {});
-    }
-  }, [roomID, discordUser, isRoomAuthorized, role, isPlayerMatchLink, allowedDiscordIds]);
+  }, [roomID, discordUser, isRoomAuthorized, role]);
 
   // Fallback to matchHistory when viewing a closed archived match as spectator
   useEffect(() => {
@@ -1755,8 +1854,49 @@ export default function DraftPage() {
     );
   }
 
-  // Reference roomUnlockedVersion so React re-evaluates after unlock
-  void roomUnlockedVersion;
+  const spectatorUrl = `/draft?room=${encodeURIComponent(roomID)}&team1=${encodeURIComponent(
+    team1
+  )}&team2=${encodeURIComponent(team2)}`;
+
+  if (isGateCheckPending) {
+    return (
+      <div className="draft-page">
+        <div
+          className="lc-box compact-modal"
+          style={{ margin: "80px auto", textAlign: "center", alignItems: "center" }}
+        >
+          <p className="modal-desc" style={{ margin: 0 }}>
+            {t("common.loadingUi")}
+          </p>
+        </div>
+      </div>
+    );
+  }
+
+  if (requiresDiscordLogin) {
+    return (
+      <div className="draft-page">
+        <div
+          className="lc-box compact-modal"
+          style={{ margin: "80px auto", maxWidth: "460px", gap: "14px" }}
+        >
+          <h3>{t("draft.loginRequiredTitle")}</h3>
+          <p className="modal-desc">
+            {t("draft.loginRequiredDesc", { id: roomID.slice(-6), t1: team1, t2: team2 })}
+          </p>
+          <div
+            className="lc-buttons"
+            style={{ justifyContent: "space-between", width: "100%", flexWrap: "wrap" }}
+          >
+            <Link to={spectatorUrl} className="custom-btn btn-undo" style={{ textDecoration: "none" }}>
+              {t("draft.watchAsSpectator")}
+            </Link>
+            <DiscordLoginButton />
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   if (!isRoomAuthorized) {
     const handleUnlockRoom = async (e) => {
@@ -1771,14 +1911,14 @@ export default function DraftPage() {
       }
 
       if (matched) {
-        saveRoomSessionAuth(roomID, expectedRoomSecret);
+        saveRoomSessionAuth(roomID, expectedRoomSecret, discordUser?.id);
         if (discordUser?.id) {
           update(ref(db, `rooms/${roomID}/allowedDiscordIds/${discordUser.id}`), {
             id: discordUser.id,
             displayName: discordUser.displayName,
             username: discordUser.username,
             avatarUrl: discordUser.avatarUrl,
-            role,
+            role: requestedRole,
             addedAt: Date.now(),
           }).catch(() => {});
         }
@@ -1788,10 +1928,6 @@ export default function DraftPage() {
         setRoomAuthError(t("draft.wrongPassword"));
       }
     };
-
-    const spectatorUrl = `/draft?room=${encodeURIComponent(roomID)}&team1=${encodeURIComponent(
-      team1
-    )}&team2=${encodeURIComponent(team2)}`;
 
     return (
       <div className="draft-page">
@@ -1819,7 +1955,7 @@ export default function DraftPage() {
             autoFocus
           />
           {roomAuthError && (
-            <div style={{ color: "#fecaca", fontSize: "13px", fontWeight: 600 }}>
+            <div style={{ color: "var(--status-danger-text)", fontSize: "13px", fontWeight: 600 }}>
               {roomAuthError}
             </div>
           )}

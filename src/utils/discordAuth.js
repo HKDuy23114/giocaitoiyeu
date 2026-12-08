@@ -1,3 +1,5 @@
+import { findTournamentTeam } from "./teamSheet";
+
 const DISCORD_USER_STORAGE_KEY = "hsr_discord_user";
 const DISCORD_STATE_KEY = "hsr_discord_oauth_state";
 const DISCORD_RETURN_TO_KEY = "hsr_discord_return_to";
@@ -188,14 +190,87 @@ export function isDiscordRoomCreator(discordUser, room) {
   return String(room.creatorDiscordId) === String(discordUser.id);
 }
 
+function normalizeDiscordHandle(value) {
+  return String(value || "")
+    .trim()
+    .replace(/^@+/, "")
+    .replace(/#0$/, "")
+    .toLowerCase();
+}
+
+function extractDiscordSnowflake(value) {
+  const str = String(value || "").trim();
+  const mentionMatch = str.match(/^<@!?(\d{15,22})>$/);
+  if (mentionMatch) return mentionMatch[1];
+  if (/^\d{15,22}$/.test(str)) return str;
+  return "";
+}
+
 /**
- * Check whether a logged-in Discord user belongs to the match (creator or allowed participant)
+ * Check whether a logged-in Discord user matches a team member entry (Discord username or ID).
+ */
+export function doesDiscordUserMatchMember(discordUser, rawMember) {
+  if (!discordUser?.id || !rawMember) return false;
+  const memberSnowflake = extractDiscordSnowflake(rawMember);
+  if (memberSnowflake && String(discordUser.id) === memberSnowflake) {
+    return true;
+  }
+  const userHandle = normalizeDiscordHandle(discordUser.username);
+  const memberHandle = normalizeDiscordHandle(rawMember);
+  if (userHandle && memberHandle && userHandle === memberHandle) {
+    return true;
+  }
+  return false;
+}
+
+/**
+ * Return "team1" | "team2" if the logged-in Discord user is a registered member
+ * of either playing team in this room, or null otherwise.
+ */
+export function getDiscordUserPlayingTeam(discordUser, room, sheetTeams = []) {
+  if (!discordUser?.id || !room) return null;
+
+  const sheetTeam1 = findTournamentTeam(sheetTeams, room.team1Name);
+  const sheetTeam2 = findTournamentTeam(sheetTeams, room.team2Name);
+
+  const t1Members = [
+    ...(Array.isArray(room.team1Members) ? room.team1Members : []),
+    ...(Array.isArray(sheetTeam1?.members) ? sheetTeam1.members : []),
+  ];
+  if (t1Members.some((member) => doesDiscordUserMatchMember(discordUser, member))) {
+    return "team1";
+  }
+
+  const t2Members = [
+    ...(Array.isArray(room.team2Members) ? room.team2Members : []),
+    ...(Array.isArray(sheetTeam2?.members) ? sheetTeam2.members : []),
+  ];
+  if (t2Members.some((member) => doesDiscordUserMatchMember(discordUser, member))) {
+    return "team2";
+  }
+
+  return null;
+}
+
+/**
+ * Check whether the logged-in Discord user belongs to one of the 2 playing teams.
+ */
+export function isDiscordUserInPlayingTeams(discordUser, room, sheetTeams = []) {
+  return Boolean(getDiscordUserPlayingTeam(discordUser, room, sheetTeams));
+}
+
+/**
+ * Check whether a logged-in Discord user belongs to the match
+ * (member of the 2 playing teams, room creator, or previously verified participant)
  * and therefore bypasses the room password prompt.
  */
-export function isDiscordUserAllowedInRoom(discordUser, room) {
+export function isDiscordUserAllowedInRoom(discordUser, room, sheetTeams = []) {
   if (!discordUser?.id || !room) return false;
   const uid = String(discordUser.id);
   if (room.creatorDiscordId && String(room.creatorDiscordId) === uid) {
+    return true;
+  }
+  if (isDiscordUserInPlayingTeams(discordUser, room, sheetTeams)) {
     return true;
   }
   const allowed = room.allowedDiscordIds;

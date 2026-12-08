@@ -15,6 +15,7 @@ import {
 } from "../utils/roomPassword";
 import {
   fetchTournamentTeams,
+  findTournamentTeam,
   getCachedTournamentTeams,
 } from "../utils/teamSheet";
 import "../styles/home.css";
@@ -274,6 +275,9 @@ export default function HomePage() {
       };
     }
 
+    const matchedTeam1 = findTournamentTeam(sheetTeams, cleanT1);
+    const matchedTeam2 = findTournamentTeam(sheetTeams, cleanT2);
+
     const roomPayload = {
       draft: [],
       team1Name: cleanT1,
@@ -288,6 +292,12 @@ export default function HomePage() {
         team2: team2TokenHash,
       },
     };
+    if (matchedTeam1?.members?.length > 0) {
+      roomPayload.team1Members = matchedTeam1.members;
+    }
+    if (matchedTeam2?.members?.length > 0) {
+      roomPayload.team2Members = matchedTeam2.members;
+    }
     if (discordUser?.id) {
       roomPayload.creatorDiscordId = discordUser.id;
       roomPayload.creatorDisplayName =
@@ -301,7 +311,7 @@ export default function HomePage() {
     if (cleanPass) {
       const passHash = await hashRoomPassword(roomID, cleanPass);
       roomPayload.passwordHash = passHash;
-      saveRoomSessionAuth(roomID, passHash);
+      saveRoomSessionAuth(roomID, passHash, discordUser?.id);
     }
 
     set(ref(db, "rooms/" + roomID), roomPayload);

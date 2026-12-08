@@ -160,18 +160,27 @@ export function extractRoleToken(input) {
   return raw;
 }
 
-export function isRoomSessionAuthorized(roomID, expectedSecret) {
+function getRoomSessionAuthKey(roomID, discordUserId = "") {
+  const uid = String(discordUserId || "").trim();
+  return uid ? `room_auth_${roomID}_${uid}` : `room_auth_${roomID}`;
+}
+
+export function isRoomSessionAuthorized(roomID, expectedSecret, discordUserId = "") {
   if (!expectedSecret) return true;
   try {
-    return sessionStorage.getItem(`room_auth_${roomID}`) === expectedSecret;
+    return (
+      sessionStorage.getItem(getRoomSessionAuthKey(roomID, discordUserId)) ===
+      expectedSecret
+    );
   } catch {
     return false;
   }
 }
 
-export function saveRoomSessionAuth(roomID, secret) {
+export function saveRoomSessionAuth(roomID, secret, discordUserId = "") {
+  if (!roomID || !secret) return;
   try {
-    sessionStorage.setItem(`room_auth_${roomID}`, secret);
+    sessionStorage.setItem(getRoomSessionAuthKey(roomID, discordUserId), secret);
   } catch {
     // Ignore storage errors in restricted environments
   }

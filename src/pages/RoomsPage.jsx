@@ -8,8 +8,10 @@ import ThemeToggleButton from "../components/ThemeToggleButton";
 import { useDiscordAuth } from "../context/useDiscordAuth";
 import { useLanguage } from "../context/LanguageContext";
 import {
+  getDiscordUserPlayingTeam,
   isDiscordRoomCreator,
   isDiscordUserAllowedInRoom,
+  isDiscordUserInPlayingTeams,
   isOfficialHostDiscord,
 } from "../utils/discordAuth";
 import {
@@ -18,6 +20,10 @@ import {
   isRoomSessionAuthorized,
   saveRoomSessionAuth,
 } from "../utils/roomPassword";
+import {
+  fetchTournamentTeams,
+  getCachedTournamentTeams,
+} from "../utils/teamSheet";
 import "../styles/rooms.css";
 
 function formatDateTime(ts, lang = "vi") {
@@ -83,6 +89,7 @@ export default function RoomsPage() {
   const [selectedRole, setSelectedRole] = useState("host");
   const [passwordInput, setPasswordInput] = useState("");
   const [joinError, setJoinError] = useState("");
+  const [sheetTeams, setSheetTeams] = useState(() => getCachedTournamentTeams());
   const [officialHostsMap, setOfficialHostsMap] = useState(null);
   const [deleteTarget, setDeleteTarget] = useState(null);
   const [isDeleting, setIsDeleting] = useState(false);
@@ -94,6 +101,16 @@ export default function RoomsPage() {
   useEffect(() => {
     document.title = t("rooms.docTitle");
   }, [t]);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    fetchTournamentTeams(controller.signal)
+      .then((list) => {
+        setSheetTeams(list);
+      })
+      .catch(() => {});
+    return () => controller.abort();
+  }, []);
 
   useEffect(() => {
     const hostsRef = ref(db, "config/officialHosts");
@@ -222,28 +239,47 @@ export default function RoomsPage() {
     }
   };
 
+  const activeJoinTarget = discordUser?.id ? joinTarget : null;
+
   const openJoinModal = (room) => {
+    if (!discordUser?.id) return;
+    const matchedTeam = getDiscordUserPlayingTeam(discordUser, room, sheetTeams);
     setJoinTarget(room);
-    setSelectedRole("host");
+    setSelectedRole(matchedTeam || "host");
     setPasswordInput("");
     setJoinError("");
   };
 
   const handleConfirmJoin = async (e) => {
     e.preventDefault();
-    if (!joinTarget) return;
+    if (!activeJoinTarget) return;
+    if (selectedRole !== "spectator" && !discordUser?.id) {
+      setJoinError(t("rooms.discordRequiredJoin"));
+      return;
+    }
 
-    const expectedHash = (joinTarget.passwordHash || "").trim();
-    const legacyPlain = (joinTarget.password || "").trim();
+    const expectedHash = (activeJoinTarget.passwordHash || "").trim();
+    const legacyPlain = (activeJoinTarget.password || "").trim();
     const expectedSecret = expectedHash || legacyPlain;
 
     if (expectedSecret && selectedRole !== "spectator") {
-      const preAllowedByDiscord = isDiscordUserAllowedInRoom(discordUser, joinTarget);
-      if (!preAllowedByDiscord && !isRoomSessionAuthorized(joinTarget.roomID, expectedSecret)) {
+      const preAllowedByDiscord = isDiscordUserAllowedInRoom(
+        discordUser,
+        activeJoinTarget,
+        sheetTeams
+      );
+      if (
+        !preAllowedByDiscord &&
+        !isRoomSessionAuthorized(
+          activeJoinTarget.roomID,
+          expectedSecret,
+          discordUser?.id
+        )
+      ) {
         const typed = passwordInput.trim();
         let matched = false;
         if (expectedHash) {
-          const typedHash = await hashRoomPassword(joinTarget.roomID, typed);
+          const typedHash = await hashRoomPassword(activeJoinTarget.roomID, typed);
           matched = typedHash === expectedHash;
         } else if (legacyPlain) {
           matched = typed === legacyPlain;
@@ -252,9 +288,13 @@ export default function RoomsPage() {
           setJoinError(t("rooms.wrongPassword"));
           return;
         }
-        saveRoomSessionAuth(joinTarget.roomID, expectedSecret);
+        saveRoomSessionAuth(
+          activeJoinTarget.roomID,
+          expectedSecret,
+          discordUser?.id
+        );
         if (discordUser?.id) {
-          update(ref(db, `rooms/${joinTarget.roomID}/allowedDiscordIds/${discordUser.id}`), {
+          update(ref(db, `rooms/${activeJoinTarget.roomID}/allowedDiscordIds/${discordUser.id}`), {
             id: discordUser.id,
             displayName: discordUser.displayName,
             username: discordUser.username,
@@ -269,21 +309,25 @@ export default function RoomsPage() {
     const encodedRole =
       selectedRole === "spectator"
         ? ""
-        : await encodeRoleParam(joinTarget.roomID, selectedRole);
-    const url = buildDraftUrl(joinTarget, encodedRole);
+        : await encodeRoleParam(activeJoinTarget.roomID, selectedRole);
+    const url = buildDraftUrl(activeJoinTarget, encodedRole);
     setJoinTarget(null);
     navigate(url);
   };
 
-  const targetSecret = joinTarget?.passwordHash || joinTarget?.password || "";
+  const targetSecret = activeJoinTarget?.passwordHash || activeJoinTarget?.password || "";
   const targetHasPassword = Boolean(targetSecret);
+  const isTargetInPlayingTeams = Boolean(
+    activeJoinTarget && isDiscordUserInPlayingTeams(discordUser, activeJoinTarget, sheetTeams)
+  );
   const isTargetDiscordAllowed = Boolean(
-    joinTarget && isDiscordUserAllowedInRoom(discordUser, joinTarget)
+    activeJoinTarget && isDiscordUserAllowedInRoom(discordUser, activeJoinTarget, sheetTeams)
   );
   const isTargetPreAuthorized =
     targetHasPassword &&
-    joinTarget &&
-    (isTargetDiscordAllowed || isRoomSessionAuthorized(joinTarget.roomID, targetSecret));
+    activeJoinTarget &&
+    (isTargetDiscordAllowed ||
+      isRoomSessionAuthorized(activeJoinTarget.roomID, targetSecret, discordUser?.id));
   const needsPasswordPrompt =
     targetHasPassword && selectedRole !== "spectator" && !isTargetPreAuthorized;
 
@@ -460,13 +504,15 @@ export default function RoomsPage() {
                   >
                     {t("rooms.watchStream")}
                   </Link>
-                  <button
-                    type="button"
-                    className="rooms-action-btn primary"
-                    onClick={() => openJoinModal(room)}
-                  >
-                    {t("rooms.joinRoom")}
-                  </button>
+                  {Boolean(discordUser?.id) && (
+                    <button
+                      type="button"
+                      className="rooms-action-btn primary"
+                      onClick={() => openJoinModal(room)}
+                    >
+                      {t("rooms.joinRoom")}
+                    </button>
+                  )}
                 </div>
               </div>
             );
@@ -600,7 +646,7 @@ export default function RoomsPage() {
         </div>
       )}
 
-      {joinTarget && (
+      {activeJoinTarget && (
         <div
           className="rooms-modal-backdrop"
           onClick={() => setJoinTarget(null)}
@@ -616,10 +662,10 @@ export default function RoomsPage() {
             <div className="rooms-modal-header">
               <div>
                 <h2 id="join-modal-title" className="rooms-modal-title">
-                  {t("rooms.joinModalTitle", { id: joinTarget.roomID.slice(-6) })}
+                  {t("rooms.joinModalTitle", { id: activeJoinTarget.roomID.slice(-6) })}
                 </h2>
                 <div style={{ fontSize: "13px", color: "var(--text-secondary)", marginTop: "4px" }}>
-                  {joinTarget.team1Name || t("common.team1Default")} vs {joinTarget.team2Name || t("common.team2Default")}
+                  {activeJoinTarget.team1Name || t("common.team1Default")} vs {activeJoinTarget.team2Name || t("common.team2Default")}
                 </div>
               </div>
               <button
@@ -635,8 +681,8 @@ export default function RoomsPage() {
             <div className="rooms-role-grid">
               {[
                 { id: "host", title: t("rooms.roleHostTitle"), sub: t("rooms.roleHostSub") },
-                { id: "team1", title: joinTarget.team1Name || t("common.team1Default"), sub: t("rooms.roleTeam1Sub") },
-                { id: "team2", title: joinTarget.team2Name || t("common.team2Default"), sub: t("rooms.roleTeam2Sub") },
+                { id: "team1", title: activeJoinTarget.team1Name || t("common.team1Default"), sub: t("rooms.roleTeam1Sub") },
+                { id: "team2", title: activeJoinTarget.team2Name || t("common.team2Default"), sub: t("rooms.roleTeam2Sub") },
                 { id: "spectator", title: t("rooms.roleSpectatorTitle"), sub: t("rooms.roleSpectatorSub") },
               ].map((item) => (
                 <button
@@ -656,6 +702,9 @@ export default function RoomsPage() {
 
             {needsPasswordPrompt && (
               <div style={{ display: "flex", flexDirection: "column", gap: "6px" }}>
+                <div style={{ fontSize: "12.5px", color: "var(--text-secondary)", lineHeight: 1.45 }}>
+                  {t("rooms.notInPlayingTeamsHint")}
+                </div>
                 <label
                   htmlFor="join-room-password"
                   style={{ fontSize: "13px", fontWeight: 600, color: "var(--text-secondary)" }}
@@ -689,7 +738,11 @@ export default function RoomsPage() {
                   padding: "8px 10px",
                 }}
               >
-                {t("rooms.discordBypassPrefix")}<strong>{discordUser?.displayName}</strong>{t("rooms.discordBypassSuffix")}
+                {t("rooms.discordBypassPrefix")}
+                <strong>{discordUser?.displayName}</strong>
+                {isTargetInPlayingTeams
+                  ? t("rooms.playingTeamBypassSuffix")
+                  : t("rooms.discordBypassSuffix")}
               </div>
             )}
 

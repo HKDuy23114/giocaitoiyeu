@@ -32,8 +32,12 @@ export function parseTeamsGvizResponse(rawText) {
     if (seen.has(dedupeKey)) continue;
     seen.add(dedupeKey);
 
-    const members = [cells[1]?.v, cells[2]?.v]
-      .map((val) => (val != null ? String(val).trim() : ""))
+    const members = cells
+      .slice(1)
+      .flatMap((cell) =>
+        cell?.v != null ? String(cell.v).split(/[,;\n]+/) : []
+      )
+      .map((val) => val.trim())
       .filter(Boolean);
 
     teams.push({
@@ -43,6 +47,16 @@ export function parseTeamsGvizResponse(rawText) {
   }
 
   return teams;
+}
+
+export function normalizeTeamName(name) {
+  return String(name || "").trim().toLowerCase();
+}
+
+export function findTournamentTeam(teams, teamName) {
+  const target = normalizeTeamName(teamName);
+  if (!target || !Array.isArray(teams)) return null;
+  return teams.find((team) => normalizeTeamName(team?.name) === target) || null;
 }
 
 export function getCachedTournamentTeams() {
