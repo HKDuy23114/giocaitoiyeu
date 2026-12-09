@@ -1,3 +1,7 @@
+import STATIC_CHARACTERS from "../data/charactersCatalog.json";
+import STATIC_LIGHTCONES from "../data/lightconesCatalog.json";
+import { normalizeAssetPath } from "./assets";
+
 const SPREADSHEET_ID = "1xxdHGKmcdNwWaVKMFCGRpKvFGnPqjVv8pQCvLofQGss";
 
 export const CHAR_SHEET_URL = `https://opensheet.elk.sh/${SPREADSHEET_ID}/characters`;
@@ -6,9 +10,40 @@ export const LC_SHEET_URL = `https://opensheet.elk.sh/${SPREADSHEET_ID}/lightcon
 const GVIZ_CHAR_URL = `https://docs.google.com/spreadsheets/d/${SPREADSHEET_ID}/gviz/tq?tqx=out:json&sheet=characters`;
 const GVIZ_LC_URL = `https://docs.google.com/spreadsheets/d/${SPREADSHEET_ID}/gviz/tq?tqx=out:json&sheet=lightcones`;
 
-const BALANCE_CACHE_KEY = "hsr_balance_sheet_v1";
-const SHEET_TIMEOUT_MS = 15000;
-const RETRY_DELAY_MS = 10000;
+const BALANCE_CACHE_KEY = "hsr_balance_sheet_v2";
+const BALANCE_TTL_MS = 10 * 60 * 1000; // 10 minutes TTL across page navigations
+const PRIMARY_TIMEOUT_MS = 6000;
+const FALLBACK_TIMEOUT_MS = 5500;
+const RETRY_DELAY_MS = 12000;
+
+const CHAR_COST_TIERS = ["E0", "E1", "E2", "E3", "E4", "E5", "E6"];
+const LC_COST_TIERS = ["S1", "S2", "S3", "S4", "S5"];
+
+// Pre-index static metadata catalogs once at module load for O(1) lookup
+const STATIC_CHAR_BY_NAME = new Map();
+for (const c of STATIC_CHARACTERS) {
+  if (c?.characterName) {
+    STATIC_CHAR_BY_NAME.set(c.characterName.trim().toLowerCase(), c);
+  }
+}
+
+const STATIC_LC_BY_NAME = new Map();
+const STATIC_LC_BY_OWNER = new Map();
+for (const lc of STATIC_LIGHTCONES) {
+  if (lc?.lightConeName) {
+    STATIC_LC_BY_NAME.set(lc.lightConeName.trim().toLowerCase(), lc);
+  }
+  if (lc?.characterName) {
+    const ownerKey = lc.characterName.trim().toLowerCase();
+    if (!STATIC_LC_BY_OWNER.has(ownerKey)) {
+      STATIC_LC_BY_OWNER.set(ownerKey, lc);
+    }
+  }
+}
+
+// In-memory RAM cache so switching /draft <-> /calculator <-> /data takes 0ms and 0 localStorage parses
+let memoryBalanceCache = null;
+let inflightLivePromise = null;
 
 export function normalizeSheetRows(rows, { coerceNumbers = false } = {}) {
   if (!Array.isArray(rows)) return [];
@@ -17,7 +52,7 @@ export function normalizeSheetRows(rows, { coerceNumbers = false } = {}) {
     Object.keys(item || {}).forEach((key) => {
       const cleanKey = key.trim();
       let value = item[key];
-      if (coerceNumbers && !isNaN(value) && value !== "") {
+      if (coerceNumbers && value !== "" && value != null && !isNaN(value)) {
         value = Number(value);
       }
       clean[cleanKey] = value;
@@ -26,7 +61,99 @@ export function normalizeSheetRows(rows, { coerceNumbers = false } = {}) {
   });
 }
 
-async function fetchWithTimeout(url, timeoutMs = SHEET_TIMEOUT_MS, externalSignal) {
+function mergeCharactersWithCatalog(rawRows, { fromGviz = false } = {}) {
+  const cleaned = normalizeSheetRows(rawRows);
+  const out = [];
+
+  for (const row of cleaned) {
+    const name = String(row.characterName || "").trim();
+    if (!name) continue;
+    const base = STATIC_CHAR_BY_NAME.get(name.toLowerCase()) || null;
+    const slug = name.replace(/\s+/g, "");
+
+    const merged = {
+      ...(base || {}),
+      ...row,
+      characterName: name,
+      rarity:
+        row.rarity !== undefined && String(row.rarity).trim() !== ""
+          ? row.rarity
+          : base?.rarity ?? 5,
+      imageIcon:
+        normalizeAssetPath(String(row.imageIcon || "").trim()) ||
+        base?.imageIcon ||
+        (slug ? `images/characters/icons/${slug}.png` : ""),
+      imageFull:
+        normalizeAssetPath(String(row.imageFull || "").trim()) ||
+        base?.imageFull ||
+        (slug ? `images/characters/full/${slug}Full.png` : ""),
+      element: String(row.element || "").trim() || base?.element || "",
+      path: String(row.path || "").trim() || base?.path || "",
+    };
+
+    for (const tier of CHAR_COST_TIERS) {
+      const rawVal = row[tier];
+      if (rawVal !== undefined && String(rawVal).trim() !== "") {
+        merged[tier] = rawVal;
+      } else if (fromGviz && base && base[tier] === 0.5) {
+        // Heal "0.5" text cells that Google Visualization JSON drops to empty in numeric columns
+        merged[tier] = "0.5";
+      } else {
+        merged[tier] = 0;
+      }
+    }
+
+    out.push(merged);
+  }
+
+  return out;
+}
+
+function mergeLightConesWithCatalog(rawRows, { fromGviz = false } = {}) {
+  const cleaned = normalizeSheetRows(rawRows);
+  const out = [];
+
+  for (const row of cleaned) {
+    const lcName = String(row.lightConeName || "").trim();
+    const ownerName = String(row.characterName || "").trim();
+    if (!lcName && !ownerName) continue;
+
+    const base =
+      (lcName && STATIC_LC_BY_NAME.get(lcName.toLowerCase())) ||
+      (ownerName && STATIC_LC_BY_OWNER.get(ownerName.toLowerCase())) ||
+      null;
+    const slug = ownerName.replace(/\s+/g, "");
+
+    const merged = {
+      ...(base || {}),
+      ...row,
+      characterName: ownerName || base?.characterName || "",
+      lightConeName: lcName || base?.lightConeName || ownerName,
+      imageUrl:
+        normalizeAssetPath(String(row.imageUrl || "").trim()) ||
+        base?.imageUrl ||
+        (slug ? `images/lightcones/${slug}LC.png` : ""),
+      path: String(row.path || "").trim() || base?.path || "",
+    };
+
+    for (const tier of LC_COST_TIERS) {
+      const rawVal = row[tier];
+      if (rawVal !== undefined && String(rawVal).trim() !== "") {
+        merged[tier] = rawVal;
+      } else if (fromGviz && base && base[tier] === 0.5) {
+        merged[tier] = "0.5";
+      } else {
+        merged[tier] = 0;
+      }
+    }
+
+    out.push(merged);
+  }
+
+  return out;
+}
+
+async function fetchWithTimeout(url, timeoutMs = PRIMARY_TIMEOUT_MS, externalSignal) {
   const controller = new AbortController();
   const timerId = setTimeout(() => controller.abort(), timeoutMs);
 
@@ -53,7 +180,11 @@ async function fetchWithTimeout(url, timeoutMs = SHEET_TIMEOUT_MS, externalSigna
   }
 }
 
-export async function fetchJsonWithTimeout(url, timeoutMs = SHEET_TIMEOUT_MS, externalSignal) {
+export async function fetchJsonWithTimeout(
+  url,
+  timeoutMs = PRIMARY_TIMEOUT_MS,
+  externalSignal
+) {
   const res = await fetchWithTimeout(url, timeoutMs, externalSignal);
   return res.json();
 }
@@ -73,7 +204,6 @@ function parseGvizTableToRows(rawText) {
     const obj = {};
     headers.forEach((header, idx) => {
       const cell = cells[idx];
-      // Prefer formatted display text (cell.f) so Sheets decimals/dates match opensheet
       const val = cell?.f ?? cell?.v ?? "";
       obj[header] = val != null ? String(val) : "";
     });
@@ -81,21 +211,24 @@ function parseGvizTableToRows(rawText) {
   });
 }
 
-async function fetchLiveFromOpensheet(signal) {
+async function fetchLiveFromOpensheet() {
   const [charRaw, lcRaw] = await Promise.all([
-    fetchJsonWithTimeout(CHAR_SHEET_URL, SHEET_TIMEOUT_MS, signal),
-    fetchJsonWithTimeout(LC_SHEET_URL, SHEET_TIMEOUT_MS, signal),
+    fetchJsonWithTimeout(CHAR_SHEET_URL, PRIMARY_TIMEOUT_MS),
+    fetchJsonWithTimeout(LC_SHEET_URL, PRIMARY_TIMEOUT_MS),
   ]);
   if (!Array.isArray(charRaw) || !Array.isArray(lcRaw) || charRaw.length === 0) {
     throw new Error("Invalid opensheet payload");
   }
-  return { charRaw, lcRaw };
+  return {
+    characters: mergeCharactersWithCatalog(charRaw, { fromGviz: false }),
+    lightcones: mergeLightConesWithCatalog(lcRaw, { fromGviz: false }),
+  };
 }
 
-async function fetchLiveFromGviz(signal) {
+async function fetchLiveFromGviz() {
   const [charRes, lcRes] = await Promise.all([
-    fetchWithTimeout(GVIZ_CHAR_URL, SHEET_TIMEOUT_MS, signal),
-    fetchWithTimeout(GVIZ_LC_URL, SHEET_TIMEOUT_MS, signal),
+    fetchWithTimeout(GVIZ_CHAR_URL, FALLBACK_TIMEOUT_MS),
+    fetchWithTimeout(GVIZ_LC_URL, FALLBACK_TIMEOUT_MS),
   ]);
   const [charText, lcText] = await Promise.all([charRes.text(), lcRes.text()]);
   const charRaw = parseGvizTableToRows(charText);
@@ -103,10 +236,14 @@ async function fetchLiveFromGviz(signal) {
   if (charRaw.length === 0 || lcRaw.length === 0) {
     throw new Error("Invalid gviz payload");
   }
-  return { charRaw, lcRaw };
+  return {
+    characters: mergeCharactersWithCatalog(charRaw, { fromGviz: true }),
+    lightcones: mergeLightConesWithCatalog(lcRaw, { fromGviz: true }),
+  };
 }
 
 function readBalanceCache() {
+  if (memoryBalanceCache) return memoryBalanceCache;
   try {
     const raw = localStorage.getItem(BALANCE_CACHE_KEY);
     if (!raw) return null;
@@ -117,7 +254,12 @@ function readBalanceCache() {
       Array.isArray(parsed?.lightcones) &&
       parsed.lightcones.length > 0
     ) {
-      return parsed;
+      memoryBalanceCache = {
+        characters: parsed.characters,
+        lightcones: parsed.lightcones,
+        updatedAt: Number(parsed.updatedAt || 0),
+      };
+      return memoryBalanceCache;
     }
   } catch {
     // Ignore invalid cache
@@ -126,137 +268,145 @@ function readBalanceCache() {
 }
 
 function writeBalanceCache(characters, lightcones) {
+  const entry = {
+    characters,
+    lightcones,
+    updatedAt: Date.now(),
+  };
+  memoryBalanceCache = entry;
   try {
-    localStorage.setItem(
-      BALANCE_CACHE_KEY,
-      JSON.stringify({
-        characters,
-        lightcones,
-        updatedAt: Date.now(),
-      })
-    );
+    localStorage.setItem(BALANCE_CACHE_KEY, JSON.stringify(entry));
   } catch {
     // Ignore storage quota errors
   }
+  return entry;
 }
 
-async function fetchLocalFallback(signal) {
-  const [chars, lcs] = await Promise.all([
-    fetchJsonWithTimeout("/data/characters.json", SHEET_TIMEOUT_MS, signal),
-    fetchJsonWithTimeout("/data/lightcones.json", SHEET_TIMEOUT_MS, signal),
-  ]);
-  return { chars, lcs };
+function fetchLiveDeduplicated() {
+  if (!inflightLivePromise) {
+    inflightLivePromise = fetchLiveFromOpensheet()
+      .catch(() => fetchLiveFromGviz())
+      .then((merged) => {
+        writeBalanceCache(merged.characters, merged.lightcones);
+        return merged;
+      })
+      .finally(() => {
+        inflightLivePromise = null;
+      });
+  }
+  return inflightLivePromise;
 }
 
 /**
  * Load balance data with:
- * 1) Instant localStorage cache hydration (0ms on repeat visits)
- * 2) Primary live fetch via opensheet.elk.sh (15s timeout)
- * 3) Direct Google Sheets gviz/tq fallback (15s timeout) if opensheet fails/times out
- * 4) Static JSON emergency fallback + automatic background retry after 10s or when back online
+ * 1) Instant 0ms RAM / localStorage / Static Catalog hydration (zero blank loading state)
+ * 2) 10-minute TTL across page navigations (/draft <-> /calculator <-> /data make 0 extra requests)
+ * 3) Static metadata catalog base (images, rarity, element, path auto-filled in code) + live Sheet Cost overrides
+ * 4) Explicit `forceRefresh: true` option when users click "Làm mới bảng điểm"
  */
 export async function loadBalanceSheet({
   onData,
   onLoadingChange,
+  onRefreshingChange,
   coerceNumbers = false,
+  forceRefresh = false,
   signal,
 }) {
   const cached = readBalanceCache();
-  let hasRenderedData = false;
+  const now = Date.now();
 
   if (cached) {
-    hasRenderedData = true;
     onData({
       characters: normalizeSheetRows(cached.characters, { coerceNumbers }),
       lightcones: normalizeSheetRows(cached.lightcones, { coerceNumbers }),
       usingFallback: false,
       fromCache: true,
+      updatedAt: cached.updatedAt,
     });
-    onLoadingChange(false);
+    onLoadingChange?.(false);
+
+    if (!forceRefresh && now - cached.updatedAt < BALANCE_TTL_MS) {
+      onRefreshingChange?.(false);
+      return true;
+    }
   } else {
-    onLoadingChange(true);
+    // Instant 0ms first render from bundled static season catalog while live Cost sync runs
+    onData({
+      characters: normalizeSheetRows(STATIC_CHARACTERS, { coerceNumbers }),
+      lightcones: normalizeSheetRows(STATIC_LIGHTCONES, { coerceNumbers }),
+      usingFallback: false,
+      fromCache: true,
+      updatedAt: 0,
+    });
+    onLoadingChange?.(false);
   }
 
-  const applyLive = ({ charRaw, lcRaw }) => {
-    if (signal?.aborted) return;
-    writeBalanceCache(charRaw, lcRaw);
-    hasRenderedData = true;
-    onData({
-      characters: normalizeSheetRows(charRaw, { coerceNumbers }),
-      lightcones: normalizeSheetRows(lcRaw, { coerceNumbers }),
-      usingFallback: false,
-      fromCache: false,
-    });
-  };
+  onRefreshingChange?.(true);
 
-  const tryFetchLive = async () => {
+  const trySync = async () => {
     try {
-      const live = await fetchLiveFromOpensheet(signal);
-      applyLive(live);
+      const live = await fetchLiveDeduplicated();
+      if (signal?.aborted) return true;
+      onData({
+        characters: normalizeSheetRows(live.characters, { coerceNumbers }),
+        lightcones: normalizeSheetRows(live.lightcones, { coerceNumbers }),
+        usingFallback: false,
+        fromCache: false,
+        updatedAt: memoryBalanceCache?.updatedAt || Date.now(),
+      });
       return true;
     } catch {
-      if (signal?.aborted) return false;
-      try {
-        const gvizLive = await fetchLiveFromGviz(signal);
-        applyLive(gvizLive);
-        return true;
-      } catch {
-        return false;
-      }
+      return false;
     }
   };
 
-  const ok = await tryFetchLive();
-  if (signal?.aborted) return;
+  const ok = await trySync();
+  if (signal?.aborted) return ok;
 
-  if (!ok && !hasRenderedData) {
-    try {
-      const { chars, lcs } = await fetchLocalFallback(signal);
-      if (signal?.aborted) return;
-      hasRenderedData = true;
+  onLoadingChange?.(false);
+  onRefreshingChange?.(false);
+
+  if (!ok) {
+    if (!cached) {
       onData({
-        characters: normalizeSheetRows(chars, { coerceNumbers }),
-        lightcones: normalizeSheetRows(lcs, { coerceNumbers }),
+        characters: normalizeSheetRows(STATIC_CHARACTERS, { coerceNumbers }),
+        lightcones: normalizeSheetRows(STATIC_LIGHTCONES, { coerceNumbers }),
         usingFallback: true,
         fromCache: false,
+        updatedAt: 0,
       });
-    } catch (fallbackErr) {
-      console.error("Không thể đọc dữ liệu dự phòng:", fallbackErr);
+    }
+
+    if (!forceRefresh) {
+      const scheduleRetry = () => {
+        if (signal?.aborted) return;
+        const onOnline = async () => {
+          window.removeEventListener("online", onOnline);
+          if (!signal?.aborted) await trySync();
+        };
+        window.addEventListener("online", onOnline);
+
+        const retryTimer = setTimeout(async () => {
+          window.removeEventListener("online", onOnline);
+          if (signal?.aborted) return;
+          const retriedOk = await trySync();
+          if (!retriedOk && !signal?.aborted) {
+            scheduleRetry();
+          }
+        }, RETRY_DELAY_MS);
+
+        signal?.addEventListener(
+          "abort",
+          () => {
+            clearTimeout(retryTimer);
+            window.removeEventListener("online", onOnline);
+          },
+          { once: true }
+        );
+      };
+      scheduleRetry();
     }
   }
 
-  if (!signal?.aborted) {
-    onLoadingChange(false);
-  }
-
-  // If both live sources failed, keep retrying in background (on reconnect or after 10s)
-  if (!ok && !signal?.aborted) {
-    const scheduleRetry = () => {
-      if (signal?.aborted) return;
-      const onOnline = async () => {
-        window.removeEventListener("online", onOnline);
-        if (!signal?.aborted) await tryFetchLive();
-      };
-      window.addEventListener("online", onOnline);
-
-      const retryTimer = setTimeout(async () => {
-        window.removeEventListener("online", onOnline);
-        if (signal?.aborted) return;
-        const retriedOk = await tryFetchLive();
-        if (!retriedOk && !signal?.aborted) {
-          scheduleRetry();
-        }
-      }, RETRY_DELAY_MS);
-
-      signal?.addEventListener(
-        "abort",
-        () => {
-          clearTimeout(retryTimer);
-          window.removeEventListener("online", onOnline);
-        },
-        { once: true }
-      );
-    };
-    scheduleRetry();
-  }
+  return ok;
 }

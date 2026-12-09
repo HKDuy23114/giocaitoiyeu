@@ -1,6 +1,17 @@
 import { useEffect, useState } from "react";
+import { getLineupPortraitStyle, getLineupVideoStyle } from "../data/lineupPortraitAdjustments";
 
 const LINEUP_TIMER_SECONDS = 120;
+
+function getLineupBgUrl(char, resolveAssetUrl) {
+  const raw = String(char?.imageFull || char?.imageIcon || "").trim();
+  const fileName = raw.split("/").pop() || "";
+  const stem = fileName.replace(/(?:Full)?\.(?:png|webp|jpg|jpeg)$/i, "");
+  if (stem) {
+    return resolveAssetUrl(`images/characters/bg/${stem}.webp`);
+  }
+  return resolveAssetUrl(char?.imageFull);
+}
 
 function formatLineupClock(totalSeconds) {
   const safe = Math.max(0, Math.floor(Number(totalSeconds) || 0));
@@ -170,7 +181,9 @@ export default function LineupStage({
   };
 
   const isSingleTeamRole = role === "team1" || role === "team2";
-  const teamsToRender = isSingleTeamRole ? [role] : ["team1", "team2"];
+  const isOwnTeamCommitted = isSingleTeamRole && Boolean(lineupCommitted?.[role]);
+  const showDualGrid = !isSingleTeamRole || isOwnTeamCommitted;
+  const teamsToRender = showDualGrid ? ["team1", "team2"] : [role];
   const videoPrefKey = `hsr_lineup_video_${isSingleTeamRole ? "player" : "viewer"}`;
   const [videosEnabled, setVideosEnabled] = useState(() => {
     try {
@@ -399,6 +412,9 @@ export default function LineupStage({
 
     const rawVideoUrl = videosEnabled ? getCharacterVideoUrl(char) : "";
     const videoUrl = rawVideoUrl && !failedVideos.has(rawVideoUrl) ? rawVideoUrl : "";
+    const portraitBgSrc = getLineupBgUrl(char, resolveAssetUrl);
+    const portraitFallbackSrc = resolveAssetUrl(char.imageFull);
+    const portraitStyle = getLineupPortraitStyle(char);
     const isSelected =
       selectedItem?.teamKey === teamKey && selectedItem?.draftIndex === draftIndex;
     const isDragging =
@@ -435,14 +451,22 @@ export default function LineupStage({
         <div className="lineup-media-wrap">
           <img
             className="lineup-card-portrait"
-            src={resolveAssetUrl(char.imageFull)}
+            style={portraitStyle}
+            src={portraitBgSrc}
+            onError={(e) => {
+              if (portraitFallbackSrc && e.currentTarget.dataset.fallbackApplied !== "1") {
+                e.currentTarget.dataset.fallbackApplied = "1";
+                e.currentTarget.src = portraitFallbackSrc;
+              }
+            }}
             alt={char.characterName}
           />
           {videoUrl && (
             <video
               className="lineup-card-video"
+              style={getLineupVideoStyle(char)}
               src={videoUrl}
-              poster={resolveAssetUrl(char.imageFull)}
+              poster={portraitBgSrc}
               autoPlay
               loop
               muted
@@ -713,7 +737,7 @@ export default function LineupStage({
 
   return (
     <section
-      className={`lineup-stage ${isSingleTeamRole ? "is-single-team" : "is-dual-team"}`}
+      className={`lineup-stage ${showDualGrid ? "is-dual-team" : "is-single-team"}`}
       aria-label={t("lineup.stageAria")}
     >
       {matchResult?.isFinalized ? (
@@ -750,7 +774,7 @@ export default function LineupStage({
         </div>
       )}
 
-      <div className={`lineup-teams-grid ${isSingleTeamRole ? "single" : "dual"}`}>
+      <div className={`lineup-teams-grid ${showDualGrid ? "dual" : "single"}`}>
         {teamsToRender.map((teamKey) => {
           const meta = getTeamMeta(teamKey);
           const teamLineup = lineup[teamKey] || { node1: [], node2: [] };

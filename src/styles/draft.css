@@ -3159,6 +3159,16 @@
   position: absolute;
   inset: 0;
   z-index: 1;
+  transform: translate(var(--video-x, 0%), var(--video-y, 0%))
+    scale(var(--video-scale, 1));
+  transform-origin: center 30%;
+}
+
+.lineup-card-portrait {
+  object-position: center 22%;
+  transform: translate(var(--portrait-x, 0%), var(--portrait-y, 0%))
+    scale(var(--portrait-scale, 1.76));
+  transform-origin: center 30%;
 }
 
 .lineup-media-wrap::after {

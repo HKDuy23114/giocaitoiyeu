@@ -1,25 +1,25 @@
 export const ELEMENT_OPTIONS = [
   { id: "all", label: "Mọi Nguyên tố", enLabel: "All Elements", icon: "" },
-  { id: "Physical", label: "Vật Lý", enLabel: "Physical", icon: "/Icon/Type_Physical_Small.webp" },
-  { id: "Fire", label: "Hỏa", enLabel: "Fire", icon: "/Icon/Type_Fire_Small.webp" },
-  { id: "Ice", label: "Băng", enLabel: "Ice", icon: "/Icon/Type_Ice_Small.webp" },
-  { id: "Lightning", label: "Lôi", enLabel: "Lightning", icon: "/Icon/Type_Lightning_Small.webp" },
-  { id: "Wind", label: "Phong", enLabel: "Wind", icon: "/Icon/Type_Wind_Small.webp" },
-  { id: "Quantum", label: "Lượng Tử", enLabel: "Quantum", icon: "/Icon/Type_Quantum_Small.webp" },
-  { id: "Imaginary", label: "Số Ảo", enLabel: "Imaginary", icon: "/Icon/Type_Imaginary_Small.webp" },
+  { id: "Physical", label: "Vật Lý", enLabel: "Physical", icon: "/images/icons/Type_Physical_Small.webp" },
+  { id: "Fire", label: "Hỏa", enLabel: "Fire", icon: "/images/icons/Type_Fire_Small.webp" },
+  { id: "Ice", label: "Băng", enLabel: "Ice", icon: "/images/icons/Type_Ice_Small.webp" },
+  { id: "Lightning", label: "Lôi", enLabel: "Lightning", icon: "/images/icons/Type_Lightning_Small.webp" },
+  { id: "Wind", label: "Phong", enLabel: "Wind", icon: "/images/icons/Type_Wind_Small.webp" },
+  { id: "Quantum", label: "Lượng Tử", enLabel: "Quantum", icon: "/images/icons/Type_Quantum_Small.webp" },
+  { id: "Imaginary", label: "Số Ảo", enLabel: "Imaginary", icon: "/images/icons/Type_Imaginary_Small.webp" },
 ];
 
 export const PATH_OPTIONS = [
   { id: "all", label: "Mọi Vận mệnh", enLabel: "All Paths", icon: "" },
-  { id: "Destruction", label: "Hủy Diệt", enLabel: "Destruction", icon: "/Icon/Icon_Path_Destruction_Medium.webp" },
-  { id: "Hunt", label: "Săn Bắn", enLabel: "The Hunt", icon: "/Icon/Icon_Path_The_Hunt_Medium.webp" },
-  { id: "Erudition", label: "Tri Thức", enLabel: "Erudition", icon: "/Icon/Icon_Path_Erudition_Medium.webp" },
-  { id: "Harmony", label: "Hòa Hợp", enLabel: "Harmony", icon: "/Icon/Icon_Path_Harmony_Medium.webp" },
-  { id: "Nihility", label: "Hư Vô", enLabel: "Nihility", icon: "/Icon/Icon_Path_Nihility_Medium.webp" },
-  { id: "Preservation", label: "Bảo Hộ", enLabel: "Preservation", icon: "/Icon/Icon_Path_Preservation_Medium.webp" },
-  { id: "Abundance", label: "Trù Phú", enLabel: "Abundance", icon: "/Icon/Icon_Path_Abundance_Medium.webp" },
-  { id: "Remembrance", label: "Ký Ức", enLabel: "Remembrance", icon: "/Icon/Icon_Path_Remembrance_Medium.webp" },
-  { id: "Elation", label: "Vui Vẻ", enLabel: "Elation", icon: "/Icon/Icon_Path_Elation_Medium.webp" },
+  { id: "Destruction", label: "Hủy Diệt", enLabel: "Destruction", icon: "/images/icons/Icon_Path_Destruction_Medium.webp" },
+  { id: "Hunt", label: "Săn Bắn", enLabel: "The Hunt", icon: "/images/icons/Icon_Path_The_Hunt_Medium.webp" },
+  { id: "Erudition", label: "Tri Thức", enLabel: "Erudition", icon: "/images/icons/Icon_Path_Erudition_Medium.webp" },
+  { id: "Harmony", label: "Hòa Hợp", enLabel: "Harmony", icon: "/images/icons/Icon_Path_Harmony_Medium.webp" },
+  { id: "Nihility", label: "Hư Vô", enLabel: "Nihility", icon: "/images/icons/Icon_Path_Nihility_Medium.webp" },
+  { id: "Preservation", label: "Bảo Hộ", enLabel: "Preservation", icon: "/images/icons/Icon_Path_Preservation_Medium.webp" },
+  { id: "Abundance", label: "Trù Phú", enLabel: "Abundance", icon: "/images/icons/Icon_Path_Abundance_Medium.webp" },
+  { id: "Remembrance", label: "Ký Ức", enLabel: "Remembrance", icon: "/images/icons/Icon_Path_Remembrance_Medium.webp" },
+  { id: "Elation", label: "Vui Vẻ", enLabel: "Elation", icon: "/images/icons/Icon_Path_Elation_Medium.webp" },
 ];
 
 const ELEMENT_ALIASES = {

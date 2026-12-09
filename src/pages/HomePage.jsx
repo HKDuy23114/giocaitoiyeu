@@ -14,7 +14,6 @@ import {
   saveRoomSessionAuth,
 } from "../utils/roomPassword";
 import {
-  fetchTournamentTeams,
   findTournamentTeam,
   getCachedTournamentTeams,
 } from "../utils/teamSheet";
@@ -195,10 +194,8 @@ export default function HomePage() {
   const [links, setLinks] = useState(null);
   const [team1Name, setTeam1Name] = useState("");
   const [team2Name, setTeam2Name] = useState("");
-  const [sheetTeams, setSheetTeams] = useState(() => getCachedTournamentTeams());
-  const [teamsLoading, setTeamsLoading] = useState(
-    () => getCachedTournamentTeams().length === 0
-  );
+  const sheetTeams = getCachedTournamentTeams();
+  const teamsLoading = false;
   const { user: discordUser } = useDiscordAuth();
   const { t } = useLanguage();
   const [usePassword, setUsePassword] = useState(false);
@@ -211,25 +208,6 @@ export default function HomePage() {
   useEffect(() => {
     document.title = t("home.docTitle");
   }, [t]);
-
-  useEffect(() => {
-    const controller = new AbortController();
-    fetchTournamentTeams(controller.signal)
-      .then((list) => {
-        setSheetTeams(list);
-      })
-      .catch((err) => {
-        if (err?.name !== "AbortError") {
-          console.warn("Không tải được danh sách đội từ Google Sheet:", err);
-        }
-      })
-      .finally(() => {
-        if (!controller.signal.aborted) {
-          setTeamsLoading(false);
-        }
-      });
-    return () => controller.abort();
-  }, []);
 
   const createRoom = async () => {
     setCreateError("");

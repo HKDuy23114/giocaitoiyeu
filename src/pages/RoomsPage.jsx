@@ -20,10 +20,7 @@ import {
   isRoomSessionAuthorized,
   saveRoomSessionAuth,
 } from "../utils/roomPassword";
-import {
-  fetchTournamentTeams,
-  getCachedTournamentTeams,
-} from "../utils/teamSheet";
+import { getCachedTournamentTeams } from "../utils/teamSheet";
 import "../styles/rooms.css";
 
 function formatDateTime(ts, lang = "vi") {
@@ -89,7 +86,7 @@ export default function RoomsPage() {
   const [selectedRole, setSelectedRole] = useState("host");
   const [passwordInput, setPasswordInput] = useState("");
   const [joinError, setJoinError] = useState("");
-  const [sheetTeams, setSheetTeams] = useState(() => getCachedTournamentTeams());
+  const sheetTeams = getCachedTournamentTeams();
   const [officialHostsMap, setOfficialHostsMap] = useState(null);
   const [deleteTarget, setDeleteTarget] = useState(null);
   const [isDeleting, setIsDeleting] = useState(false);
@@ -101,16 +98,6 @@ export default function RoomsPage() {
   useEffect(() => {
     document.title = t("rooms.docTitle");
   }, [t]);
-
-  useEffect(() => {
-    const controller = new AbortController();
-    fetchTournamentTeams(controller.signal)
-      .then((list) => {
-        setSheetTeams(list);
-      })
-      .catch(() => {});
-    return () => controller.abort();
-  }, []);
 
   useEffect(() => {
     const hostsRef = ref(db, "config/officialHosts");

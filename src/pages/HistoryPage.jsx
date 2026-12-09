@@ -7,24 +7,12 @@ import { isDiscordRoomCreator } from "../utils/discordAuth";
 import LanguageToggleButton from "../components/LanguageToggleButton";
 import ThemeToggleButton from "../components/ThemeToggleButton";
 import { useLanguage } from "../context/LanguageContext";
+import { resolveAssetUrl } from "../utils/assets";
 import "../styles/history.css";
 
 const TEAM1_PICK_INDICES = [4, 7, 8, 11, 15, 16, 19, 20];
 const TEAM2_PICK_INDICES = [5, 6, 9, 10, 14, 17, 18, 21];
 
-function resolveAssetUrl(src) {
-  if (!src || typeof src !== "string") return "";
-  const trimmed = src.trim();
-  if (!trimmed) return "";
-  if (
-    trimmed.startsWith("http://") ||
-    trimmed.startsWith("https://") ||
-    trimmed.startsWith("/")
-  ) {
-    return trimmed;
-  }
-  return `/${trimmed}`;
-}
 
 function formatDateTime(ts, lang = "vi") {
   if (!ts) return "—";

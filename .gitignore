@@ -24,8 +24,7 @@ dist-ssr
 *.sw?
 .env
 public/images.zip
-public/HSR_Videos/*.mp4
-public/HSR_Videos/Backup/
+_archive/
 
 # impeccable-ignore-start
 # Ephemeral output, runtime state, and per-dev overrides.

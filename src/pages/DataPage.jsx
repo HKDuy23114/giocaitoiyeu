@@ -13,19 +13,10 @@ import {
   matchesElementAndPath,
 } from "../utils/hsrMeta";
 import { loadBalanceSheet } from "../utils/balanceSheet";
+import { resolveAssetUrl } from "../utils/assets";
 
 const CHAR_TIERS = ["E0", "E1", "E2", "E3", "E4", "E5", "E6"];
 const LC_TIERS = ["S1", "S2", "S3", "S4", "S5"];
-
-function resolveAssetUrl(src) {
-  if (!src || typeof src !== "string") return "";
-  const trimmed = src.trim();
-  if (!trimmed) return "";
-  if (trimmed.startsWith("http://") || trimmed.startsWith("https://") || trimmed.startsWith("/")) {
-    return trimmed;
-  }
-  return `/${trimmed}`;
-}
 
 function formatCost(val) {
   const num = Number(val);
@@ -37,6 +28,7 @@ export default function DataPage() {
   const [characters, setCharacters] = useState([]);
   const [lightcones, setLightcones] = useState([]);
   const [isLoading, setIsLoading] = useState(true);
+  const [isRefreshing, setIsRefreshing] = useState(false);
   const [usingFallback, setUsingFallback] = useState(false);
 
   const [viewTab, setViewTab] = useState("both"); // "both" | "chars" | "lcs"
@@ -55,10 +47,12 @@ export default function DataPage() {
     document.title = t("data.docTitle");
   }, [t]);
 
-  const loadData = useCallback((signal) => {
+  const loadData = useCallback((signal, forceRefresh = false) => {
     return loadBalanceSheet({
       signal,
+      forceRefresh,
       onLoadingChange: setIsLoading,
+      onRefreshingChange: setIsRefreshing,
       onData: ({ characters: nextChars, lightcones: nextLcs, usingFallback: fb }) => {
         setCharacters(nextChars);
         setLightcones(nextLcs);
@@ -175,6 +169,15 @@ export default function DataPage() {
         </div>
 
         <nav className="data-nav-links" aria-label={t("home.toolsNavAria")}>
+          <button
+            type="button"
+            className="data-nav-btn"
+            disabled={isRefreshing}
+            title={t("common.refreshPointsTitle")}
+            onClick={() => loadData(undefined, true)}
+          >
+            {isRefreshing ? t("common.refreshingPoints") : t("common.refreshPoints")}
+          </button>
           <LanguageToggleButton compact />
           <ThemeToggleButton compact />
           <Link to="/calculator" className="data-nav-btn">
@@ -188,7 +191,7 @@ export default function DataPage() {
           <span>
             {t("common.sheetsFallbackNotice")}
           </span>
-          <button type="button" onClick={loadData}>
+          <button type="button" onClick={() => loadData(undefined, true)}>
             {t("common.retryLoad")}
           </button>
         </div>

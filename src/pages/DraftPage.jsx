@@ -1,4 +1,4 @@
-import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { lazy, memo, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import "../styles/draft.css";
 import { onValue, ref, remove, set, update } from "firebase/database";
 import { db } from "../firebase";
@@ -11,6 +11,7 @@ import LanguageToggleButton from "../components/LanguageToggleButton";
 import ThemeToggleButton from "../components/ThemeToggleButton";
 import { useDiscordAuth } from "../context/useDiscordAuth";
 import { useLanguage } from "../context/LanguageContext";
+import { resolveAssetUrl } from "../utils/assets";
 import {
   isDiscordUserAllowedInRoom,
   isOfficialHostDiscord,
@@ -29,17 +30,17 @@ import {
   saveRoomSessionAuth,
 } from "../utils/roomPassword";
 import { loadBalanceSheet } from "../utils/balanceSheet";
-import {
-  fetchTournamentTeams,
-  getCachedTournamentTeams,
-} from "../utils/teamSheet";
+import { getCachedTournamentTeams } from "../utils/teamSheet";
+
+const loadHostGachaModal = () => import("../components/HostGachaModal");
+const HostGachaModal = lazy(loadHostGachaModal);
 
 const DRAFT_ORDER = [
-  // Phase 1 Ban: mỗi bên 2
+  // Phase 1 Ban: mỗi bên 2 (1-4-2-3)
   "team1", // #1 (Ban 1)
   "team2", // #2 (Ban 1)
-  "team1", // #3 (Ban 2)
-  "team2", // #4 (Ban 2)
+  "team2", // #3 (Ban 2)
+  "team1", // #4 (Ban 2)
   // Phase 1 Pick: mỗi bên 4
   "team1", // #5 (Pick 1)
   "team2", // #6 (Pick 1)
@@ -50,8 +51,8 @@ const DRAFT_ORDER = [
   "team2", // #11 (Pick 4)
   "team1", // #12 (Pick 4)
   // Phase 2 Ban: mỗi bên 1
-  "team2", // #13 (Ban 3)
-  "team1", // #14 (Ban 3)
+  "team1", // #13 (Ban 3)
+  "team2", // #14 (Ban 3)
   // Phase 2 Pick: mỗi bên 4
   "team2", // #15 (Pick 5)
   "team1", // #16 (Pick 5)
@@ -70,12 +71,12 @@ const LINEUP_TIMER_SECONDS = 120;
 
 const TEAM1_SLOTS = [
   { cls: "slot slot-1", index: 0 },
-  { cls: "slot slot-3", index: 2 },
+  { cls: "slot slot-4", index: 3 },
   { cls: "slot-half pick-slot-5", index: 4 },
   { cls: "slot-half pick-slot-8", index: 7 },
   { cls: "slot-half pick-slot-9", index: 8 },
   { cls: "slot-half pick-slot-12", index: 11 },
-  { cls: "slot slot-14", index: 13 },
+  { cls: "slot slot-13", index: 12 },
   { cls: "slot-half pick-slot-16", index: 15 },
   { cls: "slot-half pick-slot-17", index: 16 },
   { cls: "slot-half pick-slot-20", index: 19 },
@@ -84,12 +85,12 @@ const TEAM1_SLOTS = [
 
 const TEAM2_SLOTS = [
   { cls: "slot slot-2", index: 1 },
-  { cls: "slot slot-4", index: 3 },
+  { cls: "slot slot-3", index: 2 },
   { cls: "slot-half pick-slot-6", index: 5 },
   { cls: "slot-half pick-slot-7", index: 6 },
   { cls: "slot-half pick-slot-10", index: 9 },
   { cls: "slot-half pick-slot-11", index: 10 },
-  { cls: "slot slot-13", index: 12 },
+  { cls: "slot slot-14", index: 13 },
   { cls: "slot-half pick-slot-15", index: 14 },
   { cls: "slot-half pick-slot-18", index: 17 },
   { cls: "slot-half pick-slot-19", index: 18 },
@@ -107,16 +108,16 @@ function getCharacterVideoUrl(char) {
   if (!char) return "";
   if (typeof char === "string") {
     const slug = char.trim().replace(/\s+/g, "");
-    return slug ? `/HSR_Videos/${slug}.webm` : "";
+    return slug ? `/videos/characters/${slug}.webm` : "";
   }
   const imageFull = typeof char.imageFull === "string" ? char.imageFull.trim() : "";
   if (imageFull) {
     const fileName = imageFull.split("/").pop() || "";
     const slugFromFull = fileName.replace(/Full\.(png|jpg|jpeg|webp)$/i, "").replace(/\.(png|jpg|jpeg|webp)$/i, "");
-    if (slugFromFull) return `/HSR_Videos/${slugFromFull}.webm`;
+    if (slugFromFull) return `/videos/characters/${slugFromFull}.webm`;
   }
   const slug = (char.characterName || "").trim().replace(/\s+/g, "");
-  return slug ? `/HSR_Videos/${slug}.webm` : "";
+  return slug ? `/videos/characters/${slug}.webm` : "";
 }
 
 const DEFAULT_LINEUP = {
@@ -164,18 +165,18 @@ function sanitizeTeamLineup(rawTeam, allowedPickSet, draftLength) {
 const BOSSES = [
   {
     name: "Harbinger of Death",
-    image: "/images/DS.webp",
-    showImage: "/images/DS.webp",
+    image: "/images/bosses/DS.webp",
+    showImage: "/images/bosses/DS.webp",
   },
   {
     name: "Nikador",
-    image: "/images/Nikador.webp",
-    showImage: "/images/Nikador.webp",
+    image: "/images/bosses/Nikador.webp",
+    showImage: "/images/bosses/Nikador.webp",
   },
   {
     name: "King Pom-Pom",
-    image: "/images/Pompom.webp",
-    showImage: "/images/Pompom.webp",
+    image: "/images/bosses/Pompom.webp",
+    showImage: "/images/bosses/Pompom.webp",
   },
 ];
 
@@ -184,16 +185,6 @@ const DEFAULT_MATCH_RESULT = {
   team2: { firstHalf: 0, secondHalf: 0, deaths: 0, penalty: 0 },
   isFinalized: false,
 };
-
-function resolveAssetUrl(src) {
-  if (!src || typeof src !== "string") return "";
-  const trimmed = src.trim();
-  if (!trimmed) return "";
-  if (trimmed.startsWith("http://") || trimmed.startsWith("https://") || trimmed.startsWith("/")) {
-    return trimmed;
-  }
-  return `/${trimmed}`;
-}
 
 function formatClock(totalSeconds) {
   const safe = Math.max(0, Math.floor(Number(totalSeconds) || 0));
@@ -347,19 +338,16 @@ export default function DraftPage() {
   const [roomTeamMembers, setRoomTeamMembers] = useState({ team1: null, team2: null });
 
   const team1 =
-    (team1Param && team1Param !== "null" ? team1Param : "") ||
     roomTeamNames.team1 ||
+    (team1Param && team1Param !== "null" ? team1Param : "") ||
     t("common.team1Default");
   const team2 =
-    (team2Param && team2Param !== "null" ? team2Param : "") ||
     roomTeamNames.team2 ||
+    (team2Param && team2Param !== "null" ? team2Param : "") ||
     t("common.team2Default");
 
   const { user: discordUser } = useDiscordAuth();
-  const [sheetTeams, setSheetTeams] = useState(() => getCachedTournamentTeams());
-  const [teamsLoading, setTeamsLoading] = useState(
-    () => getCachedTournamentTeams().length === 0
-  );
+  const sheetTeams = getCachedTournamentTeams();
   const [roomPasswordHash, setRoomPasswordHash] = useState(undefined);
   const [roomLegacyPassword, setRoomLegacyPassword] = useState(undefined);
   const [creatorDiscordId, setCreatorDiscordId] = useState(undefined);
@@ -374,7 +362,7 @@ export default function DraftPage() {
     urlToken && roleTokenHashes
       ? `${roomID}:${urlToken}:${roleTokenHashes.host || ""}:${
           roleTokenHashes.team1 || ""
-        }:${roleTokenHashes.team2 || ""}`
+        }:${roleTokenHashes.team2 || ""}:${roleTokenHashes.sidesSwapped ? "1" : "0"}`
       : "";
   const codeResolutionKey = !urlToken && urlRoleCode ? `${roomID}:${urlRoleCode}` : "";
 
@@ -431,21 +419,13 @@ export default function DraftPage() {
     isDiscordAllowed ||
     isRoomSessionAuthorized(roomID, expectedRoomSecret, discordUser?.id);
 
-  const isWaitingForSheetAuth =
-    requestedRole !== "spectator" &&
-    Boolean(discordUser?.id) &&
-    isRoomSecurityLoaded &&
-    Boolean(expectedRoomSecret) &&
-    !isPasswordBypassedOrUnlocked &&
-    teamsLoading;
-
   const isGateCheckPending =
     Boolean(roomID) &&
     hasControlParam &&
     (!isRoleResolved ||
       (requestedRole !== "spectator" &&
         Boolean(discordUser?.id) &&
-        (!isRoomSecurityLoaded || isWaitingForSheetAuth)));
+        !isRoomSecurityLoaded));
 
   const requiresDiscordLogin =
     Boolean(roomID) &&
@@ -489,6 +469,7 @@ export default function DraftPage() {
   const [characters, setCharacters] = useState([]);
   const [lightcones, setLightcones] = useState([]);
   const [isLoadingData, setIsLoadingData] = useState(true);
+  const [isRefreshingData, setIsRefreshingData] = useState(false);
   const [usingFallbackData, setUsingFallbackData] = useState(false);
 
   const [search, setSearch] = useState("");
@@ -510,6 +491,7 @@ export default function DraftPage() {
   const [selectedSlot, setSelectedSlot] = useState(null);
   const [selectedLC, setSelectedLC] = useState(null);
   const [confirmDialog, setConfirmDialog] = useState(null); // "reset" | "close" | null
+  const [gachaModalTab, setGachaModalTab] = useState(null); // "side" | "ban" | null
 
   const nextPickIndex = draft.length;
   const isDraftComplete = nextPickIndex >= DRAFT_ORDER.length;
@@ -625,11 +607,13 @@ export default function DraftPage() {
       : t("draft.docTitleDefault");
   }, [team1, team2, roomID, t]);
 
-  // Load Google Sheets balance data with localStorage SWR cache, 4.5s timeout & local JSON fallback
-  const loadBalanceData = useCallback((signal) => {
+  // Load Google Sheets balance data with RAM + 10-min TTL cache & static catalog base
+  const loadBalanceData = useCallback((signal, forceRefresh = false) => {
     return loadBalanceSheet({
       signal,
+      forceRefresh,
       onLoadingChange: setIsLoadingData,
+      onRefreshingChange: setIsRefreshingData,
       onData: ({ characters: nextChars, lightcones: nextLcs, usingFallback }) => {
         setCharacters(nextChars);
         setLightcones(nextLcs);
@@ -643,21 +627,6 @@ export default function DraftPage() {
     loadBalanceData(controller.signal);
     return () => controller.abort();
   }, [loadBalanceData]);
-
-  useEffect(() => {
-    const controller = new AbortController();
-    fetchTournamentTeams(controller.signal)
-      .then((list) => {
-        setSheetTeams(list);
-      })
-      .catch(() => {})
-      .finally(() => {
-        if (!controller.signal.aborted) {
-          setTeamsLoading(false);
-        }
-      });
-    return () => controller.abort();
-  }, []);
 
   // Subscribe to Firebase room data safely (only when roomID is non-empty)
   useEffect(() => {
@@ -1144,7 +1113,7 @@ export default function DraftPage() {
   // Global Escape shortcut for modals & staged character
   useEffect(() => {
     const onKeyDown = (e) => {
-      if (e.key !== "Escape") return;
+      if (e.key !== "Escape" || gachaModalTab) return;
       if (confirmDialog) {
         setConfirmDialog(null);
       } else if (showLCModal) {
@@ -1168,6 +1137,7 @@ export default function DraftPage() {
     showBossModal,
     showBanModeModal,
     stagedChar,
+    gachaModalTab,
   ]);
 
   const saveDraft = useCallback(
@@ -1512,6 +1482,85 @@ export default function DraftPage() {
     }
     set(ref(db, `rooms/${roomID}/bossPick`), newPick);
   };
+
+  const swapRoomTeams = useCallback(() => {
+    if (!isAdmin || !roomID || isLocked || draft.length > 0) return;
+    const updates = {
+      team1Name: team2,
+      team2Name: team1,
+      team1Members: roomTeamMembers.team2 || [],
+      team2Members: roomTeamMembers.team1 || [],
+      teamBans: {
+        team1: teamBans.team2 || [],
+        team2: teamBans.team1 || [],
+      },
+    };
+    if (roleTokenHashes && typeof roleTokenHashes === "object") {
+      updates.roleTokenHashes = {
+        ...roleTokenHashes,
+        sidesSwapped: !roleTokenHashes.sidesSwapped,
+      };
+    }
+    update(ref(db, `rooms/${roomID}`), updates);
+  }, [
+    isAdmin,
+    roomID,
+    isLocked,
+    draft.length,
+    team1,
+    team2,
+    roomTeamMembers,
+    teamBans,
+    roleTokenHashes,
+  ]);
+
+  const applyGachaGlobalBans = useCallback(
+    (charList) => {
+      if (!isAdmin || !roomID || isLocked) return;
+      const clean = (Array.isArray(charList) ? charList : []).slice(0, 2);
+      update(ref(db, `rooms/${roomID}`), {
+        banMode: "global",
+        bans: clean,
+      });
+    },
+    [isAdmin, roomID, isLocked]
+  );
+
+  const toggleSingleGachaGlobalBan = useCallback(
+    (character) => {
+      if (!isAdmin || !roomID || isLocked || !character?.characterName) return;
+      const current =
+        banMode === "global" && Array.isArray(bannedCharacters)
+          ? bannedCharacters
+          : [];
+      const exists = current.some(
+        (c) => c.characterName === character.characterName
+      );
+      let next;
+      if (exists) {
+        next = current.filter((c) => c.characterName !== character.characterName);
+      } else if (current.length >= 2) {
+        next = [current[1], character];
+      } else {
+        next = [...current, character];
+      }
+      update(ref(db, `rooms/${roomID}`), {
+        banMode: "global",
+        bans: next,
+      });
+    },
+    [isAdmin, roomID, isLocked, banMode, bannedCharacters]
+  );
+
+  const removeSingleGachaGlobalBan = useCallback(
+    (charName) => {
+      if (!isAdmin || !roomID || isLocked || !charName) return;
+      if (banMode !== "global" || !Array.isArray(bannedCharacters)) return;
+      const next = bannedCharacters.filter((c) => c.characterName !== charName);
+      set(ref(db, `rooms/${roomID}/bans`), next);
+    },
+    [isAdmin, roomID, isLocked, banMode, bannedCharacters]
+  );
 
   const toggleGlobalBan = (character) => {
     if (!isAdmin || !roomID) return;
@@ -2172,7 +2221,7 @@ export default function DraftPage() {
           <span>
             {t("common.sheetsFallbackNotice")}
           </span>
-          <button type="button" onClick={loadBalanceData}>
+          <button type="button" onClick={() => loadBalanceData(undefined, true)}>
             {t("common.retryLoad")}
           </button>
         </div>
@@ -2816,18 +2865,53 @@ export default function DraftPage() {
                 />
               </div>
 
-              <button
-                type="button"
-                className={`filter-chip ${hideUnavailable ? "active" : ""}`}
-                onClick={() => setHideUnavailable((v) => !v)}
-              >
-                {hideUnavailable ? t("draft.hidingUnavailable") : t("draft.hideUnavailable")}
-              </button>
+              <div className="filter-pills">
+                <button
+                  type="button"
+                  className={`filter-chip ${hideUnavailable ? "active" : ""}`}
+                  onClick={() => setHideUnavailable((v) => !v)}
+                >
+                  {hideUnavailable ? t("draft.hidingUnavailable") : t("draft.hideUnavailable")}
+                </button>
+                <button
+                  type="button"
+                  className="filter-chip"
+                  disabled={isRefreshingData}
+                  title={t("common.refreshPointsTitle")}
+                  onClick={() => loadBalanceData(undefined, true)}
+                >
+                  {isRefreshingData ? t("common.refreshingPoints") : t("common.refreshPoints")}
+                </button>
+              </div>
             </div>
 
             {isAdmin && (
               <div className="admin-controls-bar">
                 <div className="button-group">
+                  <button
+                    type="button"
+                    className="custom-btn btn-gacha-wheel"
+                    onMouseEnter={loadHostGachaModal}
+                    onFocus={loadHostGachaModal}
+                    onClick={() => setGachaModalTab("side")}
+                  >
+                    <svg
+                      width="15"
+                      height="15"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="2.1"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      aria-hidden="true"
+                    >
+                      <circle cx="12" cy="12" r="9" />
+                      <circle cx="12" cy="12" r="2.5" />
+                      <path d="M12 3v6.5M12 14.5V21M3 12h6.5M14.5 12H21" />
+                    </svg>
+                    {t("draft.gachaBtn")}
+                  </button>
                   <button
                     type="button"
                     className="custom-btn btn-setup-boss"
@@ -2968,6 +3052,20 @@ export default function DraftPage() {
               </button>
             </div>
             <div className="lc-buttons">
+              {isAdmin && (
+                <button
+                  type="button"
+                  className="custom-btn btn-gacha-wheel"
+                  onMouseEnter={loadHostGachaModal}
+                  onFocus={loadHostGachaModal}
+                  onClick={() => {
+                    setShowBanModeModal(false);
+                    setGachaModalTab("ban");
+                  }}
+                >
+                  {t("draft.openGachaBanBtn")}
+                </button>
+              )}
               <button
                 type="button"
                 className="custom-btn btn-undo"
@@ -3126,6 +3224,20 @@ export default function DraftPage() {
             )}
 
             <div className="lc-buttons">
+              {isAdmin && banMode === "global" && (
+                <button
+                  type="button"
+                  className="custom-btn btn-gacha-wheel"
+                  onMouseEnter={loadHostGachaModal}
+                  onFocus={loadHostGachaModal}
+                  onClick={() => {
+                    setShowBanModal(false);
+                    setGachaModalTab("ban");
+                  }}
+                >
+                  {t("draft.openGachaBanBtn")}
+                </button>
+              )}
               <button
                 type="button"
                 className="custom-btn btn-lock-safe"
@@ -3275,6 +3387,27 @@ export default function DraftPage() {
             </div>
           </div>
         </div>
+      )}
+
+      {/* ===== MODAL: HOST GACHA WHEEL (LOCAL TO HOST FOR LIVESTREAM) ===== */}
+      {isAdmin && gachaModalTab && (
+        <Suspense fallback={null}>
+          <HostGachaModal
+            initialTab={gachaModalTab}
+            team1Name={team1}
+            team2Name={team2}
+            characters={characters}
+            bannedCharacters={bannedCharacters}
+            banMode={banMode}
+            canSwapSides={draft.length === 0 && !isLocked}
+            isLocked={isLocked}
+            onSwapSides={swapRoomTeams}
+            onApplyGlobalBans={applyGachaGlobalBans}
+            onToggleSingleGlobalBan={toggleSingleGachaGlobalBan}
+            onRemoveGlobalBan={removeSingleGachaGlobalBan}
+            onClose={() => setGachaModalTab(null)}
+          />
+        </Suspense>
       )}
     </div>
   );

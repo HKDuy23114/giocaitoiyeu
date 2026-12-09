@@ -134,6 +134,10 @@ export async function resolveRoleFromToken(roomID, token, roleTokenHashes) {
     if (!expected) continue;
     const computed = await hashRoleToken(roomID, roleKey, cleanToken);
     if (computed === expected) {
+      if (roleTokenHashes.sidesSwapped) {
+        if (roleKey === "team1") return "team2";
+        if (roleKey === "team2") return "team1";
+      }
       return roleKey;
     }
   }

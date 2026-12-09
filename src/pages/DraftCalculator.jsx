@@ -12,6 +12,7 @@ import {
   matchesElementAndPath,
 } from "../utils/hsrMeta";
 import { loadBalanceSheet } from "../utils/balanceSheet";
+import { resolveAssetUrl } from "../utils/assets";
 
 const SAVED_TEAMS_KEY = "hsr_calc_saved_teams_v1";
 
@@ -57,21 +58,12 @@ function writeSavedTeams(list) {
   }
 }
 
-function resolveAssetUrl(src) {
-  if (!src || typeof src !== "string") return "";
-  const trimmed = src.trim();
-  if (!trimmed) return "";
-  if (trimmed.startsWith("http://") || trimmed.startsWith("https://") || trimmed.startsWith("/")) {
-    return trimmed;
-  }
-  return `/${trimmed}`;
-}
-
 export default function DraftCalculator() {
   const { t } = useLanguage();
   const [characters, setCharacters] = useState([]);
   const [lightcones, setLightcones] = useState([]);
   const [isLoading, setIsLoading] = useState(true);
+  const [isRefreshing, setIsRefreshing] = useState(false);
   const [usingFallback, setUsingFallback] = useState(false);
 
   const [charSearch, setCharSearch] = useState("");
@@ -103,11 +95,13 @@ export default function DraftCalculator() {
     document.title = t("calculator.docTitle");
   }, [t]);
 
-  const loadData = useCallback((signal) => {
+  const loadData = useCallback((signal, forceRefresh = false) => {
     return loadBalanceSheet({
       signal,
+      forceRefresh,
       coerceNumbers: true,
       onLoadingChange: setIsLoading,
+      onRefreshingChange: setIsRefreshing,
       onData: ({ characters: nextChars, lightcones: nextLcs, usingFallback: fb }) => {
         setCharacters(nextChars);
         setLightcones(nextLcs);
@@ -439,6 +433,15 @@ export default function DraftCalculator() {
         </div>
 
         <nav className="calc-nav-links" aria-label={t("home.toolsNavAria")}>
+          <button
+            type="button"
+            className="calc-nav-btn"
+            disabled={isRefreshing}
+            title={t("common.refreshPointsTitle")}
+            onClick={() => loadData(undefined, true)}
+          >
+            {isRefreshing ? t("common.refreshingPoints") : t("common.refreshPoints")}
+          </button>
           <LanguageToggleButton compact />
           <ThemeToggleButton compact />
           <Link to="/data" className="calc-nav-btn">
@@ -452,7 +455,7 @@ export default function DraftCalculator() {
           <span>
             {t("common.sheetsFallbackNotice")}
           </span>
-          <button type="button" onClick={loadData}>
+          <button type="button" onClick={() => loadData(undefined, true)}>
             {t("common.retryLoad")}
           </button>
         </div>
