@@ -36,11 +36,11 @@ const loadHostGachaModal = () => import("../components/HostGachaModal");
 const HostGachaModal = lazy(loadHostGachaModal);
 
 const DRAFT_ORDER = [
-  // Phase 1 Ban: mỗi bên 2 (1-4-2-3)
+  // Phase 1 Ban: mỗi bên 2 (xen kẽ)
   "team1", // #1 (Ban 1)
   "team2", // #2 (Ban 1)
-  "team2", // #3 (Ban 2)
-  "team1", // #4 (Ban 2)
+  "team1", // #3 (Ban 2)
+  "team2", // #4 (Ban 2)
   // Phase 1 Pick: mỗi bên 4
   "team1", // #5 (Pick 1)
   "team2", // #6 (Pick 1)
@@ -71,7 +71,7 @@ const LINEUP_TIMER_SECONDS = 120;
 
 const TEAM1_SLOTS = [
   { cls: "slot slot-1", index: 0 },
-  { cls: "slot slot-4", index: 3 },
+  { cls: "slot slot-3", index: 2 },
   { cls: "slot-half pick-slot-5", index: 4 },
   { cls: "slot-half pick-slot-8", index: 7 },
   { cls: "slot-half pick-slot-9", index: 8 },
@@ -85,7 +85,7 @@ const TEAM1_SLOTS = [
 
 const TEAM2_SLOTS = [
   { cls: "slot slot-2", index: 1 },
-  { cls: "slot slot-3", index: 2 },
+  { cls: "slot slot-4", index: 3 },
   { cls: "slot-half pick-slot-6", index: 5 },
   { cls: "slot-half pick-slot-7", index: 6 },
   { cls: "slot-half pick-slot-10", index: 9 },
