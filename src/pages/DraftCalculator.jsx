@@ -84,7 +84,6 @@ export default function DraftCalculator() {
   const [teamNameInput, setTeamNameInput] = useState("");
   const [savedTeams, setSavedTeams] = useState(() => readSavedTeams());
   const [confirmDeleteId, setConfirmDeleteId] = useState(null);
-  const [confirmClearAll, setConfirmClearAll] = useState(false);
   const [shareToast, setShareToast] = useState("");
   const [pendingSharePayload, setPendingSharePayload] = useState(() => {
     const param = new URLSearchParams(window.location.search).get("team");
@@ -251,7 +250,6 @@ export default function DraftCalculator() {
     setDraft([null, null, null, null]);
     setActiveSlot(null);
     setCycle(0);
-    setConfirmClearAll(false);
   };
 
   const showToast = (msg) => {
@@ -659,33 +657,14 @@ export default function DraftCalculator() {
                   {t("calculator.saveTeamBtn")}
                 </button>
 
-                {confirmClearAll ? (
-                  <>
-                    <button
-                      type="button"
-                      className="calc-saved-del-confirm"
-                      onClick={clearAll}
-                    >
-                      {t("calculator.confirmClearAll")}
-                    </button>
-                    <button
-                      type="button"
-                      className="calc-saved-cancel"
-                      onClick={() => setConfirmClearAll(false)}
-                    >
-                      {t("common.cancel")}
-                    </button>
-                  </>
-                ) : (
-                  <button
-                    type="button"
-                    onClick={() => setConfirmClearAll(true)}
-                    disabled={filledCount === 0 && safeCycle === 0}
-                    className="clear-btn"
-                  >
-                    {t("calculator.clearAllBtn")}
-                  </button>
-                )}
+                <button
+                  type="button"
+                  onClick={clearAll}
+                  disabled={filledCount === 0 && safeCycle === 0}
+                  className="clear-btn"
+                >
+                  {t("calculator.clearAllBtn")}
+                </button>
               </div>
             </div>
           </div>
