@@ -547,24 +547,14 @@ export default function DraftCalculator() {
                     </div>
 
                     <div className="calc-slot-bottom">
+                      <div className="calc-char-name" title={char.characterName}>
+                        {char.characterName}
+                      </div>
+
                       {char.lightConeImage ? (
                         <div className="calc-lc-row">
-                          <button
-                            type="button"
-                            className="calc-lc-trigger"
-                            title={t("calculator.lcTriggerTitle")}
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              openLCModal(index);
-                            }}
-                          >
-                            <img
-                              src={resolveAssetUrl(char.lightConeImage)}
-                              alt={char.lightCone?.lightConeName || "Light Cone"}
-                            />
-                          </button>
-
                           <div className="calc-lc-meta">
+                            <span className="calc-cost-badge">+{lcPoint.toFixed(1)}</span>
                             <select
                               aria-label={t("calculator.superimpositionAria", { name: char.characterName })}
                               value={char.superimposition}
@@ -580,8 +570,22 @@ export default function DraftCalculator() {
                               <option value="S4">S4</option>
                               <option value="S5">S5</option>
                             </select>
-                            <span className="calc-cost-badge">+{lcPoint.toFixed(1)}</span>
                           </div>
+
+                          <button
+                            type="button"
+                            className="calc-lc-trigger"
+                            title={t("calculator.lcTriggerTitle")}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              openLCModal(index);
+                            }}
+                          >
+                            <img
+                              src={resolveAssetUrl(char.lightConeImage)}
+                              alt={char.lightCone?.lightConeName || "Light Cone"}
+                            />
+                          </button>
                         </div>
                       ) : (
                         <button
@@ -595,10 +599,6 @@ export default function DraftCalculator() {
                           {t("calculator.addLcBtn")}
                         </button>
                       )}
-
-                      <div className="calc-char-name" title={char.characterName}>
-                        {char.characterName}
-                      </div>
                     </div>
                   </div>
 
