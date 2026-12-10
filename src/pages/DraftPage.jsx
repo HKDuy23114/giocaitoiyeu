@@ -2025,7 +2025,7 @@ export default function DraftPage() {
           </div>
           <input
             type="password"
-            className="search-input"
+            className="lc-search"
             placeholder={t("draft.passwordPlaceholder")}
             value={roomAuthInput}
             onChange={(e) => {

@@ -605,6 +605,11 @@
   font-weight: 700;
 }
 
+.calc-modal-box .search-input {
+  flex: 0 0 auto;
+  width: 100%;
+}
+
 .calc-modal-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(126px, 1fr));

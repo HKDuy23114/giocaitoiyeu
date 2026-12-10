@@ -96,7 +96,7 @@
 }
 
 .rooms-search-input {
-  flex: 1 1 280px;
+  width: 100%;
   max-width: 420px;
   padding: 10px 14px;
   border-radius: 2px;
@@ -114,6 +114,10 @@
 
 .rooms-search-input:focus {
   border-color: var(--accent-gold);
+}
+
+.rooms-toolbar .rooms-search-input {
+  flex: 1 1 280px;
 }
 
 .rooms-filter-group {
