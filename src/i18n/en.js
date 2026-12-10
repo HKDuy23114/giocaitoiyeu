@@ -98,6 +98,7 @@ const en = {
     privateTag: "Private",
     publicTag: "Public",
     discordRequiredError: "Please sign in with Discord before creating a room.",
+    createCooldownError: "Please wait {seconds}s before creating another room.",
     discordRequiredBanner: "Discord sign-in is required to create a new room.",
     createRoomBtn: "Create Room & Generate Links",
     viewActiveRoomsBtn: "View Active Rooms",
@@ -199,7 +200,20 @@ const en = {
     playingTeamBypassSuffix: " belongs to the playing teams — password bypassed.",
     notInPlayingTeamsHint:
       "Your Discord account is not in the two playing teams — room password is required.",
+    roleRestrictedHint:
+      "Your Discord account is not BTC or a member of either playing team — restricted to Spectator view only.",
+    teamRoleLockedHint:
+      "Your playing team was automatically verified via your Discord account.",
     confirmJoin: "Join Room",
+    copyLinksBtn: "Room Links",
+    copyLinksTitle: "Room Links #{id}",
+    copyLinksDesc: "Copy invite links for Referee, both teams, or Stream.",
+    copyLinksFallbackNote:
+      "Using Discord role-verified links (room was created on another device or browser cache was cleared).",
+    copyBtn: "Copy",
+    copiedBtn: "Copied!",
+    copyAllBtn: "Copy All Links",
+    copiedAllBtn: "Copied All!",
   },
   history: {
     docTitle: "Match History — Giỏ Cải Tôi Yêu",
@@ -524,6 +538,7 @@ const en = {
     modalTitle: "Host Gacha Wheel",
     tabSide: "Side Selection (2 Teams)",
     tabBan: "Gacha Ban ({remaining}/{total})",
+    tabBoss: "Ban Boss ({count})",
     soundOn: "Sound: ON",
     soundOff: "Sound: OFF",
     soundToggleTitle: "Toggle wheel tick sound effect for screen-sharing",
@@ -575,6 +590,16 @@ const en = {
     showPoolToggle: "Show wheel pool ({count})",
     hidePoolToggle: "Hide wheel pool ({count})",
     syncedToast: "Synced {count} characters from List Ban sheet.",
+    bossHeading: "Boss Ban Wheel",
+    bossDesc:
+      "Randomly spin 1 Boss to ban — the remaining 2 Bosses will be used for the match.",
+    spinBossBtn: "Spin Boss Ban",
+    respinBossBtn: "Spin Boss Ban Again",
+    bossBannedTitle: "Banned Boss: {boss}",
+    bossRemainingLabel: "Remaining 2 Bosses: {bosses}",
+    applyRemainingBossesBtn: "Apply Remaining 2 Bosses",
+    bossAppliedNotice: "Applied 2 match Bosses: {bosses}.",
+    bossLockedHint: "Draft board is locked — unlock to update Bosses.",
   },
 };
 

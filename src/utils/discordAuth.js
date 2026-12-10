@@ -301,3 +301,66 @@ export function isOfficialHostDiscord(discordUser, officialHostsMap) {
   }
   return false;
 }
+
+/**
+ * Determine which roles a Discord user is allowed to select when joining a room.
+ * - Room creator / Official BTC Host: host, team1, team2, spectator (default: host)
+ * - Member of Team 1 or Team 2 (from room members or Team sheet): their own team + spectator
+ * - Other users: if room has a password they may unlock a control role with the password;
+ *   if room has NO password, they are restricted to spectator only.
+ */
+export function getAllowedRoomRoles(
+  discordUser,
+  room,
+  sheetTeams = [],
+  officialHostsMap = null
+) {
+  const isCreator = isDiscordRoomCreator(discordUser, room);
+  const isOfficial = isOfficialHostDiscord(discordUser, officialHostsMap);
+  const isCreatorOrHost = isCreator || isOfficial;
+  const playingTeam = getDiscordUserPlayingTeam(discordUser, room, sheetTeams);
+  const hasPassword = Boolean((room?.passwordHash || "").trim() || (room?.password || "").trim());
+
+  if (isCreatorOrHost) {
+    return {
+      allowedRoles: new Set(["host", "team1", "team2", "spectator"]),
+      defaultRole: playingTeam || "host",
+      isCreatorOrHost: true,
+      playingTeam,
+    };
+  }
+
+  if (playingTeam === "team1") {
+    return {
+      allowedRoles: new Set(["team1", "spectator"]),
+      defaultRole: "team1",
+      isCreatorOrHost: false,
+      playingTeam,
+    };
+  }
+
+  if (playingTeam === "team2") {
+    return {
+      allowedRoles: new Set(["team2", "spectator"]),
+      defaultRole: "team2",
+      isCreatorOrHost: false,
+      playingTeam,
+    };
+  }
+
+  if (hasPassword) {
+    return {
+      allowedRoles: new Set(["host", "team1", "team2", "spectator"]),
+      defaultRole: "spectator",
+      isCreatorOrHost: false,
+      playingTeam: null,
+    };
+  }
+
+  return {
+    allowedRoles: new Set(["spectator"]),
+    defaultRole: "spectator",
+    isCreatorOrHost: false,
+    playingTeam: null,
+  };
+}

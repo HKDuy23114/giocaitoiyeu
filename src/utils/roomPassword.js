@@ -217,3 +217,49 @@ export async function decodeRoleParam(roomID, code) {
   }
   return "spectator";
 }
+
+const CREATED_LINKS_KEY = "hsr_created_room_links_v1";
+
+/**
+ * Persist generated token links in localStorage so the room creator can still
+ * copy them later from /rooms after navigating away from Home.
+ */
+export function saveCreatedRoomLinks(roomID, links) {
+  if (!roomID || !links) return;
+  try {
+    const raw = localStorage.getItem(CREATED_LINKS_KEY);
+    const map = raw ? JSON.parse(raw) : {};
+    const next = {
+      ...(map && typeof map === "object" ? map : {}),
+      [roomID]: {
+        host: links.host || "",
+        team1: links.team1 || "",
+        team2: links.team2 || "",
+        stream: links.stream || "",
+        savedAt: Date.now(),
+      },
+    };
+    const entries = Object.entries(next)
+      .sort((a, b) => Number(b[1]?.savedAt || 0) - Number(a[1]?.savedAt || 0))
+      .slice(0, 30);
+    localStorage.setItem(CREATED_LINKS_KEY, JSON.stringify(Object.fromEntries(entries)));
+  } catch {
+    // Ignore storage quota errors
+  }
+}
+
+export function getSavedCreatedRoomLinks(roomID) {
+  if (!roomID) return null;
+  try {
+    const raw = localStorage.getItem(CREATED_LINKS_KEY);
+    if (!raw) return null;
+    const map = JSON.parse(raw);
+    const entry = map?.[roomID];
+    if (entry && (entry.host || entry.team1 || entry.team2 || entry.stream)) {
+      return entry;
+    }
+  } catch {
+    // Ignore storage errors
+  }
+  return null;
+}

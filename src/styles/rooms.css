@@ -489,6 +489,13 @@
   color: var(--accent-gold-text);
 }
 
+.rooms-role-option:disabled,
+.rooms-role-option.is-disabled {
+  opacity: 0.36;
+  cursor: not-allowed;
+  filter: grayscale(0.4);
+}
+
 .rooms-role-sub {
   font-size: 11px;
   font-weight: 500;

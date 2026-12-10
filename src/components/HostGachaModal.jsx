@@ -104,6 +104,7 @@ export default function HostGachaModal({
   team1Name,
   team2Name,
   characters,
+  bosses = [],
   bannedCharacters,
   banMode,
   canSwapSides,
@@ -112,10 +113,13 @@ export default function HostGachaModal({
   onApplyGlobalBans,
   onToggleSingleGlobalBan,
   onRemoveGlobalBan,
+  onApplyRemainingBosses,
   onClose,
 }) {
   const { t } = useLanguage();
-  const [activeTab, setActiveTab] = useState(initialTab === "ban" ? "ban" : "side");
+  const [activeTab, setActiveTab] = useState(
+    initialTab === "ban" ? "ban" : initialTab === "boss" ? "boss" : "side"
+  );
   const [soundEnabled, setSoundEnabled] = useState(() => {
     try {
       return localStorage.getItem(SOUND_PREF_KEY) !== "0";
@@ -138,6 +142,9 @@ export default function HostGachaModal({
   const [sideWinnerName, setSideWinnerName] = useState("");
   const [sideAppliedNotice, setSideAppliedNotice] = useState("");
   const [spunBans, setSpunBans] = useState([]);
+  const [bossPool, setBossPool] = useState(() => (Array.isArray(bosses) ? bosses : []));
+  const [bannedBoss, setBannedBoss] = useState(null);
+  const [bossAppliedNotice, setBossAppliedNotice] = useState("");
 
   const canvasRef = useRef(null);
   const offscreenWheelRef = useRef(null);
@@ -293,7 +300,27 @@ export default function HostGachaModal({
     [remainingBanChars]
   );
 
-  const activeSlices = activeTab === "side" ? sideSlices : banSlices;
+  const bossSlices = useMemo(
+    () =>
+      bossPool.map((boss, idx) => {
+        const colors = getBanSliceColors(idx, bossPool.length);
+        return {
+          key: boss.name,
+          label: boss.name,
+          boss,
+          fill: colors.fill,
+          activeFill: colors.activeFill,
+        };
+      }),
+    [bossPool]
+  );
+
+  const activeSlices =
+    activeTab === "side"
+      ? sideSlices
+      : activeTab === "boss"
+      ? bossSlices
+      : banSlices;
 
   // Pre-bake static wheel slices + radial labels ONCE onto an offscreen canvas whenever slices change
   const bakeStaticWheelBitmap = useCallback(() => {
@@ -580,6 +607,8 @@ export default function HostGachaModal({
     setLandedIndex(0);
     if (activeTab === "side") {
       setSidePattern((prev) => shuffleItems(prev));
+    } else if (activeTab === "boss") {
+      setBossPool((prev) => shuffleItems(prev));
     } else {
       setBanNames((prev) => shuffleItems(prev));
     }
@@ -660,6 +689,9 @@ export default function HostGachaModal({
 
       if (activeTab === "side") {
         setSideWinnerName(targetSlice.label);
+      } else if (activeTab === "boss" && targetSlice.boss) {
+        setBannedBoss(targetSlice.boss);
+        setBossAppliedNotice("");
       } else if (targetSlice.character) {
         setSpunBans((prev) => {
           if (
@@ -739,9 +771,20 @@ export default function HostGachaModal({
       ? hasLanded && sideWinnerName
         ? sideWinnerName
         : idleSlice?.label || team1Name
+      : activeTab === "boss"
+      ? hasLanded && bannedBoss
+        ? bannedBoss.name
+        : idleSlice?.label || "—"
       : hasLanded && latestSpunBan
       ? latestSpunBan.characterName
       : idleSlice?.label || "—";
+
+  const remainingBosses = useMemo(() => {
+    if (!bannedBoss) return [];
+    return (Array.isArray(bosses) ? bosses : []).filter(
+      (b) => b.name !== bannedBoss.name
+    );
+  }, [bosses, bannedBoss]);
 
   const initialReadoutIsBlue =
     activeTab === "side" ? initialReadoutText === team1Name : false;
@@ -806,6 +849,16 @@ export default function HostGachaModal({
                   remaining: remainingBanChars.length,
                   total: allBanChars.length,
                 })}
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={activeTab === "boss"}
+                className={`gacha-tab-btn ${activeTab === "boss" ? "is-active" : ""}`}
+                disabled={isSpinning}
+                onClick={() => handleSwitchTab("boss")}
+              >
+                {t("gacha.tabBoss", { count: bossPool.length })}
               </button>
             </div>
 
@@ -1061,6 +1114,101 @@ export default function HostGachaModal({
                     )}
                   </div>
                 )}
+              </>
+            ) : activeTab === "boss" ? (
+              <>
+                <div className="gacha-section-head">
+                  <h4 className="gacha-section-title">{t("gacha.bossHeading")}</h4>
+                  <p className="gacha-section-desc">{t("gacha.bossDesc")}</p>
+                </div>
+
+                <div className="gacha-primary-row">
+                  <button
+                    type="button"
+                    className="gacha-spin-cta"
+                    disabled={isSpinning || bossSlices.length === 0}
+                    onClick={startSpin}
+                  >
+                    {isSpinning
+                      ? t("gacha.spinningBtn")
+                      : bannedBoss
+                      ? t("gacha.respinBossBtn")
+                      : t("gacha.spinBossBtn")}
+                  </button>
+
+                  <button
+                    type="button"
+                    className="gacha-secondary-btn"
+                    disabled={isSpinning || bossPool.length <= 1}
+                    title={t("gacha.shuffleListTitle")}
+                    onClick={handleShuffleList}
+                  >
+                    {t("gacha.shuffleListBtn")}
+                  </button>
+                </div>
+
+                {isLocked && (
+                  <p className="gacha-lock-warning" role="status">
+                    {t("gacha.bossLockedHint")}
+                  </p>
+                )}
+
+                {bannedBoss && !isSpinning && (
+                  <div className="gacha-winner-block" role="region">
+                    <p className="gacha-winner-headline">
+                      {t("gacha.bossBannedTitle", { boss: bannedBoss.name })}
+                    </p>
+                    <p className="gacha-winner-sub">
+                      {t("gacha.bossRemainingLabel", {
+                        bosses: remainingBosses.map((b) => b.name).join(" • "),
+                      })}
+                    </p>
+
+                    <div className="gacha-side-choice-row">
+                      <button
+                        type="button"
+                        className="gacha-apply-pair-btn"
+                        disabled={isLocked || !onApplyRemainingBosses || remainingBosses.length === 0}
+                        onClick={() => {
+                          onApplyRemainingBosses?.(remainingBosses);
+                          setBossAppliedNotice(
+                            t("gacha.bossAppliedNotice", {
+                              bosses: remainingBosses.map((b) => b.name).join(" & "),
+                            })
+                          );
+                        }}
+                      >
+                        {t("gacha.applyRemainingBossesBtn")}
+                      </button>
+                    </div>
+
+                    {bossAppliedNotice && (
+                      <p className="gacha-feedback-note" role="status">
+                        {bossAppliedNotice}
+                      </p>
+                    )}
+                  </div>
+                )}
+
+                <div className="gacha-pool-chips" style={{ marginTop: "8px" }}>
+                  {bossPool.map((b) => (
+                    <span
+                      key={b.name}
+                      className="gacha-pool-chip"
+                      style={
+                        bannedBoss?.name === b.name
+                          ? {
+                              borderColor: "rgba(244, 63, 94, 0.55)",
+                              color: "#fda4af",
+                              textDecoration: "line-through",
+                            }
+                          : undefined
+                      }
+                    >
+                      {b.name}
+                    </span>
+                  ))}
+                </div>
               </>
             ) : (
               <>

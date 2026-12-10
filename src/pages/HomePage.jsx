@@ -1,5 +1,5 @@
 import { useEffect, useId, useMemo, useState } from "react";
-import { ref, set } from "firebase/database";
+import { onValue, ref, set } from "firebase/database";
 import { db } from "../firebase";
 import { Link } from "react-router-dom";
 import DiscordLoginButton from "../components/DiscordLoginButton";
@@ -7,13 +7,16 @@ import LanguageToggleButton from "../components/LanguageToggleButton";
 import ThemeToggleButton from "../components/ThemeToggleButton";
 import { useLanguage } from "../context/LanguageContext";
 import { useDiscordAuth } from "../context/useDiscordAuth";
+import { isOfficialHostDiscord } from "../utils/discordAuth";
 import {
   generateRoleToken,
   hashRoleToken,
   hashRoomPassword,
+  saveCreatedRoomLinks,
   saveRoomSessionAuth,
 } from "../utils/roomPassword";
 import {
+  fetchTournamentTeams,
   findTournamentTeam,
   getCachedTournamentTeams,
 } from "../utils/teamSheet";
@@ -194,8 +197,8 @@ export default function HomePage() {
   const [links, setLinks] = useState(null);
   const [team1Name, setTeam1Name] = useState("");
   const [team2Name, setTeam2Name] = useState("");
-  const sheetTeams = getCachedTournamentTeams();
-  const teamsLoading = false;
+  const [sheetTeams, setSheetTeams] = useState(() => getCachedTournamentTeams());
+  const [teamsLoading, setTeamsLoading] = useState(true);
   const { user: discordUser } = useDiscordAuth();
   const { t } = useLanguage();
   const [usePassword, setUsePassword] = useState(false);
@@ -209,11 +212,56 @@ export default function HomePage() {
     document.title = t("home.docTitle");
   }, [t]);
 
+  useEffect(() => {
+    let cancelled = false;
+    fetchTournamentTeams()
+      .then((teams) => {
+        if (!cancelled && Array.isArray(teams) && teams.length > 0) {
+          setSheetTeams(teams);
+        }
+      })
+      .finally(() => {
+        if (!cancelled) {
+          setTeamsLoading(false);
+        }
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const [officialHostsMap, setOfficialHostsMap] = useState(null);
+
+  useEffect(() => {
+    const hostsRef = ref(db, "config/officialHosts");
+    const unsub = onValue(hostsRef, (snap) => {
+      const val = snap.val();
+      setOfficialHostsMap(val && typeof val === "object" ? val : null);
+    });
+    return () => unsub();
+  }, []);
+
   const createRoom = async () => {
     setCreateError("");
     if (!discordUser?.id) {
       setCreateError(t("home.discordRequiredError"));
       return;
+    }
+
+    const isOfficial = isOfficialHostDiscord(discordUser, officialHostsMap);
+    if (!isOfficial) {
+      try {
+        const lastCreated = Number(localStorage.getItem("hsr_last_room_created_at") || 0);
+        const remainingMs = 30000 - (Date.now() - lastCreated);
+        if (remainingMs > 0) {
+          setCreateError(
+            t("home.createCooldownError", { seconds: Math.ceil(remainingMs / 1000) })
+          );
+          return;
+        }
+      } catch {
+        // Ignore storage errors
+      }
     }
     const cleanT1 = team1Name.trim() || t("common.team1Default");
     const cleanT2 = team2Name.trim() || t("common.team2Default");
@@ -293,6 +341,18 @@ export default function HomePage() {
     }
 
     set(ref(db, "rooms/" + roomID), roomPayload);
+    try {
+      localStorage.setItem("hsr_last_room_created_at", String(Date.now()));
+    } catch {
+      // Ignore storage errors
+    }
+
+    saveCreatedRoomLinks(roomID, {
+      host: hostLink,
+      team1: team1Link,
+      team2: team2Link,
+      stream: streamLink,
+    });
 
     setLinks({
       roomID,

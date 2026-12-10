@@ -13,6 +13,7 @@ import { useDiscordAuth } from "../context/useDiscordAuth";
 import { useLanguage } from "../context/LanguageContext";
 import { resolveAssetUrl } from "../utils/assets";
 import {
+  getAllowedRoomRoles,
   isDiscordUserAllowedInRoom,
   isOfficialHostDiscord,
 } from "../utils/discordAuth";
@@ -30,7 +31,10 @@ import {
   saveRoomSessionAuth,
 } from "../utils/roomPassword";
 import { loadBalanceSheet } from "../utils/balanceSheet";
-import { getCachedTournamentTeams } from "../utils/teamSheet";
+import {
+  fetchTournamentTeams,
+  getCachedTournamentTeams,
+} from "../utils/teamSheet";
 
 const loadHostGachaModal = () => import("../components/HostGachaModal");
 const HostGachaModal = lazy(loadHostGachaModal);
@@ -347,7 +351,19 @@ export default function DraftPage() {
     t("common.team2Default");
 
   const { user: discordUser } = useDiscordAuth();
-  const sheetTeams = getCachedTournamentTeams();
+  const [sheetTeams, setSheetTeams] = useState(() => getCachedTournamentTeams());
+
+  useEffect(() => {
+    let cancelled = false;
+    fetchTournamentTeams().then((teams) => {
+      if (!cancelled && Array.isArray(teams) && teams.length > 0) {
+        setSheetTeams(teams);
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
   const [roomPasswordHash, setRoomPasswordHash] = useState(undefined);
   const [roomLegacyPassword, setRoomLegacyPassword] = useState(undefined);
   const [creatorDiscordId, setCreatorDiscordId] = useState(undefined);
@@ -411,6 +427,17 @@ export default function DraftPage() {
     sheetTeams
   );
 
+  const directRoleAccess = getAllowedRoomRoles(
+    discordUser,
+    roomMatchContext,
+    sheetTeams,
+    officialHostsMap
+  );
+  const isRolePermittedForUrl =
+    Boolean(urlToken) ||
+    Boolean(expectedRoomSecret) ||
+    directRoleAccess.allowedRoles.has(requestedRole);
+
   // Reference roomUnlockedVersion so React re-evaluates sessionStorage auth after unlock
   void roomUnlockedVersion;
 
@@ -437,6 +464,7 @@ export default function DraftPage() {
     requestedRole === "spectator" ||
     (!isGateCheckPending &&
       Boolean(discordUser?.id) &&
+      isRolePermittedForUrl &&
       isPasswordBypassedOrUnlocked);
 
   const role = isRoomAuthorized ? requestedRole : "spectator";
@@ -1482,6 +1510,17 @@ export default function DraftPage() {
     }
     set(ref(db, `rooms/${roomID}/bossPick`), newPick);
   };
+
+  const applyGachaBossPick = useCallback(
+    (remainingBosses) => {
+      if (!isAdmin || !roomID || isLocked) return;
+      const nextBosses = Array.isArray(remainingBosses)
+        ? remainingBosses.slice(0, 2)
+        : [];
+      set(ref(db, `rooms/${roomID}/bossPick`), nextBosses);
+    },
+    [isAdmin, roomID, isLocked]
+  );
 
   const swapRoomTeams = useCallback(() => {
     if (!isAdmin || !roomID || isLocked || draft.length > 0) return;
@@ -3397,6 +3436,7 @@ export default function DraftPage() {
             team1Name={team1}
             team2Name={team2}
             characters={characters}
+            bosses={BOSSES}
             bannedCharacters={bannedCharacters}
             banMode={banMode}
             canSwapSides={draft.length === 0 && !isLocked}
@@ -3405,6 +3445,7 @@ export default function DraftPage() {
             onApplyGlobalBans={applyGachaGlobalBans}
             onToggleSingleGlobalBan={toggleSingleGachaGlobalBan}
             onRemoveGlobalBan={removeSingleGachaGlobalBan}
+            onApplyRemainingBosses={applyGachaBossPick}
             onClose={() => setGachaModalTab(null)}
           />
         </Suspense>

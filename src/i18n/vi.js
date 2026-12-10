@@ -98,6 +98,7 @@ const vi = {
     privateTag: "Riêng tư (Private)",
     publicTag: "Công khai (Public)",
     discordRequiredError: "Vui lòng đăng nhập Discord trước khi tạo phòng.",
+    createCooldownError: "Vui lòng đợi {seconds} giây trước khi tạo phòng mới.",
     discordRequiredBanner: "Bắt buộc đăng nhập Discord để tạo phòng mới.",
     createRoomBtn: "Tạo phòng & Xuất đường dẫn",
     viewActiveRoomsBtn: "Xem phòng đang có",
@@ -199,7 +200,20 @@ const vi = {
     playingTeamBypassSuffix: " thuộc 2 đội thi đấu — được miễn mật khẩu.",
     notInPlayingTeamsHint:
       "Tài khoản Discord hiện tại không nằm trong 2 đội thi đấu — bắt buộc nhập mật khẩu phòng.",
+    roleRestrictedHint:
+      "Tài khoản Discord của bạn không thuộc BTC hoặc 2 đội thi đấu — chỉ có quyền vào xem (Khán giả).",
+    teamRoleLockedHint:
+      "Đã tự động nhận diện đội thi đấu từ tài khoản Discord của bạn.",
     confirmJoin: "Xác nhận vào phòng",
+    copyLinksBtn: "Link phòng",
+    copyLinksTitle: "Đường dẫn phòng #{id}",
+    copyLinksDesc: "Sao chép link để gửi cho Trọng tài, 2 đội hoặc Stream.",
+    copyLinksFallbackNote:
+      "Đang dùng link phân quyền Discord (phòng tạo ở thiết bị khác hoặc đã xóa cache trình duyệt).",
+    copyBtn: "Copy",
+    copiedBtn: "Đã copy!",
+    copyAllBtn: "Sao chép tất cả link",
+    copiedAllBtn: "Đã sao chép tất cả!",
   },
   history: {
     docTitle: "Lịch Sử Đấu — Giỏ Cải Tôi Yêu",
@@ -524,6 +538,7 @@ const vi = {
     modalTitle: "Vòng Quay Gacha Trọng Tài",
     tabSide: "Chọn Bên (2 Đội)",
     tabBan: "Gacha Ban ({remaining}/{total})",
+    tabBoss: "Ban Boss ({count})",
     soundOn: "Âm thanh: BẬT",
     soundOff: "Âm thanh: TẮT",
     soundToggleTitle: "Bật hoặc tắt tiếng tạch vòng quay khi live màn hình",
@@ -575,6 +590,16 @@ const vi = {
     showPoolToggle: "Xem danh sách trong vòng ({count})",
     hidePoolToggle: "Ẩn danh sách trong vòng ({count})",
     syncedToast: "Đã đồng bộ {count} nhân vật từ sheet List Ban.",
+    bossHeading: "Vòng Quay Ban Boss",
+    bossDesc:
+      "Quay ngẫu nhiên 1 Boss bị cấm — 2 Boss còn lại sẽ được dùng cho trận đấu.",
+    spinBossBtn: "Quay Ban Boss",
+    respinBossBtn: "Quay Lại Ban Boss",
+    bossBannedTitle: "Boss bị Ban: {boss}",
+    bossRemainingLabel: "2 Boss còn lại thi đấu: {bosses}",
+    applyRemainingBossesBtn: "Áp dụng 2 Boss còn lại lên bàn",
+    bossAppliedNotice: "Đã cập nhật 2 Boss thi đấu: {bosses}.",
+    bossLockedHint: "Bàn Draft đang khóa chỉnh sửa — mở khóa để đổi Boss.",
   },
 };
 

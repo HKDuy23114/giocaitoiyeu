@@ -8,7 +8,7 @@ import ThemeToggleButton from "../components/ThemeToggleButton";
 import { useDiscordAuth } from "../context/useDiscordAuth";
 import { useLanguage } from "../context/LanguageContext";
 import {
-  getDiscordUserPlayingTeam,
+  getAllowedRoomRoles,
   isDiscordRoomCreator,
   isDiscordUserAllowedInRoom,
   isDiscordUserInPlayingTeams,
@@ -16,11 +16,15 @@ import {
 } from "../utils/discordAuth";
 import {
   encodeRoleParam,
+  getSavedCreatedRoomLinks,
   hashRoomPassword,
   isRoomSessionAuthorized,
   saveRoomSessionAuth,
 } from "../utils/roomPassword";
-import { getCachedTournamentTeams } from "../utils/teamSheet";
+import {
+  fetchTournamentTeams,
+  getCachedTournamentTeams,
+} from "../utils/teamSheet";
 import "../styles/rooms.css";
 
 function formatDateTime(ts, lang = "vi") {
@@ -86,7 +90,7 @@ export default function RoomsPage() {
   const [selectedRole, setSelectedRole] = useState("host");
   const [passwordInput, setPasswordInput] = useState("");
   const [joinError, setJoinError] = useState("");
-  const sheetTeams = getCachedTournamentTeams();
+  const [sheetTeams, setSheetTeams] = useState(() => getCachedTournamentTeams());
   const [officialHostsMap, setOfficialHostsMap] = useState(null);
   const [deleteTarget, setDeleteTarget] = useState(null);
   const [isDeleting, setIsDeleting] = useState(false);
@@ -94,10 +98,25 @@ export default function RoomsPage() {
   const [privacyTarget, setPrivacyTarget] = useState(null);
   const [isUpdatingPrivacy, setIsUpdatingPrivacy] = useState(false);
   const [privacyError, setPrivacyError] = useState("");
+  const [linksTarget, setLinksTarget] = useState(null);
+  const [roomLinksData, setRoomLinksData] = useState(null);
+  const [copiedLinkKey, setCopiedLinkKey] = useState("");
 
   useEffect(() => {
     document.title = t("rooms.docTitle");
   }, [t]);
+
+  useEffect(() => {
+    let cancelled = false;
+    fetchTournamentTeams().then((teams) => {
+      if (!cancelled && Array.isArray(teams) && teams.length > 0) {
+        setSheetTeams(teams);
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   useEffect(() => {
     const hostsRef = ref(db, "config/officialHosts");
@@ -135,11 +154,12 @@ export default function RoomsPage() {
         if (joinTarget) setJoinTarget(null);
         if (deleteTarget && !isDeleting) setDeleteTarget(null);
         if (privacyTarget && !isUpdatingPrivacy) setPrivacyTarget(null);
+        if (linksTarget) setLinksTarget(null);
       }
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [joinTarget, deleteTarget, isDeleting, privacyTarget, isUpdatingPrivacy]);
+  }, [joinTarget, deleteTarget, isDeleting, privacyTarget, isUpdatingPrivacy, linksTarget]);
 
   const visibleRooms = useMemo(() => {
     return rooms.filter((room) => {
@@ -191,6 +211,56 @@ export default function RoomsPage() {
     setPrivacyError("");
   };
 
+  const openLinksModal = async (room) => {
+    if (!canTogglePrivacy(room)) return;
+    setLinksTarget(room);
+    setCopiedLinkKey("");
+    setRoomLinksData(null);
+
+    const saved = getSavedCreatedRoomLinks(room.roomID);
+    if (saved) {
+      setRoomLinksData({ ...saved, usingFallbackRoleLinks: false });
+      return;
+    }
+
+    const origin = window.location.origin;
+    const [hostCode, t1Code, t2Code] = await Promise.all([
+      encodeRoleParam(room.roomID, "host"),
+      encodeRoleParam(room.roomID, "team1"),
+      encodeRoleParam(room.roomID, "team2"),
+    ]);
+    setRoomLinksData({
+      host: `${origin}${buildDraftUrl(room, hostCode)}`,
+      team1: `${origin}${buildDraftUrl(room, t1Code)}`,
+      team2: `${origin}${buildDraftUrl(room, t2Code)}`,
+      stream: `${origin}${buildDraftUrl(room)}`,
+      usingFallbackRoleLinks: true,
+    });
+  };
+
+  const copyRoomLinkText = (text, key) => {
+    if (!text) return;
+    navigator.clipboard?.writeText(text);
+    setCopiedLinkKey(key);
+    setTimeout(() => {
+      setCopiedLinkKey((prev) => (prev === key ? "" : prev));
+    }, 1800);
+  };
+
+  const copyAllRoomLinks = () => {
+    if (!linksTarget || !roomLinksData) return;
+    const t1 = linksTarget.team1Name || t("common.team1Default");
+    const t2 = linksTarget.team2Name || t("common.team2Default");
+    const bundle = [
+      t("home.bundleHeader", { t1, t2 }),
+      `- ${t("rooms.roleHostTitle")}: ${roomLinksData.host}`,
+      `- ${t1}: ${roomLinksData.team1}`,
+      `- ${t2}: ${roomLinksData.team2}`,
+      `- ${t("rooms.roleSpectatorTitle")}: ${roomLinksData.stream}`,
+    ].join("\n");
+    copyRoomLinkText(bundle, "all");
+  };
+
   const handleConfirmPrivacy = async () => {
     if (!privacyTarget || !canTogglePrivacy(privacyTarget) || isUpdatingPrivacy) return;
     setIsUpdatingPrivacy(true);
@@ -230,17 +300,31 @@ export default function RoomsPage() {
 
   const openJoinModal = (room) => {
     if (!discordUser?.id) return;
-    const matchedTeam = getDiscordUserPlayingTeam(discordUser, room, sheetTeams);
+    const { defaultRole } = getAllowedRoomRoles(
+      discordUser,
+      room,
+      sheetTeams,
+      officialHostsMap
+    );
     setJoinTarget(room);
-    setSelectedRole(matchedTeam || "host");
+    setSelectedRole(defaultRole);
     setPasswordInput("");
     setJoinError("");
   };
 
+  const roleAccess = activeJoinTarget
+    ? getAllowedRoomRoles(discordUser, activeJoinTarget, sheetTeams, officialHostsMap)
+    : null;
+  const effectiveSelectedRole =
+    roleAccess && !roleAccess.allowedRoles.has(selectedRole)
+      ? roleAccess.defaultRole
+      : selectedRole;
+
   const handleConfirmJoin = async (e) => {
     e.preventDefault();
-    if (!activeJoinTarget) return;
-    if (selectedRole !== "spectator" && !discordUser?.id) {
+    if (!activeJoinTarget || !roleAccess) return;
+    if (!roleAccess.allowedRoles.has(effectiveSelectedRole)) return;
+    if (effectiveSelectedRole !== "spectator" && !discordUser?.id) {
       setJoinError(t("rooms.discordRequiredJoin"));
       return;
     }
@@ -249,7 +333,7 @@ export default function RoomsPage() {
     const legacyPlain = (activeJoinTarget.password || "").trim();
     const expectedSecret = expectedHash || legacyPlain;
 
-    if (expectedSecret && selectedRole !== "spectator") {
+    if (expectedSecret && effectiveSelectedRole !== "spectator") {
       const preAllowedByDiscord = isDiscordUserAllowedInRoom(
         discordUser,
         activeJoinTarget,
@@ -286,7 +370,7 @@ export default function RoomsPage() {
             displayName: discordUser.displayName,
             username: discordUser.username,
             avatarUrl: discordUser.avatarUrl,
-            role: selectedRole,
+            role: effectiveSelectedRole,
             addedAt: Date.now(),
           }).catch(() => {});
         }
@@ -294,9 +378,9 @@ export default function RoomsPage() {
     }
 
     const encodedRole =
-      selectedRole === "spectator"
+      effectiveSelectedRole === "spectator"
         ? ""
-        : await encodeRoleParam(activeJoinTarget.roomID, selectedRole);
+        : await encodeRoleParam(activeJoinTarget.roomID, effectiveSelectedRole);
     const url = buildDraftUrl(activeJoinTarget, encodedRole);
     setJoinTarget(null);
     navigate(url);
@@ -316,7 +400,7 @@ export default function RoomsPage() {
     (isTargetDiscordAllowed ||
       isRoomSessionAuthorized(activeJoinTarget.roomID, targetSecret, discordUser?.id));
   const needsPasswordPrompt =
-    targetHasPassword && selectedRole !== "spectator" && !isTargetPreAuthorized;
+    targetHasPassword && effectiveSelectedRole !== "spectator" && !isTargetPreAuthorized;
 
   return (
     <div className="rooms-page">
@@ -462,6 +546,15 @@ export default function RoomsPage() {
                 </div>
 
                 <div className="rooms-actions-col">
+                  {canTogglePrivacy(room) && (
+                    <button
+                      type="button"
+                      className="rooms-action-btn"
+                      onClick={() => openLinksModal(room)}
+                    >
+                      {t("rooms.copyLinksBtn")}
+                    </button>
+                  )}
                   {canTogglePrivacy(room) && (
                     <button
                       type="button"
@@ -671,21 +764,52 @@ export default function RoomsPage() {
                 { id: "team1", title: activeJoinTarget.team1Name || t("common.team1Default"), sub: t("rooms.roleTeam1Sub") },
                 { id: "team2", title: activeJoinTarget.team2Name || t("common.team2Default"), sub: t("rooms.roleTeam2Sub") },
                 { id: "spectator", title: t("rooms.roleSpectatorTitle"), sub: t("rooms.roleSpectatorSub") },
-              ].map((item) => (
-                <button
-                  key={item.id}
-                  type="button"
-                  className={`rooms-role-option ${selectedRole === item.id ? "active" : ""}`}
-                  onClick={() => {
-                    setSelectedRole(item.id);
-                    setJoinError("");
-                  }}
-                >
-                  <span>{item.title}</span>
-                  <span className="rooms-role-sub">{item.sub}</span>
-                </button>
-              ))}
+              ].map((item) => {
+                const isAllowed = roleAccess ? roleAccess.allowedRoles.has(item.id) : true;
+                const isSelected = effectiveSelectedRole === item.id;
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    disabled={!isAllowed}
+                    className={`rooms-role-option ${isSelected ? "active" : ""} ${
+                      !isAllowed ? "is-disabled" : ""
+                    }`}
+                    onClick={() => {
+                      if (!isAllowed) return;
+                      setSelectedRole(item.id);
+                      setJoinError("");
+                    }}
+                  >
+                    <span>{item.title}</span>
+                    <span className="rooms-role-sub">{item.sub}</span>
+                  </button>
+                );
+              })}
             </div>
+
+            {!targetHasPassword && roleAccess && !roleAccess.isCreatorOrHost && (
+              <div
+                style={{
+                  fontSize: "12.5px",
+                  color: roleAccess.playingTeam
+                    ? "var(--status-success-text)"
+                    : "var(--text-secondary)",
+                  background: roleAccess.playingTeam
+                    ? "rgba(22, 101, 52, 0.35)"
+                    : "rgba(148, 163, 184, 0.12)",
+                  border: roleAccess.playingTeam
+                    ? "1px solid rgba(74, 222, 128, 0.4)"
+                    : "1px solid rgba(148, 163, 184, 0.24)",
+                  borderRadius: "8px",
+                  padding: "8px 10px",
+                }}
+              >
+                {roleAccess.playingTeam
+                  ? t("rooms.teamRoleLockedHint")
+                  : t("rooms.roleRestrictedHint")}
+              </div>
+            )}
 
             {needsPasswordPrompt && (
               <div style={{ display: "flex", flexDirection: "column", gap: "6px" }}>
@@ -714,7 +838,7 @@ export default function RoomsPage() {
               </div>
             )}
 
-            {targetHasPassword && selectedRole !== "spectator" && isTargetDiscordAllowed && (
+            {targetHasPassword && effectiveSelectedRole !== "spectator" && isTargetDiscordAllowed && (
               <div
                 style={{
                   fontSize: "12.5px",
@@ -736,6 +860,20 @@ export default function RoomsPage() {
             {joinError && <div className="rooms-modal-error">{joinError}</div>}
 
             <div className="rooms-modal-footer">
+              {roleAccess?.isCreatorOrHost && (
+                <button
+                  type="button"
+                  className="rooms-action-btn"
+                  style={{ marginRight: "auto" }}
+                  onClick={() => {
+                    const target = activeJoinTarget;
+                    setJoinTarget(null);
+                    openLinksModal(target);
+                  }}
+                >
+                  {t("rooms.copyLinksBtn")}
+                </button>
+              )}
               <button
                 type="button"
                 className="rooms-action-btn"
@@ -748,6 +886,132 @@ export default function RoomsPage() {
               </button>
             </div>
           </form>
+        </div>
+      )}
+
+      {linksTarget && (
+        <div
+          className="rooms-modal-backdrop"
+          onClick={() => setLinksTarget(null)}
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="links-modal-title"
+        >
+          <div className="rooms-modal-box" onClick={(e) => e.stopPropagation()}>
+            <div className="rooms-modal-header">
+              <div>
+                <h2 id="links-modal-title" className="rooms-modal-title">
+                  {t("rooms.copyLinksTitle", { id: linksTarget.roomID.slice(-6) })}
+                </h2>
+                <div style={{ fontSize: "13px", color: "var(--text-secondary)", marginTop: "4px" }}>
+                  {linksTarget.team1Name || t("common.team1Default")} vs{" "}
+                  {linksTarget.team2Name || t("common.team2Default")}
+                </div>
+              </div>
+              <button
+                type="button"
+                className="rooms-modal-close"
+                onClick={() => setLinksTarget(null)}
+                aria-label={t("common.closeDialog")}
+              >
+                ✕
+              </button>
+            </div>
+
+            <p style={{ margin: 0, fontSize: "13px", color: "var(--text-secondary)" }}>
+              {t("rooms.copyLinksDesc")}
+            </p>
+
+            {roomLinksData?.usingFallbackRoleLinks && (
+              <div
+                style={{
+                  fontSize: "12px",
+                  color: "var(--text-secondary)",
+                  background: "rgba(148, 163, 184, 0.12)",
+                  border: "1px solid rgba(148, 163, 184, 0.24)",
+                  borderRadius: "6px",
+                  padding: "7px 10px",
+                }}
+              >
+                {t("rooms.copyLinksFallbackNote")}
+              </div>
+            )}
+
+            {roomLinksData && (
+              <div style={{ display: "flex", flexDirection: "column", gap: "8px" }}>
+                {[
+                  { key: "host", label: t("rooms.roleHostTitle"), url: roomLinksData.host },
+                  {
+                    key: "team1",
+                    label: linksTarget.team1Name || t("common.team1Default"),
+                    url: roomLinksData.team1,
+                  },
+                  {
+                    key: "team2",
+                    label: linksTarget.team2Name || t("common.team2Default"),
+                    url: roomLinksData.team2,
+                  },
+                  { key: "stream", label: t("rooms.roleSpectatorTitle"), url: roomLinksData.stream },
+                ].map((item) => (
+                  <div
+                    key={item.key}
+                    style={{
+                      display: "flex",
+                      alignItems: "center",
+                      gap: "8px",
+                      padding: "8px 10px",
+                      borderRadius: "4px",
+                      border: "1px solid rgba(148, 163, 184, 0.22)",
+                      background: "var(--bg-elevated)",
+                    }}
+                  >
+                    <div style={{ flex: 1, minWidth: 0 }}>
+                      <div style={{ fontSize: "12px", fontWeight: 700, color: "var(--text-primary)" }}>
+                        {item.label}
+                      </div>
+                      <div
+                        style={{
+                          fontSize: "11.5px",
+                          color: "var(--text-secondary)",
+                          overflow: "hidden",
+                          textOverflow: "ellipsis",
+                          whiteSpace: "nowrap",
+                        }}
+                        title={item.url}
+                      >
+                        {item.url}
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      className={`rooms-action-btn ${copiedLinkKey === item.key ? "primary" : ""}`}
+                      onClick={() => copyRoomLinkText(item.url, item.key)}
+                    >
+                      {copiedLinkKey === item.key ? t("rooms.copiedBtn") : t("rooms.copyBtn")}
+                    </button>
+                  </div>
+                ))}
+              </div>
+            )}
+
+            <div className="rooms-modal-footer">
+              <button
+                type="button"
+                className="rooms-action-btn"
+                onClick={() => setLinksTarget(null)}
+              >
+                {t("common.cancel")}
+              </button>
+              <button
+                type="button"
+                className="rooms-action-btn primary"
+                disabled={!roomLinksData}
+                onClick={copyAllRoomLinks}
+              >
+                {copiedLinkKey === "all" ? t("rooms.copiedAllBtn") : t("rooms.copyAllBtn")}
+              </button>
+            </div>
+          </div>
         </div>
       )}
     </div>
