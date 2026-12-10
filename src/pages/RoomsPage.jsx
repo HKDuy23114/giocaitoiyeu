@@ -788,7 +788,10 @@ export default function RoomsPage() {
               })}
             </div>
 
-            {!targetHasPassword && roleAccess && !roleAccess.isCreatorOrHost && (
+            {!targetHasPassword &&
+              roleAccess &&
+              !roleAccess.isCreatorOrHost &&
+              roleAccess.hasRegisteredTeams && (
               <div
                 style={{
                   fontSize: "12.5px",

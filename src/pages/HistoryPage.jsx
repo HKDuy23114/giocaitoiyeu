@@ -309,6 +309,9 @@ export default function HistoryPage() {
           <Link to="/rooms" className="history-nav-btn">
             {t("common.rooms")}
           </Link>
+          <Link to="/stats" className="history-nav-btn">
+            {t("common.stats")}
+          </Link>
           <Link to="/calculator" className="history-nav-btn">
             {t("common.calculator")}
           </Link>

@@ -306,8 +306,9 @@ export function isOfficialHostDiscord(discordUser, officialHostsMap) {
  * Determine which roles a Discord user is allowed to select when joining a room.
  * - Room creator / Official BTC Host: host, team1, team2, spectator (default: host)
  * - Member of Team 1 or Team 2 (from room members or Team sheet): their own team + spectator
- * - Other users: if room has a password they may unlock a control role with the password;
- *   if room has NO password, they are restricted to spectator only.
+ * - Custom/casual rooms (neither team is a registered Team-sheet squad): non-hosts may join
+ *   team1 / team2 / spectator freely (host stays reserved for creator/BTC unless password-unlocked)
+ * - Registered tournament rooms: non-members without a password are restricted to spectator only.
  */
 export function getAllowedRoomRoles(
   discordUser,
@@ -321,12 +322,22 @@ export function getAllowedRoomRoles(
   const playingTeam = getDiscordUserPlayingTeam(discordUser, room, sheetTeams);
   const hasPassword = Boolean((room?.passwordHash || "").trim() || (room?.password || "").trim());
 
+  const sheetTeam1 = findTournamentTeam(sheetTeams, room?.team1Name);
+  const sheetTeam2 = findTournamentTeam(sheetTeams, room?.team2Name);
+  const hasRegisteredTeams = Boolean(
+    (Array.isArray(room?.team1Members) && room.team1Members.length > 0) ||
+      (Array.isArray(room?.team2Members) && room.team2Members.length > 0) ||
+      (Array.isArray(sheetTeam1?.members) && sheetTeam1.members.length > 0) ||
+      (Array.isArray(sheetTeam2?.members) && sheetTeam2.members.length > 0)
+  );
+
   if (isCreatorOrHost) {
     return {
       allowedRoles: new Set(["host", "team1", "team2", "spectator"]),
       defaultRole: playingTeam || "host",
       isCreatorOrHost: true,
       playingTeam,
+      hasRegisteredTeams,
     };
   }
 
@@ -336,6 +347,7 @@ export function getAllowedRoomRoles(
       defaultRole: "team1",
       isCreatorOrHost: false,
       playingTeam,
+      hasRegisteredTeams,
     };
   }
 
@@ -345,15 +357,27 @@ export function getAllowedRoomRoles(
       defaultRole: "team2",
       isCreatorOrHost: false,
       playingTeam,
+      hasRegisteredTeams,
     };
   }
 
   if (hasPassword) {
     return {
       allowedRoles: new Set(["host", "team1", "team2", "spectator"]),
-      defaultRole: "spectator",
+      defaultRole: hasRegisteredTeams ? "spectator" : "team1",
       isCreatorOrHost: false,
       playingTeam: null,
+      hasRegisteredTeams,
+    };
+  }
+
+  if (!hasRegisteredTeams) {
+    return {
+      allowedRoles: new Set(["team1", "team2", "spectator"]),
+      defaultRole: "team1",
+      isCreatorOrHost: false,
+      playingTeam: null,
+      hasRegisteredTeams: false,
     };
   }
 
@@ -362,5 +386,6 @@ export function getAllowedRoomRoles(
     defaultRole: "spectator",
     isCreatorOrHost: false,
     playingTeam: null,
+    hasRegisteredTeams: true,
   };
 }

@@ -712,6 +712,20 @@ export default function HomePage() {
                 </svg>
               </span>
             </Link>
+
+            <Link to="/stats" className="home-tool-link">
+              <div className="home-tool-body">
+                <span className="home-tool-name">{t("home.toolStatsTitle")}</span>
+                <span className="home-tool-desc">
+                  {t("home.toolStatsDesc")}
+                </span>
+              </div>
+              <span className="home-tool-arrow" aria-hidden="true">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+                  <path d="M5 12h14M13 5l7 7-7 7" />
+                </svg>
+              </span>
+            </Link>
             </div>
           </nav>
         </main>

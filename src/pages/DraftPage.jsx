@@ -685,7 +685,7 @@ export default function DraftPage() {
       }),
       onValue(ref(db, `rooms/${roomID}/createdAt`), (snap) => {
         const val = snap.val();
-        if (val) setRoomCreatedAt(Number(val));
+        setRoomCreatedAt(val ? Number(val) : null);
       }),
       onValue(ref(db, `rooms/${roomID}/passwordHash`), (snap) => {
         const val = snap.val();
@@ -723,11 +723,7 @@ export default function DraftPage() {
       }),
       onValue(ref(db, `rooms/${roomID}/banMode`), (snap) => {
         const val = snap.val();
-        if (val) {
-          setBanMode(val);
-        } else if (isAdmin) {
-          set(ref(db, `rooms/${roomID}/banMode`), "global");
-        }
+        setBanMode(val || "global");
       }),
       onValue(ref(db, `rooms/${roomID}/teamBans`), (snap) => {
         const data = snap.val();
@@ -742,18 +738,14 @@ export default function DraftPage() {
       }),
       onValue(ref(db, `rooms/${roomID}/locked`), (snap) => {
         const val = snap.val();
-        if (val === null) {
-          if (isAdmin) set(ref(db, `rooms/${roomID}/locked`), false);
-        } else {
-          setIsLocked(Boolean(val));
-        }
+        setIsLocked(Boolean(val));
       }),
       onValue(ref(db, `rooms/${roomID}/timer`), (snap) => {
         const val = snap.val();
         if (val) {
           setTimerData(val);
-        } else if (isAdmin) {
-          set(ref(db, `rooms/${roomID}/timer`), {
+        } else {
+          setTimerData({
             activeTeam: "team1",
             paused: false,
             turnStartedAt: null,
@@ -888,7 +880,7 @@ export default function DraftPage() {
   }, [roomID, urlToken, urlRoleCode, codeResolutionKey]);
 
   useEffect(() => {
-    if (!roomID || !discordUser?.id || !isRoomAuthorized || role === "spectator") {
+    if (!roomID || !roomCreatedAt || !discordUser?.id || !isRoomAuthorized || role === "spectator") {
       return;
     }
     update(ref(db, `rooms/${roomID}/participants/${discordUser.id}`), {
@@ -899,7 +891,7 @@ export default function DraftPage() {
       role,
       lastSeen: Date.now(),
     }).catch(() => {});
-  }, [roomID, discordUser, isRoomAuthorized, role]);
+  }, [roomID, roomCreatedAt, discordUser, isRoomAuthorized, role]);
 
   // Fallback to matchHistory when viewing a closed archived match as spectator
   useEffect(() => {
