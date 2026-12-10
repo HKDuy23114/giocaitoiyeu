@@ -7,7 +7,7 @@
     "S4": 4,
     "S5": 5,
     "lightConeName": "Along the Passing Shore",
-    "imageUrl": "images/lightcones/AcheronLC.png",
+    "imageUrl": "images/lightcones/AcheronLC.webp",
     "path": "Nihility"
   },
   {
@@ -18,7 +18,7 @@
     "S4": 0,
     "S5": 0,
     "lightConeName": "Upon the First Echo of \"Aha\"",
-    "imageUrl": "images/lightcones/AhaLC.png",
+    "imageUrl": "images/lightcones/AhaLC.webp",
     "path": "Elation"
   },
   {
@@ -29,7 +29,7 @@
     "S4": 3,
     "S5": 4,
     "lightConeName": "Time Woven Into Gold",
-    "imageUrl": "images/lightcones/AglaeaLC.png",
+    "imageUrl": "images/lightcones/AglaeaLC.webp",
     "path": "Remembrance"
   },
   {
@@ -40,7 +40,7 @@
     "S4": 4,
     "S5": 5,
     "lightConeName": "Life Should Be Cast to Flames",
-    "imageUrl": "images/lightcones/AnaxaLC.png",
+    "imageUrl": "images/lightcones/AnaxaLC.webp",
     "path": "Erudition"
   },
   {
@@ -51,7 +51,7 @@
     "S4": 4.5,
     "S5": 5,
     "lightConeName": "The Hell Where Ideals Burn",
-    "imageUrl": "images/lightcones/ArcherLC.png",
+    "imageUrl": "images/lightcones/ArcherLC.webp",
     "path": "Hunt"
   },
   {
@@ -62,7 +62,7 @@
     "S4": 1,
     "S5": 2,
     "lightConeName": "An Instant Before A Gaze",
-    "imageUrl": "images/lightcones/ArgentiLC.png",
+    "imageUrl": "images/lightcones/ArgentiLC.webp",
     "path": "Erudition"
   },
   {
@@ -73,7 +73,7 @@
     "S4": 6,
     "S5": 7,
     "lightConeName": "The Finale of a Lie",
-    "imageUrl": "images/lightcones/AshveilLC.png",
+    "imageUrl": "images/lightcones/AshveilLC.webp",
     "path": "Hunt"
   },
   {
@@ -84,7 +84,7 @@
     "S4": 1,
     "S5": 2,
     "lightConeName": "Inherently Unjust Destiny",
-    "imageUrl": "images/lightcones/AventurineLC.png",
+    "imageUrl": "images/lightcones/AventurineLC.webp",
     "path": "Preservation"
   },
   {
@@ -95,7 +95,7 @@
     "S4": 0,
     "S5": 0,
     "lightConeName": "Summer Rides the Surf",
-    "imageUrl": "images/lightcones/WavenLC.png",
+    "imageUrl": "images/lightcones/WavenLC.webp",
     "path": "Elation"
   },
   {
@@ -106,7 +106,7 @@
     "S4": 0,
     "S5": 0,
     "lightConeName": "Time Waits for No One",
-    "imageUrl": "images/lightcones/BailuLC.png",
+    "imageUrl": "images/lightcones/BailuLC.webp",
     "path": "Abundance"
   },
   {
@@ -117,7 +117,7 @@
     "S4": 2.5,
     "S5": 3,
     "lightConeName": "Reforged Remembrance",
-    "imageUrl": "images/lightcones/BlackSwanLC.png",
+    "imageUrl": "images/lightcones/BlackSwanLC.webp",
     "path": "Nihility"
   },
   {
@@ -128,7 +128,7 @@
     "S4": 2,
     "S5": 3,
     "lightConeName": "The Unreachable Side",
-    "imageUrl": "images/lightcones/BladeLC.png",
+    "imageUrl": "images/lightcones/BladeLC.webp",
     "path": "Destruction"
   },
   {
@@ -139,7 +139,7 @@
     "S4": 2.5,
     "S5": 3,
     "lightConeName": "Sailing Towards a Second Life",
-    "imageUrl": "images/lightcones/BoothillLC.png",
+    "imageUrl": "images/lightcones/BoothillLC.webp",
     "path": "Hunt"
   },
   {
@@ -150,7 +150,7 @@
     "S4": 1.5,
     "S5": 2,
     "lightConeName": "In Pursuit of the Wind",
-    "imageUrl": "images/lightcones/BpBreakLC.png",
+    "imageUrl": "images/lightcones/BpBreakLC.webp",
     "path": "Harmony"
   },
   {
@@ -161,7 +161,7 @@
     "S4": 1.5,
     "S5": 2,
     "lightConeName": "But the Battle Isn't Over",
-    "imageUrl": "images/lightcones/BronyaLC.png",
+    "imageUrl": "images/lightcones/BronyaLC.webp",
     "path": "Harmony"
   },
   {
@@ -172,7 +172,7 @@
     "S4": 5,
     "S5": 6,
     "lightConeName": "Make Farewells More Beautiful",
-    "imageUrl": "images/lightcones/CastoriceLC.png",
+    "imageUrl": "images/lightcones/CastoriceLC.webp",
     "path": "Remembrance"
   },
   {
@@ -183,7 +183,7 @@
     "S4": 4,
     "S5": 5,
     "lightConeName": "Epoch Etched in Golden Blood",
-    "imageUrl": "images/lightcones/CerydraLC.png",
+    "imageUrl": "images/lightcones/CerydraLC.webp",
     "path": "Harmony"
   },
   {
@@ -194,7 +194,7 @@
     "S4": 3.5,
     "S5": 4,
     "lightConeName": "Lies Dance on the Breeze",
-    "imageUrl": "images/lightcones/CipherLC.png",
+    "imageUrl": "images/lightcones/CipherLC.webp",
     "path": "Nihility"
   },
   {
@@ -205,7 +205,7 @@
     "S4": 0.5,
     "S5": 1,
     "lightConeName": "Something Irreplaceable",
-    "imageUrl": "images/lightcones/ClaraLC.png",
+    "imageUrl": "images/lightcones/ClaraLC.webp",
     "path": "Destruction"
   },
   {
@@ -216,7 +216,7 @@
     "S4": 4,
     "S5": 5,
     "lightConeName": "This Love, Forever",
-    "imageUrl": "images/lightcones/CyreneLC.png",
+    "imageUrl": "images/lightcones/CyreneLC.webp",
     "path": "Remembrance"
   },
   {
@@ -227,7 +227,7 @@
     "S4": 5,
     "S5": 6,
     "lightConeName": "Never Forget Her Flame",
-    "imageUrl": "images/lightcones/DahliaLC.png",
+    "imageUrl": "images/lightcones/DahliaLC.webp",
     "path": "Nihility"
   },
   {
@@ -238,7 +238,7 @@
     "S4": 2,
     "S5": 3,
     "lightConeName": "Brighter Than the Sun",
-    "imageUrl": "images/lightcones/DanHengILLC.png",
+    "imageUrl": "images/lightcones/DanHengILLC.webp",
     "path": "Destruction"
   },
   {
@@ -249,7 +249,7 @@
     "S4": 3,
     "S5": 4,
     "lightConeName": "Though Worlds Apart",
-    "imageUrl": "images/lightcones/DanHengPTLC.png",
+    "imageUrl": "images/lightcones/DanHengPTLC.webp",
     "path": "Preservation"
   },
   {
@@ -260,7 +260,7 @@
     "S4": 1.5,
     "S5": 1.5,
     "lightConeName": "Dance Dance Dance(DDD)",
-    "imageUrl": "images/lightcones/DDD.png",
+    "imageUrl": "images/lightcones/DDD.webp",
     "path": "Harmony"
   },
   {
@@ -271,7 +271,7 @@
     "S4": 4,
     "S5": 5,
     "lightConeName": "Baptism of Pure Thought",
-    "imageUrl": "images/lightcones/DrRatioLC.png",
+    "imageUrl": "images/lightcones/DrRatioLC.webp",
     "path": "Hunt"
   },
   {
@@ -282,7 +282,7 @@
     "S4": 5,
     "S5": 6,
     "lightConeName": "Until the Flowers Bloom Again",
-    "imageUrl": "images/lightcones/EvanesciaLC.png",
+    "imageUrl": "images/lightcones/EvanesciaLC.webp",
     "path": "Elation"
   },
   {
@@ -293,7 +293,7 @@
     "S4": 4.5,
     "S5": 5,
     "lightConeName": "To Evernight's Stars",
-    "imageUrl": "images/lightcones/EvernightLC.png",
+    "imageUrl": "images/lightcones/EvernightLC.webp",
     "path": "Remembrance"
   },
   {
@@ -304,7 +304,7 @@
     "S4": 4,
     "S5": 5,
     "lightConeName": "I Venture Forth to Hunt",
-    "imageUrl": "images/lightcones/FeixiaoLC.png",
+    "imageUrl": "images/lightcones/FeixiaoLC.webp",
     "path": "Hunt"
   },
   {
@@ -315,7 +315,7 @@
     "S4": 3.5,
     "S5": 4,
     "lightConeName": "Whereabouts Should Dreams Rest",
-    "imageUrl": "images/lightcones/FireflyLC.png",
+    "imageUrl": "images/lightcones/FireflyLC.webp",
     "path": "Destruction"
   },
   {
@@ -326,7 +326,7 @@
     "S4": 3,
     "S5": 4,
     "lightConeName": "Long Road Leads Home",
-    "imageUrl": "images/lightcones/FugueLC.png",
+    "imageUrl": "images/lightcones/FugueLC.webp",
     "path": "Nihility"
   },
   {
@@ -337,7 +337,7 @@
     "S4": 1,
     "S5": 1.5,
     "lightConeName": "She Already Shut Her Eyes",
-    "imageUrl": "images/lightcones/FuxuanLC.png",
+    "imageUrl": "images/lightcones/FuxuanLC.webp",
     "path": "Preservation"
   },
   {
@@ -348,7 +348,7 @@
     "S4": 0,
     "S5": 0,
     "lightConeName": "Moment of Victory",
-    "imageUrl": "images/lightcones/GepardLC.png",
+    "imageUrl": "images/lightcones/GepardLC.webp",
     "path": "Preservation"
   },
   {
@@ -359,7 +359,7 @@
     "S4": 5,
     "S5": 5,
     "lightConeName": "Gil x Saber",
-    "imageUrl": "images/lightcones/GilxSaber.png",
+    "imageUrl": "images/lightcones/GilxSaber.webp",
     "path": "Destruction"
   },
   {
@@ -370,7 +370,7 @@
     "S4": 4,
     "S5": 5,
     "lightConeName": "I Am As You Behold",
-    "imageUrl": "images/lightcones/GilgameshLC.png",
+    "imageUrl": "images/lightcones/GilgameshLC.webp",
     "path": "Erudition"
   },
   {
@@ -381,7 +381,7 @@
     "S4": 0.5,
     "S5": 1,
     "lightConeName": "Night on the Milky Way",
-    "imageUrl": "images/lightcones/HimekoLC.png",
+    "imageUrl": "images/lightcones/HimekoLC.webp",
     "path": "Erudition"
   },
   {
@@ -392,7 +392,7 @@
     "S4": 6,
     "S5": 7,
     "lightConeName": "A Star That Lights the Night",
-    "imageUrl": "images/lightcones/HimekoNovaLC.png",
+    "imageUrl": "images/lightcones/HimekoNovaLC.webp",
     "path": "Erudition"
   },
   {
@@ -403,7 +403,7 @@
     "S4": 1.5,
     "S5": 2,
     "lightConeName": "Night of Fright",
-    "imageUrl": "images/lightcones/HuohuoLC.png",
+    "imageUrl": "images/lightcones/HuohuoLC.webp",
     "path": "Abundance"
   },
   {
@@ -414,7 +414,7 @@
     "S4": 5,
     "S5": 6,
     "lightConeName": "Long May Rainbows Adorn the Sky",
-    "imageUrl": "images/lightcones/HyacineLC.png",
+    "imageUrl": "images/lightcones/HyacineLC.webp",
     "path": "Remembrance"
   },
   {
@@ -425,7 +425,7 @@
     "S4": 2.5,
     "S5": 3,
     "lightConeName": "Why Does the Ocean Sing",
-    "imageUrl": "images/lightcones/HysilensLC.png",
+    "imageUrl": "images/lightcones/HysilensLC.webp",
     "path": "Nihility"
   },
   {
@@ -436,7 +436,7 @@
     "S4": 2.5,
     "S5": 3,
     "lightConeName": "Yet Hope Is Priceless",
-    "imageUrl": "images/lightcones/JadeLC.png",
+    "imageUrl": "images/lightcones/JadeLC.webp",
     "path": "Erudition"
   },
   {
@@ -447,7 +447,7 @@
     "S4": 2.5,
     "S5": 3,
     "lightConeName": "Those Many Springs",
-    "imageUrl": "images/lightcones/JiaoqiuLC.png",
+    "imageUrl": "images/lightcones/JiaoqiuLC.webp",
     "path": "Nihility"
   },
   {
@@ -458,7 +458,7 @@
     "S4": 2,
     "S5": 2.5,
     "lightConeName": "Before Dawn",
-    "imageUrl": "images/lightcones/JingYuanLC.png",
+    "imageUrl": "images/lightcones/JingYuanLC.webp",
     "path": "Erudition"
   },
   {
@@ -469,7 +469,7 @@
     "S4": 2.5,
     "S5": 3,
     "lightConeName": "I Shall Be My Own Sword",
-    "imageUrl": "images/lightcones/JingliuLC.png",
+    "imageUrl": "images/lightcones/JingliuLC.webp",
     "path": "Destruction"
   },
   {
@@ -480,7 +480,7 @@
     "S4": 1,
     "S5": 1.5,
     "lightConeName": "Patience Is All You Need",
-    "imageUrl": "images/lightcones/KafkaLC.png",
+    "imageUrl": "images/lightcones/KafkaLC.webp",
     "path": "Nihility"
   },
   {
@@ -491,7 +491,7 @@
     "S4": 2.5,
     "S5": 3,
     "lightConeName": "Scent Alone Stays True",
-    "imageUrl": "images/lightcones/LingshaLC.png",
+    "imageUrl": "images/lightcones/LingshaLC.webp",
     "path": "Abundance"
   },
   {
@@ -502,7 +502,7 @@
     "S4": 1.5,
     "S5": 2,
     "lightConeName": "Echoes of the Coffin",
-    "imageUrl": "images/lightcones/LuochaLC.png",
+    "imageUrl": "images/lightcones/LuochaLC.webp",
     "path": "Abundance"
   },
   {
@@ -513,7 +513,7 @@
     "S4": 3,
     "S5": 4,
     "lightConeName": "Reforged in Hellfire",
-    "imageUrl": "images/lightcones/MortenaxBladeLC.png",
+    "imageUrl": "images/lightcones/MortenaxBladeLC.webp",
     "path": "Destruction"
   },
   {
@@ -524,7 +524,7 @@
     "S4": 4,
     "S5": 5,
     "lightConeName": "Flame of Blood, Blaze My Path",
-    "imageUrl": "images/lightcones/MydeiLC.png",
+    "imageUrl": "images/lightcones/MydeiLC.webp",
     "path": "Destruction"
   },
   {
@@ -535,7 +535,7 @@
     "S4": 0,
     "S5": 0,
     "lightConeName": "Colors for Tomorrow",
-    "imageUrl": "images/lightcones/PearlLC.png",
+    "imageUrl": "images/lightcones/PearlLC.webp",
     "path": "Elation"
   },
   {
@@ -546,7 +546,7 @@
     "S4": 5.5,
     "S5": 6,
     "lightConeName": "Thus Burns the Dawn",
-    "imageUrl": "images/lightcones/PhainonLC.png",
+    "imageUrl": "images/lightcones/PhainonLC.webp",
     "path": "Destruction"
   },
   {
@@ -557,7 +557,7 @@
     "S4": 2.5,
     "S5": 3,
     "lightConeName": "Ninjutsu Inscription: Dazzling Evilbreaker",
-    "imageUrl": "images/lightcones/RappaLC.png",
+    "imageUrl": "images/lightcones/RappaLC.webp",
     "path": "Erudition"
   },
   {
@@ -568,7 +568,7 @@
     "S4": 4,
     "S5": 5,
     "lightConeName": "Flickering Stars",
-    "imageUrl": "images/lightcones/RinTohsakaLC.png",
+    "imageUrl": "images/lightcones/RinTohsakaLC.webp",
     "path": "Destruction"
   },
   {
@@ -579,7 +579,7 @@
     "S4": 1,
     "S5": 1,
     "lightConeName": "Rin x Archer",
-    "imageUrl": "images/lightcones/RinxArcher.png",
+    "imageUrl": "images/lightcones/RinxArcher.webp",
     "path": "Hunt"
   },
   {
@@ -590,7 +590,7 @@
     "S4": 2.5,
     "S5": 3,
     "lightConeName": "Flowing Nightglow",
-    "imageUrl": "images/lightcones/RobinLC.png",
+    "imageUrl": "images/lightcones/RobinLC.webp",
     "path": "Harmony"
   },
   {
@@ -601,7 +601,7 @@
     "S4": 0,
     "S5": 0,
     "lightConeName": "Rise and Sing",
-    "imageUrl": "images/lightcones/SobinLC.png",
+    "imageUrl": "images/lightcones/SobinLC.webp",
     "path": "Remembrance"
   },
   {
@@ -612,7 +612,7 @@
     "S4": 2,
     "S5": 3,
     "lightConeName": "Past Self in Mirror",
-    "imageUrl": "images/lightcones/RuanMeiLC.png",
+    "imageUrl": "images/lightcones/RuanMeiLC.webp",
     "path": "Harmony"
   },
   {
@@ -623,7 +623,7 @@
     "S4": 4,
     "S5": 5,
     "lightConeName": "A Thankless Coronation",
-    "imageUrl": "images/lightcones/SaberLC.png",
+    "imageUrl": "images/lightcones/SaberLC.webp",
     "path": "Destruction"
   },
   {
@@ -634,7 +634,7 @@
     "S4": 2.5,
     "S5": 3,
     "lightConeName": "In the Night",
-    "imageUrl": "images/lightcones/SeeleLC.png",
+    "imageUrl": "images/lightcones/SeeleLC.webp",
     "path": "Hunt"
   },
   {
@@ -645,7 +645,7 @@
     "S4": 0.5,
     "S5": 1,
     "lightConeName": "Incessant Rain",
-    "imageUrl": "images/lightcones/SilverWolfLC.png",
+    "imageUrl": "images/lightcones/SilverWolfLC.webp",
     "path": "Nihility"
   },
   {
@@ -656,7 +656,7 @@
     "S4": 4.5,
     "S5": 5,
     "lightConeName": "Welcome to the Cosmic City",
-    "imageUrl": "images/lightcones/SilverWolf999LC.png",
+    "imageUrl": "images/lightcones/SilverWolf999LC.webp",
     "path": "Elation"
   },
   {
@@ -667,7 +667,7 @@
     "S4": 2,
     "S5": 3,
     "lightConeName": "Earthly Escapade",
-    "imageUrl": "images/lightcones/SparkleLC.png",
+    "imageUrl": "images/lightcones/SparkleLC.webp",
     "path": "Harmony"
   },
   {
@@ -678,7 +678,7 @@
     "S4": 4.5,
     "S5": 5,
     "lightConeName": "Dazzled by a Flowery World",
-    "imageUrl": "images/lightcones/SparxieLC.png",
+    "imageUrl": "images/lightcones/SparxieLC.webp",
     "path": "Elation"
   },
   {
@@ -689,7 +689,7 @@
     "S4": 4,
     "S5": 5,
     "lightConeName": "A Grounded Ascent",
-    "imageUrl": "images/lightcones/SundayLC.png",
+    "imageUrl": "images/lightcones/SundayLC.webp",
     "path": "Harmony"
   },
   {
@@ -700,7 +700,7 @@
     "S4": 5,
     "S5": 6,
     "lightConeName": "Into the Unreachable Veil",
-    "imageUrl": "images/lightcones/TheHertaLC.png",
+    "imageUrl": "images/lightcones/TheHertaLC.webp",
     "path": "Erudition"
   },
   {
@@ -711,7 +711,7 @@
     "S4": 3,
     "S5": 4,
     "lightConeName": "Worrisome, Blissful",
-    "imageUrl": "images/lightcones/Topaz&NumbyLC.png",
+    "imageUrl": "images/lightcones/Topaz&NumbyLC.webp",
     "path": "Hunt"
   },
   {
@@ -722,7 +722,7 @@
     "S4": 3,
     "S5": 4,
     "lightConeName": "If Time Were a Flower",
-    "imageUrl": "images/lightcones/TribbieLC.png",
+    "imageUrl": "images/lightcones/TribbieLC.webp",
     "path": "Harmony"
   },
   {
@@ -733,7 +733,7 @@
     "S4": 0.5,
     "S5": 0.5,
     "lightConeName": "In the Name of the World",
-    "imageUrl": "images/lightcones/WeltLC.png",
+    "imageUrl": "images/lightcones/WeltLC.webp",
     "path": "Nihility"
   },
   {
@@ -744,7 +744,7 @@
     "S4": 0.5,
     "S5": 0.5,
     "lightConeName": "Sleep Like the Dead",
-    "imageUrl": "images/lightcones/YanqingLC.png",
+    "imageUrl": "images/lightcones/YanqingLC.webp",
     "path": "Hunt"
   },
   {
@@ -755,7 +755,7 @@
     "S4": 4.5,
     "S5": 5,
     "lightConeName": "When She Decided to See",
-    "imageUrl": "images/lightcones/YaoGuangLC.png",
+    "imageUrl": "images/lightcones/YaoGuangLC.webp",
     "path": "Elation"
   },
   {
@@ -766,7 +766,7 @@
     "S4": 3,
     "S5": 4,
     "lightConeName": "Dance at Sunset",
-    "imageUrl": "images/lightcones/YunliLC.png",
+    "imageUrl": "images/lightcones/YunliLC.webp",
     "path": "Destruction"
   }
 ]

@@ -10,7 +10,7 @@ export const LC_SHEET_URL = `https://opensheet.elk.sh/${SPREADSHEET_ID}/lightcon
 const GVIZ_CHAR_URL = `https://docs.google.com/spreadsheets/d/${SPREADSHEET_ID}/gviz/tq?tqx=out:json&sheet=characters`;
 const GVIZ_LC_URL = `https://docs.google.com/spreadsheets/d/${SPREADSHEET_ID}/gviz/tq?tqx=out:json&sheet=lightcones`;
 
-const BALANCE_CACHE_KEY = "hsr_balance_sheet_v2";
+const BALANCE_CACHE_KEY = "hsr_balance_sheet_v3";
 const BALANCE_TTL_MS = 10 * 60 * 1000; // 10 minutes TTL across page navigations
 const PRIMARY_TIMEOUT_MS = 6000;
 const FALLBACK_TIMEOUT_MS = 5500;
@@ -82,11 +82,11 @@ function mergeCharactersWithCatalog(rawRows, { fromGviz = false } = {}) {
       imageIcon:
         normalizeAssetPath(String(row.imageIcon || "").trim()) ||
         base?.imageIcon ||
-        (slug ? `images/characters/icons/${slug}.png` : ""),
+        (slug ? `images/characters/icons/${slug}.webp` : ""),
       imageFull:
         normalizeAssetPath(String(row.imageFull || "").trim()) ||
         base?.imageFull ||
-        (slug ? `images/characters/full/${slug}Full.png` : ""),
+        (slug ? `images/characters/full/${slug}Full.webp` : ""),
       element: String(row.element || "").trim() || base?.element || "",
       path: String(row.path || "").trim() || base?.path || "",
     };
@@ -132,7 +132,7 @@ function mergeLightConesWithCatalog(rawRows, { fromGviz = false } = {}) {
       imageUrl:
         normalizeAssetPath(String(row.imageUrl || "").trim()) ||
         base?.imageUrl ||
-        (slug ? `images/lightcones/${slug}LC.png` : ""),
+        (slug ? `images/lightcones/${slug}LC.webp` : ""),
       path: String(row.path || "").trim() || base?.path || "",
     };
 

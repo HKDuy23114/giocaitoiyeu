@@ -33,7 +33,7 @@
   background-color: var(--hud-bg);
   background-image:
     var(--hud-overlay),
-    url("/images/ui/BackgroundGioCai.jpg");
+    url("/images/ui/BackgroundGioCai.webp");
   background-size: 100% 100%, cover;
   background-position: center top, center top;
   background-repeat: no-repeat, no-repeat;

@@ -347,8 +347,8 @@ export function resolveBanListCharacters(banNames, characters) {
         sheetBanLabel: rawName,
         rarity: 5,
         E0: 0,
-        imageIcon: slug ? `images/characters/icons/${slug}.png` : "",
-        imageFull: slug ? `images/characters/full/${slug}Full.png` : "",
+        imageIcon: slug ? `images/characters/icons/${slug}.webp` : "",
+        imageFull: slug ? `images/characters/full/${slug}Full.webp` : "",
       });
     }
   }
