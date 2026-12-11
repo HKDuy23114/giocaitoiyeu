@@ -1,6 +1,6 @@
 import { lazy, memo, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import "../styles/draft.css";
-import { onValue, ref, remove, set, update } from "firebase/database";
+import { get, onValue, ref, remove, set, update } from "firebase/database";
 import { db } from "../firebase";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import PickRevealOverlay from "../components/PickRevealOverlay";
@@ -34,6 +34,7 @@ import { loadBalanceSheet } from "../utils/balanceSheet";
 import {
   fetchTournamentTeams,
   getCachedTournamentTeams,
+  normalizeTeamName,
 } from "../utils/teamSheet";
 
 const loadHostGachaModal = () => import("../components/HostGachaModal");
@@ -519,7 +520,7 @@ export default function DraftPage() {
   const [selectedSlot, setSelectedSlot] = useState(null);
   const [selectedLC, setSelectedLC] = useState(null);
   const [confirmDialog, setConfirmDialog] = useState(null); // "reset" | "close" | null
-  const [gachaModalTab, setGachaModalTab] = useState(null); // "side" | "ban" | null
+  const [gachaModalTab, setGachaModalTab] = useState(null); // "ban" | "boss" | "team" | null
 
   const nextPickIndex = draft.length;
   const isDraftComplete = nextPickIndex >= DRAFT_ORDER.length;
@@ -1514,36 +1515,60 @@ export default function DraftPage() {
     [isAdmin, roomID, isLocked]
   );
 
-  const swapRoomTeams = useCallback(() => {
-    if (!isAdmin || !roomID || isLocked || draft.length > 0) return;
-    const updates = {
-      team1Name: team2,
-      team2Name: team1,
-      team1Members: roomTeamMembers.team2 || [],
-      team2Members: roomTeamMembers.team1 || [],
-      teamBans: {
-        team1: teamBans.team2 || [],
-        team2: teamBans.team1 || [],
-      },
-    };
-    if (roleTokenHashes && typeof roleTokenHashes === "object") {
-      updates.roleTokenHashes = {
-        ...roleTokenHashes,
-        sidesSwapped: !roleTokenHashes.sidesSwapped,
-      };
-    }
-    update(ref(db, `rooms/${roomID}`), updates);
-  }, [
-    isAdmin,
-    roomID,
-    isLocked,
-    draft.length,
-    team1,
-    team2,
-    roomTeamMembers,
-    teamBans,
-    roleTokenHashes,
-  ]);
+  // Game 2 team-ban wheel: load the 8 picks of a finished Game 1 room (matchHistory)
+  const loadGame1Picks = useCallback(
+    async (game1RoomID) => {
+      const id = String(game1RoomID || "").trim().replace(/^#/, "");
+      if (!id) return { error: "empty" };
+      let val = null;
+      if (id.length <= 8) {
+        // Short code as shown in the rooms list (#abc123 = last 6 chars of the room ID)
+        const allSnap = await get(ref(db, "matchHistory"));
+        const all = allSnap.val() || {};
+        const key = Object.keys(all).find((k) => k.toLowerCase().endsWith(id.toLowerCase()));
+        val = key ? all[key] : null;
+      } else {
+        const snap = await get(ref(db, `matchHistory/${id}`));
+        val = snap.val();
+      }
+      if (!val) return { error: "notFound" };
+      const slotAt = (i) => (val.draft ? val.draft[i] : null);
+      const picksOf = (indices) =>
+        indices
+          .map(slotAt)
+          .filter((c) => c && c.characterName)
+          .map((c) => ({
+            characterName: c.characterName,
+            imageIcon: c.imageIcon || "",
+            imageFull: c.imageFull || "",
+            rarity: Number(c.rarity) === 5 ? 5 : 4,
+          }));
+      const oldTeam1 = picksOf(TEAM1_PICK_INDICES);
+      const oldTeam2 = picksOf(TEAM2_PICK_INDICES);
+      const n1 = normalizeTeamName(val.team1Name);
+      const n2 = normalizeTeamName(val.team2Name);
+      const c1 = normalizeTeamName(team1);
+      const c2 = normalizeTeamName(team2);
+      if (n1 === c1 && n2 === c2) return { team1: oldTeam1, team2: oldTeam2 };
+      if (n1 === c2 && n2 === c1) return { team1: oldTeam2, team2: oldTeam1 };
+      return { error: "teamMismatch" };
+    },
+    [team1, team2]
+  );
+
+  const applyGachaTeamBans = useCallback(
+    ({ team1: t1List, team2: t2List }) => {
+      if (!isAdmin || !roomID || isLocked) return;
+      update(ref(db, `rooms/${roomID}`), {
+        banMode: "team",
+        teamBans: {
+          team1: (Array.isArray(t1List) ? t1List : []).slice(0, 2),
+          team2: (Array.isArray(t2List) ? t2List : []).slice(0, 2),
+        },
+      });
+    },
+    [isAdmin, roomID, isLocked]
+  );
 
   const applyGachaGlobalBans = useCallback(
     (charList) => {
@@ -2924,7 +2949,7 @@ export default function DraftPage() {
                     className="custom-btn btn-gacha-wheel"
                     onMouseEnter={loadHostGachaModal}
                     onFocus={loadHostGachaModal}
-                    onClick={() => setGachaModalTab("side")}
+                    onClick={() => setGachaModalTab("ban")}
                   >
                     <svg
                       width="15"
@@ -3425,15 +3450,16 @@ export default function DraftPage() {
         <Suspense fallback={null}>
           <HostGachaModal
             initialTab={gachaModalTab}
+            characters={characters}
             team1Name={team1}
             team2Name={team2}
-            characters={characters}
+            teamBans={teamBans}
+            onLoadGame1Picks={loadGame1Picks}
+            onApplyTeamBans={applyGachaTeamBans}
             bosses={BOSSES}
             bannedCharacters={bannedCharacters}
             banMode={banMode}
-            canSwapSides={draft.length === 0 && !isLocked}
             isLocked={isLocked}
-            onSwapSides={swapRoomTeams}
             onApplyGlobalBans={applyGachaGlobalBans}
             onToggleSingleGlobalBan={toggleSingleGachaGlobalBan}
             onRemoveGlobalBan={removeSingleGachaGlobalBan}

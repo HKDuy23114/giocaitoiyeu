@@ -10,20 +10,8 @@ import "../styles/gacha.css";
 const TWO_PI = Math.PI * 2;
 const WHEEL_CSS_SIZE = 420;
 const IDLE_ROTATION_RAD_PER_SEC = 0.16;
-const POST_LAND_HOLD_SIDE_MS = 3200;
 const POST_LAND_HOLD_BAN_MS = 1400;
 const SOUND_PREF_KEY = "hsr_gacha_sound_v1";
-
-const DEFAULT_SIDE_PATTERN = [
-  "team1",
-  "team2",
-  "team1",
-  "team2",
-  "team1",
-  "team2",
-  "team1",
-  "team2",
-];
 
 const BAN_SLICE_PALETTE = [
   { fill: "#101624", activeFill: "rgba(216, 178, 92, 0.24)" },
@@ -100,25 +88,26 @@ function truncateCanvasText(ctx, text, maxWidth) {
 }
 
 export default function HostGachaModal({
-  initialTab = "side",
-  team1Name,
-  team2Name,
+  initialTab = "ban",
   characters,
   bosses = [],
   bannedCharacters,
   banMode,
-  canSwapSides,
   isLocked,
-  onSwapSides,
   onApplyGlobalBans,
   onToggleSingleGlobalBan,
   onRemoveGlobalBan,
   onApplyRemainingBosses,
+  team1Name,
+  team2Name,
+  teamBans,
+  onLoadGame1Picks,
+  onApplyTeamBans,
   onClose,
 }) {
   const { t } = useLanguage();
   const [activeTab, setActiveTab] = useState(
-    initialTab === "ban" ? "ban" : initialTab === "boss" ? "boss" : "side"
+    initialTab === "boss" ? "boss" : initialTab === "team" ? "team" : "ban"
   );
   const [soundEnabled, setSoundEnabled] = useState(() => {
     try {
@@ -130,7 +119,6 @@ export default function HostGachaModal({
 
   // Ban list state (instant 0ms init from memory/localStorage/season snapshot)
   const [banNames, setBanNames] = useState(() => getInitialBanWheelNames());
-  const [sidePattern, setSidePattern] = useState(DEFAULT_SIDE_PATTERN);
   const [isSyncingSheet, setIsSyncingSheet] = useState(false);
   const [syncNotice, setSyncNotice] = useState("");
   const [showPoolList, setShowPoolList] = useState(false);
@@ -139,17 +127,34 @@ export default function HostGachaModal({
   const [isSpinning, setIsSpinning] = useState(false);
   const [hasLanded, setHasLanded] = useState(false);
   const [landedIndex, setLandedIndex] = useState(0);
-  const [sideWinnerName, setSideWinnerName] = useState("");
-  const [sideAppliedNotice, setSideAppliedNotice] = useState("");
   const [spunBans, setSpunBans] = useState([]);
   const [bossPool, setBossPool] = useState(() => (Array.isArray(bosses) ? bosses : []));
   const [bannedBoss, setBannedBoss] = useState(null);
   const [bossAppliedNotice, setBossAppliedNotice] = useState("");
 
+  // Game 2 team-ban wheel state
+  const [game1RoomId, setGame1RoomId] = useState("");
+  const [game1Loading, setGame1Loading] = useState(false);
+  const [game1Error, setGame1Error] = useState("");
+  const [game1Notice, setGame1Notice] = useState("");
+  const [teamPool, setTeamPool] = useState({ team1: [], team2: [] });
+  const [teamSpun, setTeamSpun] = useState({ team1: [], team2: [] });
+  const [teamSearch, setTeamSearch] = useState({ team1: "", team2: "" });
+  const [teamAppliedNotice, setTeamAppliedNotice] = useState("");
+  const [confirmOverwrite, setConfirmOverwrite] = useState(false);
+
+  const remainingTeamPool = useMemo(() => {
+    const out = {};
+    ["team1", "team2"].forEach((k) => {
+      const spunNames = new Set(teamSpun[k].map((c) => c.characterName));
+      out[k] = teamPool[k].filter((c) => !spunNames.has(c.characterName));
+    });
+    return out;
+  }, [teamPool, teamSpun]);
+
   const canvasRef = useRef(null);
   const offscreenWheelRef = useRef(null);
   const readoutNameRef = useRef(null);
-  const readoutSwatchRef = useRef(null);
   const rotationRef = useRef(0);
   const rafRef = useRef(0);
   const idleRafRef = useRef(0);
@@ -270,21 +275,6 @@ export default function HostGachaModal({
     [allBanChars, spunNameSet, activeGlobalBanSet]
   );
 
-  const sideSlices = useMemo(
-    () =>
-      sidePattern.map((sideKey, i) => {
-        const isBlue = sideKey === "team1";
-        return {
-          key: `side-${i}-${sideKey}`,
-          label: isBlue ? team1Name : team2Name,
-          sideKey,
-          fill: isBlue ? "#16357a" : "#7f142d",
-          activeFill: isBlue ? "rgba(56, 189, 248, 0.22)" : "rgba(244, 63, 94, 0.22)",
-        };
-      }),
-    [sidePattern, team1Name, team2Name]
-  );
-
   const banSlices = useMemo(
     () =>
       remainingBanChars.map((char, idx) => {
@@ -315,9 +305,36 @@ export default function HostGachaModal({
     [bossPool]
   );
 
+  // Game 2 team-ban wheel: each team spins twice on its own Game 1 picks
+  const spinTeamKey =
+    teamSpun.team1.length < 2 && remainingTeamPool.team1.length > 0
+      ? "team1"
+      : teamSpun.team2.length < 2 && remainingTeamPool.team2.length > 0
+      ? "team2"
+      : null;
+
+  const teamSlices = useMemo(() => {
+    if (!spinTeamKey) return [];
+    const list = remainingTeamPool[spinTeamKey];
+    return list.map((char, idx) => {
+      const colors = getBanSliceColors(idx, list.length);
+      return {
+        key: `${spinTeamKey}-${char.characterName}`,
+        label: char.characterName,
+        character: char,
+        fill: colors.fill,
+        activeFill: colors.activeFill,
+      };
+    });
+  }, [spinTeamKey, remainingTeamPool]);
+
+  const teamBansDone = teamSpun.team1.length + teamSpun.team2.length;
+  const teamSpinTarget =
+    Math.min(2, teamPool.team1.length) + Math.min(2, teamPool.team2.length);
+
   const activeSlices =
-    activeTab === "side"
-      ? sideSlices
+    activeTab === "team"
+      ? teamSlices
       : activeTab === "boss"
       ? bossSlices
       : banSlices;
@@ -490,17 +507,10 @@ export default function HostGachaModal({
           ? activeSlices[Math.min(sliceIdx, activeSlices.length - 1)]
           : null;
       if (readoutNameRef.current) {
-        readoutNameRef.current.textContent =
-          slice?.label || (activeTab === "side" ? team1Name : "—");
-      }
-      if (readoutSwatchRef.current && activeTab === "side") {
-        const isBlue = (slice?.sideKey || "team1") === "team1";
-        readoutSwatchRef.current.className = `gacha-pointer-swatch ${
-          isBlue ? "is-blue" : "is-red"
-        }`;
+        readoutNameRef.current.textContent = slice?.label || "—";
       }
     },
-    [activeSlices, activeTab, team1Name]
+    [activeSlices]
   );
 
   // Rebake static bitmap & run gentle ambient rotation whenever idle ("khi treo")
@@ -512,10 +522,7 @@ export default function HostGachaModal({
     const initialIdx = Math.max(0, getSliceIndexAtPointer(rotationRef.current, count));
 
     if (hasLanded) {
-      renderWheelFrame(
-        rotationRef.current,
-        activeTab === "side" ? landedIndex : -1
-      );
+      renderWheelFrame(rotationRef.current, -1);
     } else {
       renderWheelFrame(rotationRef.current, initialIdx);
       updateLiveReadoutDom(initialIdx);
@@ -562,8 +569,7 @@ export default function HostGachaModal({
 
     let holdTimerId = 0;
     if (hasLanded) {
-      const holdMs =
-        activeTab === "side" ? POST_LAND_HOLD_SIDE_MS : POST_LAND_HOLD_BAN_MS;
+      const holdMs = POST_LAND_HOLD_BAN_MS;
       holdTimerId = window.setTimeout(() => {
         if (!cancelled) {
           idleRafRef.current = requestAnimationFrame(tickIdle);
@@ -605,9 +611,7 @@ export default function HostGachaModal({
     rotationRef.current = 0;
     setHasLanded(false);
     setLandedIndex(0);
-    if (activeTab === "side") {
-      setSidePattern((prev) => shuffleItems(prev));
-    } else if (activeTab === "boss") {
+    if (activeTab === "boss") {
       setBossPool((prev) => shuffleItems(prev));
     } else {
       setBanNames((prev) => shuffleItems(prev));
@@ -649,9 +653,6 @@ export default function HostGachaModal({
 
     setIsSpinning(true);
     setHasLanded(false);
-    if (activeTab === "side") {
-      setSideAppliedNotice("");
-    }
     const initialIdx = getSliceIndexAtPointer(startRotation, count);
     lastTickSliceRef.current = initialIdx;
     updateLiveReadoutDom(initialIdx);
@@ -687,8 +688,13 @@ export default function HostGachaModal({
       renderWheelFrame(rotationRef.current, winningIdx);
       playWinSound();
 
-      if (activeTab === "side") {
-        setSideWinnerName(targetSlice.label);
+      if (activeTab === "team" && targetSlice.character) {
+        setTeamSpun((prev) => ({
+          ...prev,
+          [spinTeamKey]: [...prev[spinTeamKey], targetSlice.character],
+        }));
+        setTeamAppliedNotice("");
+        setConfirmOverwrite(false);
       } else if (activeTab === "boss" && targetSlice.boss) {
         setBannedBoss(targetSlice.boss);
         setBossAppliedNotice("");
@@ -705,27 +711,6 @@ export default function HostGachaModal({
     };
 
     rafRef.current = requestAnimationFrame(step);
-  };
-
-  const handleChooseWinnerSide = (chosenSide) => {
-    if (!sideWinnerName || !canSwapSides) return;
-    if (chosenSide === "blue") {
-      if (team1Name !== sideWinnerName) {
-        onSwapSides();
-      }
-      setSideAppliedNotice(t("gacha.sideAppliedBlue", { team: sideWinnerName }));
-    } else {
-      if (team2Name !== sideWinnerName) {
-        onSwapSides();
-      }
-      setSideAppliedNotice(t("gacha.sideAppliedRed", { team: sideWinnerName }));
-    }
-  };
-
-  const handleManualSwap = () => {
-    if (!canSwapSides) return;
-    onSwapSides();
-    setSideAppliedNotice("");
   };
 
   const handleRefreshBanSheet = async () => {
@@ -760,6 +745,87 @@ export default function HostGachaModal({
     }
   };
 
+  const handleLoadGame1 = async () => {
+    if (game1Loading || isSpinning || typeof onLoadGame1Picks !== "function") return;
+    setGame1Loading(true);
+    setGame1Error("");
+    setGame1Notice("");
+    try {
+      const res = await onLoadGame1Picks(game1RoomId);
+      if (res?.error) {
+        setGame1Error(t(`gacha.game1Err_${res.error}`));
+        return;
+      }
+      // Only characters on the ban list can be banned; the rest are exempt
+      const banListNames = new Set(allBanChars.map((c) => c.characterName));
+      let excluded = 0;
+      const resolve = (list) =>
+        (Array.isArray(list) ? list : [])
+          .filter((c) => {
+            const ok = banListNames.has(c.characterName);
+            if (!ok) excluded += 1;
+            return ok;
+          })
+          .map((c) => characters.find((x) => x.characterName === c.characterName) || c);
+      setTeamPool({ team1: resolve(res.team1), team2: resolve(res.team2) });
+      setGame1Notice(excluded > 0 ? t("gacha.game1Excluded", { count: excluded }) : "");
+      setTeamSpun({ team1: [], team2: [] });
+      setTeamAppliedNotice("");
+      setConfirmOverwrite(false);
+      rotationRef.current = 0;
+      setHasLanded(false);
+    } catch {
+      setGame1Error(t("gacha.game1Err_failed"));
+    } finally {
+      setGame1Loading(false);
+    }
+  };
+
+  const addToTeamPool = (teamKey, char) => {
+    if (isSpinning) return;
+    setTeamPool((prev) => {
+      if (prev[teamKey].length >= 8) return prev;
+      if (prev[teamKey].some((c) => c.characterName === char.characterName)) return prev;
+      return { ...prev, [teamKey]: [...prev[teamKey], char] };
+    });
+    setTeamSearch((prev) => ({ ...prev, [teamKey]: "" }));
+  };
+
+  const removeFromTeamPool = (teamKey, charName) => {
+    if (isSpinning) return;
+    setTeamPool((prev) => ({
+      ...prev,
+      [teamKey]: prev[teamKey].filter((c) => c.characterName !== charName),
+    }));
+    setTeamSpun((prev) => ({
+      ...prev,
+      [teamKey]: prev[teamKey].filter((c) => c.characterName !== charName),
+    }));
+  };
+
+  const handleResetTeamSpin = () => {
+    if (isSpinning) return;
+    setTeamSpun({ team1: [], team2: [] });
+    setTeamAppliedNotice("");
+    setConfirmOverwrite(false);
+    setHasLanded(false);
+    rotationRef.current = 0;
+  };
+
+  const existingTeamBanCount =
+    (teamBans?.team1?.length || 0) + (teamBans?.team2?.length || 0);
+
+  const handleApplyTeamBans = () => {
+    if (isSpinning || isLocked || teamBansDone === 0) return;
+    if (existingTeamBanCount > 0 && !confirmOverwrite) {
+      setConfirmOverwrite(true);
+      return;
+    }
+    onApplyTeamBans({ team1: teamSpun.team1, team2: teamSpun.team2 });
+    setConfirmOverwrite(false);
+    setTeamAppliedNotice(t("gacha.teamBanApplied"));
+  };
+
   const latestSpunBan = spunBans.length > 0 ? spunBans[spunBans.length - 1] : null;
   const idleSlice =
     activeSlices.length > 0
@@ -767,11 +833,7 @@ export default function HostGachaModal({
       : null;
 
   const initialReadoutText =
-    activeTab === "side"
-      ? hasLanded && sideWinnerName
-        ? sideWinnerName
-        : idleSlice?.label || team1Name
-      : activeTab === "boss"
+    activeTab === "boss"
       ? hasLanded && bannedBoss
         ? bannedBoss.name
         : idleSlice?.label || "—"
@@ -785,9 +847,6 @@ export default function HostGachaModal({
       (b) => b.name !== bannedBoss.name
     );
   }, [bosses, bannedBoss]);
-
-  const initialReadoutIsBlue =
-    activeTab === "side" ? initialReadoutText === team1Name : false;
 
   const pairCandidate = spunBans.slice(-2);
 
@@ -830,16 +889,6 @@ export default function HostGachaModal({
               <button
                 type="button"
                 role="tab"
-                aria-selected={activeTab === "side"}
-                className={`gacha-tab-btn ${activeTab === "side" ? "is-active" : ""}`}
-                disabled={isSpinning}
-                onClick={() => handleSwitchTab("side")}
-              >
-                {t("gacha.tabSide")}
-              </button>
-              <button
-                type="button"
-                role="tab"
                 aria-selected={activeTab === "ban"}
                 className={`gacha-tab-btn ${activeTab === "ban" ? "is-active" : ""}`}
                 disabled={isSpinning}
@@ -859,6 +908,16 @@ export default function HostGachaModal({
                 onClick={() => handleSwitchTab("boss")}
               >
                 {t("gacha.tabBoss", { count: bossPool.length })}
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={activeTab === "team"}
+                className={`gacha-tab-btn ${activeTab === "team" ? "is-active" : ""}`}
+                disabled={isSpinning}
+                onClick={() => handleSwitchTab("team")}
+              >
+                {t("gacha.tabTeamBan", { done: teamBansDone, total: teamSpinTarget || 4 })}
               </button>
             </div>
 
@@ -968,16 +1027,6 @@ export default function HostGachaModal({
               aria-live="polite"
             >
               <div className="gacha-pointer-left">
-                {activeTab === "side" && (
-                  <span
-                    ref={readoutSwatchRef}
-                    className={`gacha-pointer-swatch ${
-                      initialReadoutIsBlue ? "is-blue" : "is-red"
-                    }`}
-                    aria-hidden="true"
-                  />
-                )}
-
                 <div className="gacha-pointer-text">
                   <span className="gacha-pointer-status">
                     {isSpinning
@@ -991,128 +1040,176 @@ export default function HostGachaModal({
                   </span>
                 </div>
               </div>
-
-              {activeTab === "side" && (
-                <span className="gacha-pointer-meta">50% / 50%</span>
-              )}
             </div>
           </div>
 
           {/* RIGHT: TASK CONTROLS */}
           <div className="gacha-control-pane">
-            {activeTab === "side" ? (
+            {activeTab === "team" ? (
               <>
                 <div className="gacha-section-head">
-                  <h4 className="gacha-section-title">{t("gacha.sideHeading")}</h4>
-                  <p className="gacha-section-desc">{t("gacha.sideDesc")}</p>
+                  <h4 className="gacha-section-title">{t("gacha.teamBanHeading")}</h4>
+                  <p className="gacha-section-desc">{t("gacha.teamBanDesc")}</p>
                 </div>
 
-                <div className="gacha-sides-overview">
-                  <div className="gacha-side-slot is-blue">
-                    <span className="gacha-side-role">{t("gacha.blueSideLabel")}</span>
-                    <span className="gacha-side-team" title={team1Name}>
-                      {team1Name}
-                    </span>
-                  </div>
-                  <div className="gacha-side-slot is-red">
-                    <span className="gacha-side-role">{t("gacha.redSideLabel")}</span>
-                    <span className="gacha-side-team" title={team2Name}>
-                      {team2Name}
-                    </span>
-                  </div>
+                <div className="gacha-primary-row">
+                  <input
+                    type="text"
+                    className="gacha-team-input"
+                    placeholder={t("gacha.game1RoomPlaceholder")}
+                    aria-label={t("gacha.game1RoomPlaceholder")}
+                    value={game1RoomId}
+                    disabled={isSpinning || game1Loading}
+                    onChange={(e) => setGame1RoomId(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter") handleLoadGame1();
+                    }}
+                  />
+                  <button
+                    type="button"
+                    className="gacha-secondary-btn"
+                    disabled={isSpinning || game1Loading || !game1RoomId.trim()}
+                    onClick={handleLoadGame1}
+                  >
+                    {game1Loading ? t("gacha.game1Loading") : t("gacha.game1LoadBtn")}
+                  </button>
                 </div>
+                {game1Notice && (
+                  <p className="gacha-feedback-note" role="status">
+                    {game1Notice}
+                  </p>
+                )}
+                {game1Error && (
+                  <p className="gacha-lock-warning" role="alert">
+                    {game1Error}
+                  </p>
+                )}
+
+                {["team1", "team2"].map((k) => {
+                  const q = teamSearch[k].trim().toLowerCase();
+                  const matches = q
+                    ? allBanChars
+                        .filter(
+                          (c) =>
+                            c.characterName.toLowerCase().includes(q) &&
+                            !teamPool[k].some((p) => p.characterName === c.characterName)
+                        )
+                        .slice(0, 5)
+                    : [];
+                  const teamLabel = k === "team1" ? team1Name : team2Name;
+                  return (
+                    <div key={k} className={`gacha-side-slot ${k === "team1" ? "is-blue" : "is-red"}`}>
+                      <span className="gacha-side-team" title={teamLabel}>
+                        {teamLabel}
+                      </span>
+                      <div className="gacha-pool-chips">
+                        {teamPool[k].length === 0 && (
+                          <span className="gacha-side-role">{t("gacha.teamPoolEmpty")}</span>
+                        )}
+                        {teamPool[k].map((c) => {
+                          const spun = teamSpun[k].some((s) => s.characterName === c.characterName);
+                          return (
+                            <span
+                              key={c.characterName}
+                              className="gacha-pool-chip"
+                              style={spun ? { textDecoration: "line-through", opacity: 0.7 } : undefined}
+                            >
+                              {c.characterName}
+                              <button
+                                type="button"
+                                className="gacha-chip-remove"
+                                aria-label={t("gacha.teamPoolRemove", { name: c.characterName })}
+                                disabled={isSpinning}
+                                onClick={() => removeFromTeamPool(k, c.characterName)}
+                              >
+                                ×
+                              </button>
+                            </span>
+                          );
+                        })}
+                      </div>
+                      <input
+                        type="text"
+                        className="gacha-team-input"
+                        placeholder={t("gacha.teamPoolAddPlaceholder")}
+                        aria-label={t("gacha.teamPoolAddPlaceholder")}
+                        value={teamSearch[k]}
+                        disabled={isSpinning}
+                        onChange={(e) =>
+                          setTeamSearch((prev) => ({ ...prev, [k]: e.target.value }))
+                        }
+                      />
+                      {matches.length > 0 && (
+                        <div className="gacha-pool-chips">
+                          {matches.map((c) => (
+                            <button
+                              key={c.characterName}
+                              type="button"
+                              className="gacha-secondary-btn"
+                              onClick={() => addToTeamPool(k, c)}
+                            >
+                              + {c.characterName}
+                            </button>
+                          ))}
+                        </div>
+                      )}
+                      <span className="gacha-side-role">
+                        {t("gacha.teamBanResult", {
+                          names: teamSpun[k].map((c) => c.characterName).join(", ") || "—",
+                        })}
+                      </span>
+                    </div>
+                  );
+                })}
 
                 <div className="gacha-primary-row">
                   <button
                     type="button"
                     className="gacha-spin-cta"
-                    disabled={isSpinning}
+                    disabled={isSpinning || teamSlices.length === 0}
                     onClick={startSpin}
                   >
                     {isSpinning
                       ? t("gacha.spinningBtn")
-                      : sideWinnerName
-                      ? t("gacha.respinSideBtn")
-                      : t("gacha.spinSideBtn")}
+                      : spinTeamKey
+                      ? t("gacha.teamSpinBtn", {
+                          team: spinTeamKey === "team1" ? team1Name : team2Name,
+                          n: teamSpun[spinTeamKey].length + 1,
+                        })
+                      : t("gacha.teamSpinDone")}
                   </button>
-
                   <button
                     type="button"
                     className="gacha-secondary-btn"
-                    disabled={isSpinning}
-                    title={t("gacha.shuffleListTitle")}
-                    onClick={handleShuffleList}
+                    disabled={isSpinning || teamBansDone === 0}
+                    onClick={handleResetTeamSpin}
                   >
-                    <svg
-                      width="15"
-                      height="15"
-                      viewBox="0 0 24 24"
-                      fill="none"
-                      stroke="currentColor"
-                      strokeWidth="2"
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                      aria-hidden="true"
-                    >
-                      <polyline points="16 3 21 3 21 8" />
-                      <line x1="4" y1="20" x2="21" y2="3" />
-                      <polyline points="21 16 21 21 16 21" />
-                      <line x1="15" y1="15" x2="21" y2="21" />
-                      <line x1="4" y1="4" x2="9" y2="9" />
-                    </svg>
-                    {t("gacha.shuffleListBtn")}
-                  </button>
-
-                  <button
-                    type="button"
-                    className="gacha-secondary-btn"
-                    disabled={isSpinning || !canSwapSides}
-                    onClick={handleManualSwap}
-                  >
-                    {t("gacha.manualSwapBtn")}
+                    {t("gacha.resetWheelBtn")}
                   </button>
                 </div>
 
-                {!canSwapSides && (
+                {isLocked && (
                   <p className="gacha-lock-warning" role="status">
-                    {t("gacha.swapLockedHint")}
+                    {t("gacha.teamBanLocked")}
                   </p>
                 )}
-
-                {sideWinnerName && !isSpinning && (
-                  <div className="gacha-winner-block" role="region">
-                    <p className="gacha-winner-headline">
-                      {t("gacha.sideWinnerTitle", { team: sideWinnerName })}
-                    </p>
-                    <p className="gacha-winner-sub">
-                      {t("gacha.sideWinnerPrompt", { team: sideWinnerName })}
-                    </p>
-
-                    <div className="gacha-side-choice-row">
-                      <button
-                        type="button"
-                        className="gacha-pick-side-btn pick-blue"
-                        disabled={!canSwapSides}
-                        onClick={() => handleChooseWinnerSide("blue")}
-                      >
-                        {t("gacha.pickBlueBtn", { team: sideWinnerName })}
-                      </button>
-                      <button
-                        type="button"
-                        className="gacha-pick-side-btn pick-red"
-                        disabled={!canSwapSides}
-                        onClick={() => handleChooseWinnerSide("red")}
-                      >
-                        {t("gacha.pickRedBtn", { team: sideWinnerName })}
-                      </button>
-                    </div>
-
-                    {sideAppliedNotice && (
-                      <p className="gacha-feedback-note" role="status">
-                        {sideAppliedNotice}
-                      </p>
-                    )}
-                  </div>
+                {confirmOverwrite && (
+                  <p className="gacha-lock-warning" role="status">
+                    {t("gacha.teamBanOverwriteWarn")}
+                  </p>
+                )}
+                <button
+                  type="button"
+                  className="gacha-confirm-create-btn"
+                  disabled={isSpinning || isLocked || teamBansDone === 0}
+                  onClick={handleApplyTeamBans}
+                >
+                  {confirmOverwrite ? t("gacha.teamBanOverwriteBtn") : t("gacha.teamBanApplyBtn")}
+                </button>
+                {teamAppliedNotice && (
+                  <p className="gacha-feedback-note" role="status">
+                    {teamAppliedNotice}
+                  </p>
                 )}
               </>
             ) : activeTab === "boss" ? (

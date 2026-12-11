@@ -1,4 +1,4 @@
-import { useEffect, useId, useMemo, useState } from "react";
+import { lazy, Suspense, useEffect, useId, useMemo, useState } from "react";
 import { onValue, ref, set } from "firebase/database";
 import { db } from "../firebase";
 import { Link } from "react-router-dom";
@@ -21,6 +21,9 @@ import {
   getCachedTournamentTeams,
 } from "../utils/teamSheet";
 import "../styles/home.css";
+
+const loadSideSpinModal = () => import("../components/SideSpinModal");
+const SideSpinModal = lazy(loadSideSpinModal);
 
 function TeamNameField({
   id,
@@ -241,6 +244,9 @@ export default function HomePage() {
     return () => unsub();
   }, []);
 
+  const [pendingRoomDraft, setPendingRoomDraft] = useState(null);
+  const [isCreatingRoom, setIsCreatingRoom] = useState(false);
+
   const createRoom = async () => {
     setCreateError("");
     if (!discordUser?.id) {
@@ -263,8 +269,27 @@ export default function HomePage() {
         // Ignore storage errors
       }
     }
-    const cleanT1 = team1Name.trim() || t("common.team1Default");
-    const cleanT2 = team2Name.trim() || t("common.team2Default");
+    setPendingRoomDraft({
+      team1Name: team1Name.trim() || t("common.team1Default"),
+      team2Name: team2Name.trim() || t("common.team2Default"),
+    });
+  };
+
+  const finalizeCreateRoom = async (cleanT1, cleanT2) => {
+    if (isCreatingRoom) return;
+    setIsCreatingRoom(true);
+    try {
+      await buildAndSaveRoom(cleanT1, cleanT2);
+      setPendingRoomDraft(null);
+    } catch {
+      setCreateError(t("home.discordRequiredError"));
+      setPendingRoomDraft(null);
+    } finally {
+      setIsCreatingRoom(false);
+    }
+  };
+
+  const buildAndSaveRoom = async (cleanT1, cleanT2) => {
     const cleanPass = usePassword ? roomPassword.trim() : "";
 
     const roomID =
@@ -565,6 +590,8 @@ export default function HomePage() {
                     type="button"
                     className="home-primary-btn"
                     disabled={!discordUser?.id}
+                    onMouseEnter={loadSideSpinModal}
+                    onFocus={loadSideSpinModal}
                     onClick={createRoom}
                   >
                     {t("home.createRoomBtn")}
@@ -730,6 +757,24 @@ export default function HomePage() {
           </nav>
         </main>
       </div>
+
+      {pendingRoomDraft && (
+        <Suspense fallback={null}>
+          <SideSpinModal
+            initialTeam1Name={pendingRoomDraft.team1Name}
+            initialTeam2Name={pendingRoomDraft.team2Name}
+            isSubmitting={isCreatingRoom}
+            onConfirmCreate={finalizeCreateRoom}
+            onSkipCreate={() =>
+              finalizeCreateRoom(
+                pendingRoomDraft.team1Name,
+                pendingRoomDraft.team2Name
+              )
+            }
+            onClose={() => setPendingRoomDraft(null)}
+          />
+        </Suspense>
+      )}
 
       <footer className="home-footer">
         <span>{t("home.footerLeft")}</span>

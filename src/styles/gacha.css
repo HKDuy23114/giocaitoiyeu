@@ -862,3 +862,106 @@
     grid-template-columns: 1fr;
   }
 }
+
+.gacha-create-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 14px;
+  padding-top: 14px;
+  border-top: 1px solid var(--accent-gold-border);
+}
+
+.gacha-confirm-create-btn {
+  flex: 1 1 220px;
+  padding: 11px 18px;
+  border-radius: 2px;
+  background: var(--accent-gold);
+  border: 1px solid var(--accent-gold);
+  color: #0b0f19;
+  font-weight: 700;
+  font-size: 14px;
+  cursor: pointer;
+}
+
+.gacha-confirm-create-btn:hover:not(:disabled) {
+  filter: brightness(1.08);
+}
+
+.gacha-skip-create-btn {
+  flex: 0 1 auto;
+  padding: 11px 16px;
+  border-radius: 2px;
+  background: transparent;
+  border: 1px solid var(--accent-gold-border);
+  color: var(--text-secondary);
+  font-weight: 600;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.gacha-skip-create-btn:hover:not(:disabled) {
+  color: var(--text-primary);
+  border-color: var(--accent-gold);
+}
+
+.gacha-confirm-create-btn:disabled,
+.gacha-skip-create-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.gacha-team-input {
+  flex: 1 1 160px;
+  min-width: 0;
+  padding: 9px 12px;
+  border-radius: 2px;
+  background: var(--bg-elevated);
+  border: 1px solid var(--accent-gold-border);
+  color: var(--text-primary);
+  font-size: 13px;
+}
+
+.gacha-team-input:focus-visible {
+  outline: 2px solid var(--accent-gold);
+  outline-offset: 1px;
+}
+
+.gacha-chip-remove {
+  margin-left: 6px;
+  padding: 0 4px;
+  background: transparent;
+  border: 0;
+  color: inherit;
+  font-size: 14px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.gacha-chip-remove:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+/* Column contexts: never let flex-basis stretch these vertically */
+.gacha-control-pane > .gacha-team-input,
+.gacha-side-slot > .gacha-team-input {
+  flex: 0 0 auto;
+  width: 100%;
+  height: 34px;
+  padding: 6px 10px;
+  box-sizing: border-box;
+}
+
+.gacha-primary-row > .gacha-team-input {
+  flex: 1 1 140px;
+  height: 34px;
+  padding: 6px 10px;
+  box-sizing: border-box;
+}
+
+.gacha-control-pane > .gacha-confirm-create-btn {
+  flex: 0 0 auto;
+  align-self: stretch;
+  padding: 9px 16px;
+}
