@@ -668,134 +668,6 @@ export default function DraftCalculator() {
               </div>
             </div>
           </div>
-
-          <div className="calc-saved-panel">
-            <div className="calc-saved-header">
-              <h3>{t("calculator.savedTeamsHeading", { count: savedTeams.length })}</h3>
-              {shareToast && <span className="calc-toast-msg">{shareToast}</span>}
-            </div>
-
-            <div className="calc-save-row">
-              <input
-                type="text"
-                className="calc-save-input"
-                aria-label={t("calculator.savedNameAria")}
-                placeholder={t("calculator.savedNamePlaceholder")}
-                value={teamNameInput}
-                maxLength={40}
-                onChange={(e) => setTeamNameInput(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key === "Enter" && filledCount > 0) handleSaveTeam();
-                }}
-              />
-            </div>
-
-            {savedTeams.length === 0 ? (
-              <p className="calc-saved-empty">
-                {t("calculator.savedEmpty")}
-              </p>
-            ) : (
-              <div className="calc-saved-list">
-                {savedTeams.map((entry) => {
-                  const slots = (entry.s || []).filter(Boolean);
-                  const isConfirming = confirmDeleteId === entry.id;
-                  return (
-                    <div key={entry.id} className="calc-saved-item">
-                      <div className="calc-saved-info">
-                        <span className="calc-saved-title">
-                          {entry.n || t("calculator.defaultLineupName")} — {Number(entry.totalPoint ?? 0).toFixed(2)} {t("calculator.pointUnit")}
-                          {Number(entry.c) > 0 ? ` (${entry.c} Cycle)` : ""}
-                        </span>
-                        <div className="calc-saved-roster">
-                          {slots.map((s, sIdx) => {
-                            const charObj = charByName.get(String(s.c || "").trim().toLowerCase());
-                            const lcObj = s.l
-                              ? lcByName.get(String(s.l).trim().toLowerCase())
-                              : null;
-                            return (
-                              <span
-                                key={`${entry.id}-${s.c}-${sIdx}`}
-                                className="calc-saved-chip"
-                                title={`${s.c} (${s.e || "E0"})${s.l ? ` + ${s.l} (${s.s || "S1"})` : ""}`}
-                              >
-                                {charObj?.imageIcon && (
-                                  <img
-                                    src={resolveAssetUrl(charObj.imageIcon)}
-                                    alt={s.c}
-                                    className="calc-saved-char-icon"
-                                    loading="lazy"
-                                  />
-                                )}
-                                <span>{s.c}</span>
-                                <span className="calc-saved-tier">{s.e || "E0"}</span>
-                                {lcObj?.imageUrl && (
-                                  <>
-                                    <img
-                                      src={resolveAssetUrl(lcObj.imageUrl)}
-                                      alt={s.l}
-                                      className="calc-saved-lc-icon"
-                                      loading="lazy"
-                                    />
-                                    <span className="calc-saved-lc-tier">{s.s || "S1"}</span>
-                                  </>
-                                )}
-                              </span>
-                            );
-                          })}
-                        </div>
-                      </div>
-                      <div className="calc-saved-actions">
-                        {isConfirming ? (
-                          <>
-                            <button
-                              type="button"
-                              className="calc-saved-del-confirm"
-                              onClick={() => handleDeleteSavedTeam(entry.id)}
-                            >
-                              {t("common.confirm")}
-                            </button>
-                            <button
-                              type="button"
-                              className="calc-saved-cancel"
-                              onClick={() => setConfirmDeleteId(null)}
-                            >
-                              {t("common.cancel")}
-                            </button>
-                          </>
-                        ) : (
-                          <>
-                            <button
-                              type="button"
-                              className="calc-saved-load"
-                              onClick={() => handleLoadSavedTeam(entry)}
-                            >
-                              {t("calculator.loadBtn")}
-                            </button>
-                            <button
-                              type="button"
-                              className="calc-saved-link"
-                              aria-label={t("calculator.copyLinkAria", { name: entry.n || t("calculator.defaultLineupName") })}
-                              onClick={() => handleCopyShareLink(entry)}
-                            >
-                              {t("calculator.linkBtn")}
-                            </button>
-                            <button
-                              type="button"
-                              className="calc-saved-del"
-                              aria-label={t("calculator.deleteAria", { name: entry.n || t("calculator.defaultLineupName") })}
-                              onClick={() => setConfirmDeleteId(entry.id)}
-                            >
-                              {t("common.delete")}
-                            </button>
-                          </>
-                        )}
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            )}
-          </div>
         </section>
 
         {/* RIGHT: CHARACTER POOL */}
@@ -885,6 +757,135 @@ export default function DraftCalculator() {
               })
             )}
           </div>
+        </section>
+
+        {/* BOTTOM FULL-WIDTH: SAVED TEAMS */}
+        <section className="calc-saved-panel" aria-labelledby="calc-saved-heading">
+          <div className="calc-saved-header">
+            <h3 id="calc-saved-heading">{t("calculator.savedTeamsHeading", { count: savedTeams.length })}</h3>
+            {shareToast && <span className="calc-toast-msg">{shareToast}</span>}
+          </div>
+
+          <div className="calc-save-row">
+            <input
+              type="text"
+              className="calc-save-input"
+              aria-label={t("calculator.savedNameAria")}
+              placeholder={t("calculator.savedNamePlaceholder")}
+              value={teamNameInput}
+              maxLength={40}
+              onChange={(e) => setTeamNameInput(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter" && filledCount > 0) handleSaveTeam();
+              }}
+            />
+          </div>
+
+          {savedTeams.length === 0 ? (
+            <p className="calc-saved-empty">
+              {t("calculator.savedEmpty")}
+            </p>
+          ) : (
+            <div className="calc-saved-list">
+              {savedTeams.map((entry) => {
+                const slots = (entry.s || []).filter(Boolean);
+                const isConfirming = confirmDeleteId === entry.id;
+                return (
+                  <div key={entry.id} className="calc-saved-item">
+                    <div className="calc-saved-info">
+                      <span className="calc-saved-title">
+                        {entry.n || t("calculator.defaultLineupName")} — {Number(entry.totalPoint ?? 0).toFixed(2)} {t("calculator.pointUnit")}
+                        {Number(entry.c) > 0 ? ` (${entry.c} Cycle)` : ""}
+                      </span>
+                      <div className="calc-saved-roster">
+                        {slots.map((s, sIdx) => {
+                          const charObj = charByName.get(String(s.c || "").trim().toLowerCase());
+                          const lcObj = s.l
+                            ? lcByName.get(String(s.l).trim().toLowerCase())
+                            : null;
+                          return (
+                            <span
+                              key={`${entry.id}-${s.c}-${sIdx}`}
+                              className="calc-saved-chip"
+                              title={`${s.c} (${s.e || "E0"})${s.l ? ` + ${s.l} (${s.s || "S1"})` : ""}`}
+                            >
+                              {charObj?.imageIcon && (
+                                <img
+                                  src={resolveAssetUrl(charObj.imageIcon)}
+                                  alt={s.c}
+                                  className="calc-saved-char-icon"
+                                  loading="lazy"
+                                />
+                              )}
+                              <span>{s.c}</span>
+                              <span className="calc-saved-tier">{s.e || "E0"}</span>
+                              {lcObj?.imageUrl && (
+                                <>
+                                  <img
+                                    src={resolveAssetUrl(lcObj.imageUrl)}
+                                    alt={s.l}
+                                    className="calc-saved-lc-icon"
+                                    loading="lazy"
+                                  />
+                                  <span className="calc-saved-lc-tier">{s.s || "S1"}</span>
+                                </>
+                              )}
+                            </span>
+                          );
+                        })}
+                      </div>
+                    </div>
+                    <div className="calc-saved-actions">
+                      {isConfirming ? (
+                        <>
+                          <button
+                            type="button"
+                            className="calc-saved-del-confirm"
+                            onClick={() => handleDeleteSavedTeam(entry.id)}
+                          >
+                            {t("common.confirm")}
+                          </button>
+                          <button
+                            type="button"
+                            className="calc-saved-cancel"
+                            onClick={() => setConfirmDeleteId(null)}
+                          >
+                            {t("common.cancel")}
+                          </button>
+                        </>
+                      ) : (
+                        <>
+                          <button
+                            type="button"
+                            className="calc-saved-load"
+                            onClick={() => handleLoadSavedTeam(entry)}
+                          >
+                            {t("calculator.loadBtn")}
+                          </button>
+                          <button
+                            type="button"
+                            className="calc-saved-link"
+                            aria-label={t("calculator.copyLinkAria", { name: entry.n || t("calculator.defaultLineupName") })}
+                            onClick={() => handleCopyShareLink(entry)}
+                          >
+                            {t("calculator.linkBtn")}
+                          </button>
+                          <button
+                            type="button"
+                            className="calc-saved-del"
+                            aria-label={t("calculator.deleteAria", { name: entry.n || t("calculator.defaultLineupName") })}
+                            onClick={() => setConfirmDeleteId(entry.id)}
+                          >
+                            {t("common.delete")}
+                          </button>
+                        </>
+                      )}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
         </section>
       </main>
 

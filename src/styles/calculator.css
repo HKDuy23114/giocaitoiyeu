@@ -724,7 +724,8 @@
 
 /* ===== SAVED TEAMS & SHARE ===== */
 .calc-saved-panel {
-  margin-top: 14px;
+  grid-column: 1 / -1;
+  min-width: 0;
   padding-top: 14px;
   border-top: 1px solid var(--border-subtle);
   display: flex;
@@ -814,11 +815,9 @@
 }
 
 .calc-saved-list {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  max-height: 220px;
-  overflow-y: auto;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px 24px;
 }
 
 .calc-saved-empty {
@@ -994,6 +993,10 @@
 
 @media (max-width: 1120px) {
   .calc-page .top-layout {
+    grid-template-columns: 1fr;
+  }
+
+  .calc-saved-list {
     grid-template-columns: 1fr;
   }
 }
