@@ -1,5 +1,5 @@
 import "../styles/calculator.css";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import HsrFilterIcons from "../components/HsrFilterIcons";
 import LanguageToggleButton from "../components/LanguageToggleButton";
@@ -15,6 +15,7 @@ import { loadBalanceSheet } from "../utils/balanceSheet";
 import { resolveAssetUrl } from "../utils/assets";
 
 const SAVED_TEAMS_KEY = "hsr_calc_saved_teams_v1";
+const NODE_OPTIONS = [1, 2, 3];
 
 function encodeSharePayload(payload) {
   const bytes = new TextEncoder().encode(JSON.stringify(payload));
@@ -74,6 +75,7 @@ export default function DraftCalculator() {
 
   const [lcSearch, setLcSearch] = useState("");
   const [draft, setDraft] = useState([null, null, null, null]);
+  const [selectedNode, setSelectedNode] = useState(1);
   const [activeSlot, setActiveSlot] = useState(null);
 
   const [showLCModal, setShowLCModal] = useState(false);
@@ -85,6 +87,7 @@ export default function DraftCalculator() {
   const [savedTeams, setSavedTeams] = useState(() => readSavedTeams());
   const [confirmDeleteId, setConfirmDeleteId] = useState(null);
   const [shareToast, setShareToast] = useState("");
+  const toastTimerRef = useRef(null);
   const [pendingSharePayload, setPendingSharePayload] = useState(() => {
     const param = new URLSearchParams(window.location.search).get("team");
     return param ? decodeSharePayload(param) : null;
@@ -160,6 +163,10 @@ export default function DraftCalculator() {
 
       setDraft(nextDraft);
       setCycle(Math.max(0, Number(payload.c) || 0));
+      const parsedNode = Number(payload.node);
+      if (NODE_OPTIONS.includes(parsedNode)) {
+        setSelectedNode(parsedNode);
+      }
       setActiveSlot(null);
       if (typeof payload.n === "string" && payload.n.trim()) {
         setTeamNameInput(payload.n.trim());
@@ -252,15 +259,24 @@ export default function DraftCalculator() {
     setCycle(0);
   };
 
-  const showToast = (msg) => {
+  useEffect(() => {
+    return () => {
+      if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
+    };
+  }, []);
+
+  const showToast = useCallback((msg) => {
+    if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
     setShareToast(msg);
-    setTimeout(() => {
-      setShareToast((prev) => (prev === msg ? "" : prev));
-    }, 2400);
-  };
+    toastTimerRef.current = setTimeout(() => {
+      setShareToast("");
+      toastTimerRef.current = null;
+    }, 3000);
+  }, []);
 
   const buildCurrentPayload = (customName) => ({
     n: customName,
+    node: selectedNode,
     c: Math.max(0, Number(cycle) || 0),
     s: draft.map((slot) =>
       slot
@@ -306,7 +322,12 @@ export default function DraftCalculator() {
 
   const handleCopyShareLink = async (entry = null) => {
     const payload = entry
-      ? { n: entry.n || t("calculator.sharedLineupName"), c: Number(entry.c) || 0, s: entry.s || [] }
+      ? {
+          n: entry.n || t("calculator.sharedLineupName"),
+          ...(NODE_OPTIONS.includes(Number(entry.node)) ? { node: Number(entry.node) } : {}),
+          c: Number(entry.c) || 0,
+          s: entry.s || [],
+        }
       : buildCurrentPayload(teamNameInput.trim() || t("calculator.sharedLineupName"));
     if (!entry && filledCount === 0) return;
     const encoded = encodeSharePayload(payload);
@@ -463,7 +484,9 @@ export default function DraftCalculator() {
         {/* LEFT: 4-SLOT LINEUP & SUMMARY */}
         <section className="left-panel" aria-labelledby="team-builder-heading">
           <div className="calc-section-header">
-            <h2 id="team-builder-heading">{t("calculator.teamHeading", { count: filledCount })}</h2>
+            <h2 id="team-builder-heading">
+              {t("calculator.teamHeading", { count: filledCount })}
+            </h2>
             <span className="calc-section-hint">
               {activeSlot !== null
                 ? t("calculator.replacingHint", { slot: activeSlot + 1 })
@@ -614,6 +637,25 @@ export default function DraftCalculator() {
             })}
           </div>
 
+          {shareToast && (
+            <div className="calc-toast-inline" role="status" aria-live="polite">
+              <svg
+                width="16"
+                height="16"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2.5"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                aria-hidden="true"
+              >
+                <path d="M20 6L9 17l-5-5" />
+              </svg>
+              <span>{shareToast}</span>
+            </div>
+          )}
+
           <div className="calc-summary-panel">
             <div className="calc-summary-row">
               <span className="calc-summary-label">
@@ -637,6 +679,31 @@ export default function DraftCalculator() {
                   setCycle(e.target.value === "" ? 0 : Math.max(0, Number(e.target.value)))
                 }
               />
+            </div>
+
+            <div className="calc-summary-row">
+              <span className="calc-summary-label">Node</span>
+              <div
+                className="calc-node-switcher"
+                role="group"
+                aria-label={t("calculator.nodeSwitcherAria")}
+              >
+                {NODE_OPTIONS.map((nodeNum) => {
+                  const isActive = selectedNode === nodeNum;
+                  return (
+                    <button
+                      key={nodeNum}
+                      type="button"
+                      aria-pressed={isActive}
+                      className={`calc-node-btn ${isActive ? "is-active" : ""}`}
+                      onClick={() => setSelectedNode(nodeNum)}
+                    >
+                      <span className="calc-node-indicator" aria-hidden="true" />
+                      {t("calculator.nodeLabel", { num: nodeNum })}
+                    </button>
+                  );
+                })}
+              </div>
             </div>
 
             <div className="calc-total-footer">
@@ -789,13 +856,21 @@ export default function DraftCalculator() {
             <div className="calc-saved-list">
               {savedTeams.map((entry) => {
                 const slots = (entry.s || []).filter(Boolean);
+                const entryNode = NODE_OPTIONS.includes(Number(entry.node))
+                  ? Number(entry.node)
+                  : null;
+                const entryCycle = Math.max(0, Number(entry.c) || 0);
                 const isConfirming = confirmDeleteId === entry.id;
                 return (
                   <div key={entry.id} className="calc-saved-item">
                     <div className="calc-saved-info">
                       <span className="calc-saved-title">
-                        {entry.n || t("calculator.defaultLineupName")} — {Number(entry.totalPoint ?? 0).toFixed(2)} {t("calculator.pointUnit")}
-                        {Number(entry.c) > 0 ? ` (${entry.c} Cycle)` : ""}
+                        {entryNode !== null && (
+                          <span className="calc-saved-node-tag">
+                            {t("calculator.nodeLabel", { num: entryNode })}
+                          </span>
+                        )}{" "}
+                        {entry.n || t("calculator.defaultLineupName")} — {Number(entry.totalPoint ?? 0).toFixed(2)} {t("calculator.pointUnit")} ({entryCycle} Cycle)
                       </span>
                       <div className="calc-saved-roster">
                         {slots.map((s, sIdx) => {
