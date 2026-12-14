@@ -133,10 +133,12 @@ export default function RoomsPage() {
       roomsRef,
       (snapshot) => {
         const val = snapshot.val() || {};
-        const list = Object.entries(val).map(([roomID, data]) => ({
-          roomID,
-          ...(data || {}),
-        }));
+        const list = Object.entries(val)
+          .filter(([roomID, data]) => !roomID.startsWith("bracket_") && !data?.isBracketOnly)
+          .map(([roomID, data]) => ({
+            roomID,
+            ...(data || {}),
+          }));
         list.sort((a, b) => Number(b.createdAt || 0) - Number(a.createdAt || 0));
         setRooms(list);
         setIsLoading(false);

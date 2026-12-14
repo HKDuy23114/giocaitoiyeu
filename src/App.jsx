@@ -11,6 +11,7 @@ const DataPage = lazy(() => import("./pages/DataPage"));
 const RoomsPage = lazy(() => import("./pages/RoomsPage"));
 const HistoryPage = lazy(() => import("./pages/HistoryPage"));
 const StatsPage = lazy(() => import("./pages/StatsPage"));
+const BracketPage = lazy(() => import("./pages/BracketPage"));
 const DiscordCallbackPage = lazy(() => import("./pages/DiscordCallbackPage"));
 
 function RouteFallback() {
@@ -82,6 +83,7 @@ export default function App() {
                 <Route path="/rooms" element={<RoomsPage />} />
                 <Route path="/history" element={<HistoryPage />} />
                 <Route path="/stats" element={<StatsPage />} />
+                <Route path="/bracket" element={<BracketPage />} />
                 <Route path="/calculator" element={<DraftCalculator />} />
                 <Route path="/data" element={<DataPage />} />
                 <Route path="/auth/discord/callback" element={<DiscordCallbackPage />} />
