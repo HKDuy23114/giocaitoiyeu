@@ -20,6 +20,7 @@ import {
   findTournamentTeam,
   getCachedTournamentTeams,
 } from "../utils/teamSheet";
+import { CURRENT_DRAFT_FORMAT } from "../utils/draftFormat";
 import "../styles/home.css";
 
 const loadSideSpinModal = () => import("../components/SideSpinModal");
@@ -331,6 +332,7 @@ export default function HomePage() {
 
     const roomPayload = {
       draft: [],
+      draftFormat: CURRENT_DRAFT_FORMAT,
       team1Name: cleanT1,
       team2Name: cleanT2,
       createdAt: Date.now(),

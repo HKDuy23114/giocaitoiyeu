@@ -36,6 +36,10 @@ import {
   getCachedTournamentTeams,
   normalizeTeamName,
 } from "../utils/teamSheet";
+import {
+  CURRENT_DRAFT_FORMAT,
+  resolveMatchDraftIndices,
+} from "../utils/draftFormat";
 
 const loadHostGachaModal = () => import("../components/HostGachaModal");
 const HostGachaModal = lazy(loadHostGachaModal);
@@ -46,19 +50,19 @@ const DRAFT_ORDER = [
   "team2", // #2 (Ban 1)
   "team1", // #3 (Ban 2)
   "team2", // #4 (Ban 2)
-  // Phase 1 Pick: mỗi bên 4
+  // Phase 1 Pick: mỗi bên 2
   "team1", // #5 (Pick 1)
   "team2", // #6 (Pick 1)
   "team2", // #7 (Pick 2)
   "team1", // #8 (Pick 2)
-  "team1", // #9 (Pick 3)
-  "team2", // #10 (Pick 3)
-  "team2", // #11 (Pick 4)
-  "team1", // #12 (Pick 4)
   // Phase 2 Ban: mỗi bên 1
-  "team1", // #13 (Ban 3)
-  "team2", // #14 (Ban 3)
-  // Phase 2 Pick: mỗi bên 4
+  "team1", // #9 (Ban 3)
+  "team2", // #10 (Ban 3)
+  // Phase 2 Pick: mỗi bên 6
+  "team2", // #11 (Pick 3)
+  "team1", // #12 (Pick 3)
+  "team1", // #13 (Pick 4)
+  "team2", // #14 (Pick 4)
   "team2", // #15 (Pick 5)
   "team1", // #16 (Pick 5)
   "team1", // #17 (Pick 6)
@@ -69,7 +73,7 @@ const DRAFT_ORDER = [
   "team2", // #22 (Pick 8)
 ];
 
-const BAN_SLOTS_LIST = [0, 1, 2, 3, 12, 13];
+const BAN_SLOTS_LIST = [0, 1, 2, 3, 8, 9];
 const BAN_SLOTS_SET = new Set(BAN_SLOTS_LIST);
 const CLOCK_START_INDEX = 4;
 const LINEUP_TIMER_SECONDS = 120;
@@ -79,9 +83,9 @@ const TEAM1_SLOTS = [
   { cls: "slot slot-3", index: 2 },
   { cls: "slot-half pick-slot-5", index: 4 },
   { cls: "slot-half pick-slot-8", index: 7 },
-  { cls: "slot-half pick-slot-9", index: 8 },
+  { cls: "slot slot-9", index: 8 },
   { cls: "slot-half pick-slot-12", index: 11 },
-  { cls: "slot slot-13", index: 12 },
+  { cls: "slot-half pick-slot-13", index: 12 },
   { cls: "slot-half pick-slot-16", index: 15 },
   { cls: "slot-half pick-slot-17", index: 16 },
   { cls: "slot-half pick-slot-20", index: 19 },
@@ -93,9 +97,9 @@ const TEAM2_SLOTS = [
   { cls: "slot slot-4", index: 3 },
   { cls: "slot-half pick-slot-6", index: 5 },
   { cls: "slot-half pick-slot-7", index: 6 },
-  { cls: "slot-half pick-slot-10", index: 9 },
+  { cls: "slot slot-10", index: 9 },
   { cls: "slot-half pick-slot-11", index: 10 },
-  { cls: "slot slot-14", index: 13 },
+  { cls: "slot-half pick-slot-14", index: 13 },
   { cls: "slot-half pick-slot-15", index: 14 },
   { cls: "slot-half pick-slot-18", index: 17 },
   { cls: "slot-half pick-slot-19", index: 18 },
@@ -1543,8 +1547,11 @@ export default function DraftPage() {
             imageFull: c.imageFull || "",
             rarity: Number(c.rarity) === 5 ? 5 : 4,
           }));
-      const oldTeam1 = picksOf(TEAM1_PICK_INDICES);
-      const oldTeam2 = picksOf(TEAM2_PICK_INDICES);
+      const { team1PickIndices, team2PickIndices } = resolveMatchDraftIndices(val, {
+        defaultLegacy: true,
+      });
+      const oldTeam1 = picksOf(team1PickIndices);
+      const oldTeam2 = picksOf(team2PickIndices);
       const n1 = normalizeTeamName(val.team1Name);
       const n2 = normalizeTeamName(val.team2Name);
       const c1 = normalizeTeamName(team1);
@@ -1788,6 +1795,7 @@ export default function DraftPage() {
       const historyPayload = JSON.parse(
         JSON.stringify({
           roomID,
+          draftFormat: CURRENT_DRAFT_FORMAT,
           isOfficial: true,
           publishedByDiscordId: discordUser?.id || "",
           team1Name: team1,

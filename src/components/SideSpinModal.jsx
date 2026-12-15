@@ -5,15 +5,22 @@ import {
   SOUND_PREF_KEY,
   TWO_PI,
   bakeWheelBitmap,
+  computeSpinMotion,
   cryptoRandomFloat,
   cryptoRandomIndex,
   drawWheelFrame,
   getSliceIndexAtPointer,
+  multiplySlices,
+  nextWheelMultiplier,
   playWheelTickSound,
   playWheelWinSound,
+  readSavedSpinDuration,
+  saveSpinDuration,
   shuffleItems,
 } from "../utils/wheelCanvas";
 import "../styles/gacha.css";
+import WheelDurationControl from "./WheelDurationControl";
+import WheelResultPopup from "./WheelResultPopup";
 
 const POST_LAND_HOLD_SIDE_MS = 3200;
 
@@ -53,11 +60,14 @@ export default function SideSpinModal({
   });
 
   const [sidePattern, setSidePattern] = useState(DEFAULT_SIDE_PATTERN);
+  const [sideMultiplier, setSideMultiplier] = useState(1);
+  const [spinDurationSec, setSpinDurationSec] = useState(() => readSavedSpinDuration());
   const [isSpinning, setIsSpinning] = useState(false);
   const [hasLanded, setHasLanded] = useState(false);
   const [landedIndex, setLandedIndex] = useState(0);
   const [sideWinnerSide, setSideWinnerSide] = useState(null); // "blue" | "red" | null
   const [sideAppliedNotice, setSideAppliedNotice] = useState("");
+  const [resultPopup, setResultPopup] = useState(null);
 
   const canvasRef = useRef(null);
   const offscreenWheelRef = useRef(null);
@@ -78,14 +88,14 @@ export default function SideSpinModal({
 
   useEffect(() => {
     const onKeyDown = (e) => {
-      if (e.key === "Escape" && !isSpinning && !isSubmitting) {
+      if (e.key === "Escape" && !isSpinning && !isSubmitting && !resultPopup) {
         e.stopPropagation();
         onClose();
       }
     };
     window.addEventListener("keydown", onKeyDown, true);
     return () => window.removeEventListener("keydown", onKeyDown, true);
-  }, [isSpinning, isSubmitting, onClose]);
+  }, [isSpinning, isSubmitting, resultPopup, onClose]);
 
   useEffect(() => {
     return () => {
@@ -108,7 +118,7 @@ export default function SideSpinModal({
 
   const sideSlices = useMemo(
     () =>
-      sidePattern.map((sideKey, i) => {
+      multiplySlices(sidePattern, sideMultiplier, (sideKey, i) => {
         const isBlue = sideKey === "team1";
         return {
           key: `side-${i}-${sideKey}`,
@@ -118,7 +128,7 @@ export default function SideSpinModal({
           activeFill: isBlue ? "rgba(56, 189, 248, 0.22)" : "rgba(244, 63, 94, 0.22)",
         };
       }),
-    [sidePattern, blueTeam, redTeam]
+    [sidePattern, sideMultiplier, blueTeam, redTeam]
   );
 
   const bakeStaticWheel = useCallback(() => {
@@ -239,11 +249,26 @@ export default function SideSpinModal({
     updateLiveReadoutDom,
   ]);
 
+  const handleDurationChange = (nextSec) => {
+    setSpinDurationSec(nextSec);
+    saveSpinDuration(nextSec);
+  };
+
+  const handleMultiplySide = () => {
+    if (isSpinning || isSubmitting) return;
+    rotationRef.current = 0;
+    setHasLanded(false);
+    setLandedIndex(0);
+    setResultPopup(null);
+    setSideMultiplier((prev) => nextWheelMultiplier(prev));
+  };
+
   const handleShuffleList = () => {
     if (isSpinning || isSubmitting) return;
     rotationRef.current = 0;
     setHasLanded(false);
     setLandedIndex(0);
+    setResultPopup(null);
     setSidePattern((prev) => shuffleItems(prev));
   };
 
@@ -274,14 +299,17 @@ export default function SideSpinModal({
       typeof window !== "undefined" &&
       window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches;
 
-    const extraSpins = prefersReducedMotion ? 1 : 6 + cryptoRandomIndex(3);
+    const { durationMs, extraSpins } = computeSpinMotion(
+      spinDurationSec,
+      prefersReducedMotion
+    );
     const totalRotationDelta = forwardDelta + extraSpins * TWO_PI;
     const targetRotation = startRotation + totalRotationDelta;
-    const durationMs = prefersReducedMotion ? 420 : 4400;
 
     setIsSpinning(true);
     setHasLanded(false);
     setSideAppliedNotice("");
+    setResultPopup(null);
 
     const initialIdx = getSliceIndexAtPointer(startRotation, count);
     lastTickSliceRef.current = initialIdx;
@@ -318,7 +346,13 @@ export default function SideSpinModal({
       renderWheelFrame(rotationRef.current, winningIdx);
       playWheelWinSound(audioCtxRef, soundEnabled);
 
-      setSideWinnerSide(targetSlice.sideKey === "team1" ? "blue" : "red");
+      const winnerSide = targetSlice.sideKey === "team1" ? "blue" : "red";
+      setSideWinnerSide(winnerSide);
+      setResultPopup({
+        title: targetSlice.label,
+        subtitle: t("gacha.resultPopupSideSub"),
+        sideTone: winnerSide,
+      });
     };
 
     rafRef.current = requestAnimationFrame(step);
@@ -522,6 +556,13 @@ export default function SideSpinModal({
               </div>
               <span className="gacha-pointer-meta">50% / 50%</span>
             </div>
+
+            <WheelDurationControl
+              value={spinDurationSec}
+              onChange={handleDurationChange}
+              disabled={isSpinning || isSubmitting}
+              label={t("gacha.durationLabel")}
+            />
           </div>
 
           <div className="gacha-control-pane">
@@ -594,6 +635,18 @@ export default function SideSpinModal({
               >
                 {t("gacha.manualSwapBtn")}
               </button>
+
+              <button
+                type="button"
+                className={`gacha-secondary-btn ${
+                  sideMultiplier > 1 ? "is-multiplied" : ""
+                }`}
+                disabled={isSpinning || isSubmitting}
+                title={t("gacha.multiplySlicesTitle")}
+                onClick={handleMultiplySide}
+              >
+                {t("gacha.multiplySlicesBtn", { mult: sideMultiplier })}
+              </button>
             </div>
 
             {sideWinnerName && !isSpinning && (
@@ -655,6 +708,12 @@ export default function SideSpinModal({
           </div>
         </div>
       </div>
+
+      <WheelResultPopup
+        result={resultPopup}
+        closeLabel={t("common.close")}
+        onClose={() => setResultPopup(null)}
+      />
     </div>
   );
 }

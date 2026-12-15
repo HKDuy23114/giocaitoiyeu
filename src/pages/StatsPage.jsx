@@ -8,11 +8,8 @@ import { useLanguage } from "../context/LanguageContext";
 import STATIC_CHARACTERS from "../data/charactersCatalog.json";
 import { resolveAssetUrl } from "../utils/assets";
 import { loadBalanceSheet } from "../utils/balanceSheet";
+import { resolveMatchDraftIndices } from "../utils/draftFormat";
 import "../styles/stats.css";
-
-const TEAM1_PICK_INDICES = [4, 7, 8, 11, 15, 16, 19, 20];
-const TEAM2_PICK_INDICES = [5, 6, 9, 10, 14, 17, 18, 21];
-const DRAFT_BAN_INDICES = [0, 1, 2, 3, 12, 13];
 
 const STATIC_CHAR_MAP = new Map();
 for (const c of STATIC_CHARACTERS) {
@@ -54,8 +51,11 @@ function normalizeMatchRecord(roomID, raw, defaultTeam1 = "Đội 1", defaultTea
     penalty: Number(mr.team2?.penalty ?? 0),
   };
 
-  const t1Computed = computeStatsFromDraft(draft, TEAM1_PICK_INDICES);
-  const t2Computed = computeStatsFromDraft(draft, TEAM2_PICK_INDICES);
+  const { team1PickIndices, team2PickIndices, banIndices } = resolveMatchDraftIndices(raw, {
+    defaultLegacy: true,
+  });
+  const t1Computed = computeStatsFromDraft(draft, team1PickIndices);
+  const t2Computed = computeStatsFromDraft(draft, team2PickIndices);
 
   const t1Base = raw.team1Stats?.basePoint ?? t1Computed.basePoint;
   const t2Base = raw.team2Stats?.basePoint ?? t2Computed.basePoint;
@@ -90,6 +90,9 @@ function normalizeMatchRecord(roomID, raw, defaultTeam1 = "Đội 1", defaultTea
     bans: Array.isArray(raw.bans) ? raw.bans : [],
     teamBans: raw.teamBans || { team1: [], team2: [] },
     draft,
+    team1PickIndices,
+    team2PickIndices,
+    banIndices,
     t1Res,
     t2Res,
     t1Stats: { totalCost: Number(t1TotalCost), totalPoint: Number(t1TotalPoint) },
@@ -338,7 +341,7 @@ export default function StatsPage() {
         entry.presenceMatches.add(m.roomID);
       };
 
-      DRAFT_BAN_INDICES.forEach((idx) => {
+      m.banIndices.forEach((idx) => {
         if (m.draft[idx]) recordBan(m.draft[idx]);
       });
 
@@ -389,8 +392,8 @@ export default function StatsPage() {
         });
       };
 
-      processTeamPicks(TEAM1_PICK_INDICES, t1Won, t2Won);
-      processTeamPicks(TEAM2_PICK_INDICES, t2Won, t1Won);
+      processTeamPicks(m.team1PickIndices, t1Won, t2Won);
+      processTeamPicks(m.team2PickIndices, t2Won, t1Won);
 
       // Boss stats
       const avgMatchCycle = (t1Cycles + t2Cycles) / 2;

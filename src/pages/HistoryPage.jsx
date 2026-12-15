@@ -8,10 +8,8 @@ import LanguageToggleButton from "../components/LanguageToggleButton";
 import ThemeToggleButton from "../components/ThemeToggleButton";
 import { useLanguage } from "../context/LanguageContext";
 import { resolveAssetUrl } from "../utils/assets";
+import { resolveMatchDraftIndices } from "../utils/draftFormat";
 import "../styles/history.css";
-
-const TEAM1_PICK_INDICES = [4, 7, 8, 11, 15, 16, 19, 20];
-const TEAM2_PICK_INDICES = [5, 6, 9, 10, 14, 17, 18, 21];
 
 
 function formatDateTime(ts, lang = "vi") {
@@ -60,8 +58,11 @@ function normalizeMatchRecord(roomID, raw, defaultTeam1 = "Đội 1", defaultTea
     penalty: Number(mr.team2?.penalty ?? 0),
   };
 
-  const t1Computed = computeStatsFromDraft(draft, TEAM1_PICK_INDICES);
-  const t2Computed = computeStatsFromDraft(draft, TEAM2_PICK_INDICES);
+  const { team1PickIndices, team2PickIndices } = resolveMatchDraftIndices(raw, {
+    defaultLegacy: true,
+  });
+  const t1Computed = computeStatsFromDraft(draft, team1PickIndices);
+  const t2Computed = computeStatsFromDraft(draft, team2PickIndices);
 
   const t1Base = raw.team1Stats?.basePoint ?? t1Computed.basePoint;
   const t2Base = raw.team2Stats?.basePoint ?? t2Computed.basePoint;
@@ -98,6 +99,8 @@ function normalizeMatchRecord(roomID, raw, defaultTeam1 = "Đội 1", defaultTea
     bans: Array.isArray(raw.bans) ? raw.bans : [],
     teamBans: raw.teamBans || { team1: [], team2: [] },
     draft,
+    team1PickIndices,
+    team2PickIndices,
     lineup: raw.lineup || { team1: { node1: [], node2: [] }, team2: { node1: [], node2: [] } },
     t1Res,
     t2Res,
@@ -502,7 +505,7 @@ export default function HistoryPage() {
                             <span className="history-breakdown-val">{m.t1Res.penalty}</span>
                           </div>
                         </div>
-                        {renderTeamPicks(m, "team1", TEAM1_PICK_INDICES)}
+                        {renderTeamPicks(m, "team1", m.team1PickIndices)}
                       </div>
 
                       <div className="history-team-detail-col">
@@ -534,7 +537,7 @@ export default function HistoryPage() {
                             <span className="history-breakdown-val">{m.t2Res.penalty}</span>
                           </div>
                         </div>
-                        {renderTeamPicks(m, "team2", TEAM2_PICK_INDICES)}
+                        {renderTeamPicks(m, "team2", m.team2PickIndices)}
                       </div>
                     </div>
                   </div>

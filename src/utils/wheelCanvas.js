@@ -2,6 +2,65 @@ export const TWO_PI = Math.PI * 2;
 export const WHEEL_CSS_SIZE = 420;
 export const IDLE_ROTATION_RAD_PER_SEC = 0.16;
 export const SOUND_PREF_KEY = "hsr_gacha_sound_v1";
+export const SPIN_DURATION_PREF_KEY = "hsr_gacha_duration_v1";
+export const MIN_SPIN_DURATION_SEC = 1;
+export const MAX_SPIN_DURATION_SEC = 12;
+export const STEP_SPIN_DURATION_SEC = 0.5;
+export const DEFAULT_SPIN_DURATION_SEC = 4.5;
+export const WHEEL_MULTIPLIER_STEPS = [1, 2, 3, 4];
+
+export function clampSpinDuration(value) {
+  const num = Number(value);
+  if (!Number.isFinite(num)) return DEFAULT_SPIN_DURATION_SEC;
+  return Math.min(MAX_SPIN_DURATION_SEC, Math.max(MIN_SPIN_DURATION_SEC, num));
+}
+
+export function readSavedSpinDuration() {
+  try {
+    const raw = localStorage.getItem(SPIN_DURATION_PREF_KEY);
+    return raw == null ? DEFAULT_SPIN_DURATION_SEC : clampSpinDuration(raw);
+  } catch {
+    return DEFAULT_SPIN_DURATION_SEC;
+  }
+}
+
+export function saveSpinDuration(sec) {
+  try {
+    localStorage.setItem(SPIN_DURATION_PREF_KEY, String(clampSpinDuration(sec)));
+  } catch {
+    // Ignore storage errors
+  }
+}
+
+export function computeSpinMotion(durationSec, prefersReducedMotion) {
+  if (prefersReducedMotion) {
+    return { durationMs: 420, extraSpins: 1 };
+  }
+  const safeSec = clampSpinDuration(durationSec);
+  return {
+    durationMs: Math.round(safeSec * 1000),
+    extraSpins: Math.max(2, Math.round(safeSec * 1.4)) + cryptoRandomIndex(2),
+  };
+}
+
+export function nextWheelMultiplier(current) {
+  const idx = WHEEL_MULTIPLIER_STEPS.indexOf(Number(current));
+  if (idx < 0) return WHEEL_MULTIPLIER_STEPS[0];
+  return WHEEL_MULTIPLIER_STEPS[(idx + 1) % WHEEL_MULTIPLIER_STEPS.length];
+}
+
+export function multiplySlices(items, multiplier, buildSlice) {
+  const list = Array.isArray(items) ? items : [];
+  const mult = Math.max(1, Number(multiplier) || 1);
+  const total = list.length * mult;
+  const out = [];
+  for (let copy = 0; copy < mult; copy += 1) {
+    for (let idx = 0; idx < list.length; idx += 1) {
+      out.push(buildSlice(list[idx], copy * list.length + idx, total, copy, idx));
+    }
+  }
+  return out;
+}
 
 export function cryptoRandomFloat() {
   if (typeof window !== "undefined" && window.crypto?.getRandomValues) {

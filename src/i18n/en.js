@@ -607,6 +607,13 @@ const en = {
     applyRemainingBossesBtn: "Apply 2 Bosses",
     bossAppliedNotice: "Updated 2 Bosses: {bosses}.",
     bossLockedHint: "Draft locked — unlock to update Bosses.",
+    resultPopupBanSub: "Gacha Ban Result",
+    resultPopupBossSub: "Banned Boss",
+    resultPopupTeamSub: "Game 2 Ban · {team} ({n}/2)",
+    resultPopupSideSub: "Won side selection",
+    durationLabel: "Spin duration",
+    multiplySlicesBtn: "Multiply: ×{mult}",
+    multiplySlicesTitle: "Multiply slices on the wheel (×1 → ×2 → ×3 → ×4)",
   },
   stats: {
     docTitle: "Tournament Statistics — Giỏ Cải Tôi Yêu",

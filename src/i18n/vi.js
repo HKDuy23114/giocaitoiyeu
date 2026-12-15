@@ -608,6 +608,13 @@ const vi = {
     applyRemainingBossesBtn: "Áp dụng 2 Boss",
     bossAppliedNotice: "Đã cập nhật 2 Boss: {bosses}.",
     bossLockedHint: "Draft đang khóa — mở khóa để đổi Boss.",
+    resultPopupBanSub: "Kết quả Gacha Ban",
+    resultPopupBossSub: "Boss bị Ban",
+    resultPopupTeamSub: "Ban Ván 2 · {team} (lần {n}/2)",
+    resultPopupSideSub: "Đội thắng quyền chọn bên",
+    durationLabel: "Thời gian quay",
+    multiplySlicesBtn: "Nhân ô: ×{mult}",
+    multiplySlicesTitle: "Nhân số lượng ô trên vòng quay (×1 → ×2 → ×3 → ×4)",
   },
   stats: {
     docTitle: "Thống Kê Giải Đấu — Giỏ Cải Tôi Yêu",

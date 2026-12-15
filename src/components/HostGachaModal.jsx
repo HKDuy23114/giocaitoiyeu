@@ -5,7 +5,17 @@ import {
   loadBanWheelList,
   resolveBanListCharacters,
 } from "../utils/banListSheet";
+import { resolveAssetUrl } from "../utils/assets";
+import {
+  computeSpinMotion,
+  multiplySlices,
+  nextWheelMultiplier,
+  readSavedSpinDuration,
+  saveSpinDuration,
+} from "../utils/wheelCanvas";
 import "../styles/gacha.css";
+import WheelDurationControl from "./WheelDurationControl";
+import WheelResultPopup from "./WheelResultPopup";
 
 const TWO_PI = Math.PI * 2;
 const WHEEL_CSS_SIZE = 420;
@@ -128,6 +138,10 @@ export default function HostGachaModal({
   const [hasLanded, setHasLanded] = useState(false);
   const [landedIndex, setLandedIndex] = useState(0);
   const [spunBans, setSpunBans] = useState([]);
+  const [resultPopup, setResultPopup] = useState(null);
+  const [spinDurationSec, setSpinDurationSec] = useState(() => readSavedSpinDuration());
+  const [bossMultiplier, setBossMultiplier] = useState(1);
+  const [teamMultiplier, setTeamMultiplier] = useState(1);
   const [bossPool, setBossPool] = useState(() => (Array.isArray(bosses) ? bosses : []));
   const [bannedBoss, setBannedBoss] = useState(null);
   const [bossAppliedNotice, setBossAppliedNotice] = useState("");
@@ -164,14 +178,14 @@ export default function HostGachaModal({
   // Close on Escape when not mid-spin
   useEffect(() => {
     const onKeyDown = (e) => {
-      if (e.key === "Escape" && !isSpinning) {
+      if (e.key === "Escape" && !isSpinning && !resultPopup) {
         e.stopPropagation();
         onClose();
       }
     };
     window.addEventListener("keydown", onKeyDown, true);
     return () => window.removeEventListener("keydown", onKeyDown, true);
-  }, [isSpinning, onClose]);
+  }, [isSpinning, resultPopup, onClose]);
 
   useEffect(() => {
     return () => {
@@ -292,17 +306,17 @@ export default function HostGachaModal({
 
   const bossSlices = useMemo(
     () =>
-      bossPool.map((boss, idx) => {
-        const colors = getBanSliceColors(idx, bossPool.length);
+      multiplySlices(bossPool, bossMultiplier, (boss, idx, total, copy) => {
+        const colors = getBanSliceColors(idx, total);
         return {
-          key: boss.name,
+          key: `${copy}-${boss.name}`,
           label: boss.name,
           boss,
           fill: colors.fill,
           activeFill: colors.activeFill,
         };
       }),
-    [bossPool]
+    [bossPool, bossMultiplier]
   );
 
   // Game 2 team-ban wheel: each team spins twice on its own Game 1 picks
@@ -316,17 +330,17 @@ export default function HostGachaModal({
   const teamSlices = useMemo(() => {
     if (!spinTeamKey) return [];
     const list = remainingTeamPool[spinTeamKey];
-    return list.map((char, idx) => {
-      const colors = getBanSliceColors(idx, list.length);
+    return multiplySlices(list, teamMultiplier, (char, idx, total, copy) => {
+      const colors = getBanSliceColors(idx, total);
       return {
-        key: `${spinTeamKey}-${char.characterName}`,
+        key: `${spinTeamKey}-${copy}-${char.characterName}`,
         label: char.characterName,
         character: char,
         fill: colors.fill,
         activeFill: colors.activeFill,
       };
     });
-  }, [spinTeamKey, remainingTeamPool]);
+  }, [spinTeamKey, remainingTeamPool, teamMultiplier]);
 
   const teamBansDone = teamSpun.team1.length + teamSpun.team2.length;
   const teamSpinTarget =
@@ -603,7 +617,31 @@ export default function HostGachaModal({
     rotationRef.current = 0;
     setHasLanded(false);
     setLandedIndex(0);
+    setResultPopup(null);
     setActiveTab(nextTab);
+  };
+
+  const handleDurationChange = (nextSec) => {
+    setSpinDurationSec(nextSec);
+    saveSpinDuration(nextSec);
+  };
+
+  const handleMultiplyBoss = () => {
+    if (isSpinning) return;
+    rotationRef.current = 0;
+    setHasLanded(false);
+    setLandedIndex(0);
+    setResultPopup(null);
+    setBossMultiplier((prev) => nextWheelMultiplier(prev));
+  };
+
+  const handleMultiplyTeam = () => {
+    if (isSpinning) return;
+    rotationRef.current = 0;
+    setHasLanded(false);
+    setLandedIndex(0);
+    setResultPopup(null);
+    setTeamMultiplier((prev) => nextWheelMultiplier(prev));
   };
 
   const handleShuffleList = () => {
@@ -611,6 +649,7 @@ export default function HostGachaModal({
     rotationRef.current = 0;
     setHasLanded(false);
     setLandedIndex(0);
+    setResultPopup(null);
     if (activeTab === "boss") {
       setBossPool((prev) => shuffleItems(prev));
     } else {
@@ -646,13 +685,16 @@ export default function HostGachaModal({
       typeof window !== "undefined" &&
       window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches;
 
-    const extraSpins = prefersReducedMotion ? 1 : 6 + cryptoRandomIndex(3);
+    const { durationMs, extraSpins } = computeSpinMotion(
+      spinDurationSec,
+      prefersReducedMotion
+    );
     const totalRotationDelta = forwardDelta + extraSpins * TWO_PI;
     const targetRotation = startRotation + totalRotationDelta;
-    const durationMs = prefersReducedMotion ? 420 : 4400;
 
     setIsSpinning(true);
     setHasLanded(false);
+    setResultPopup(null);
     const initialIdx = getSliceIndexAtPointer(startRotation, count);
     lastTickSliceRef.current = initialIdx;
     updateLiveReadoutDom(initialIdx);
@@ -689,15 +731,33 @@ export default function HostGachaModal({
       playWinSound();
 
       if (activeTab === "team" && targetSlice.character) {
+        const nextCount = teamSpun[spinTeamKey].length + 1;
         setTeamSpun((prev) => ({
           ...prev,
           [spinTeamKey]: [...prev[spinTeamKey], targetSlice.character],
         }));
         setTeamAppliedNotice("");
         setConfirmOverwrite(false);
+        setResultPopup({
+          title: targetSlice.character.characterName,
+          subtitle: t("gacha.resultPopupTeamSub", {
+            team: spinTeamKey === "team1" ? team1Name : team2Name,
+            n: nextCount,
+          }),
+          imageUrl: resolveAssetUrl(
+            targetSlice.character.imageIcon || targetSlice.character.imageFull
+          ),
+          sideTone: spinTeamKey === "team1" ? "blue" : "red",
+        });
       } else if (activeTab === "boss" && targetSlice.boss) {
         setBannedBoss(targetSlice.boss);
         setBossAppliedNotice("");
+        setResultPopup({
+          title: targetSlice.boss.name,
+          subtitle: t("gacha.resultPopupBossSub"),
+          imageUrl: resolveAssetUrl(targetSlice.boss.showImage || targetSlice.boss.image),
+          sideTone: "boss",
+        });
       } else if (targetSlice.character) {
         setSpunBans((prev) => {
           if (
@@ -706,6 +766,14 @@ export default function HostGachaModal({
             return prev;
           }
           return [...prev, targetSlice.character];
+        });
+        setResultPopup({
+          title: targetSlice.character.characterName,
+          subtitle: t("gacha.resultPopupBanSub"),
+          imageUrl: resolveAssetUrl(
+            targetSlice.character.imageIcon || targetSlice.character.imageFull
+          ),
+          sideTone: "ban",
         });
       }
     };
@@ -734,6 +802,7 @@ export default function HostGachaModal({
     if (isSpinning) return;
     setSpunBans([]);
     setHasLanded(false);
+    setResultPopup(null);
     rotationRef.current = 0;
   };
 
@@ -809,6 +878,7 @@ export default function HostGachaModal({
     setTeamAppliedNotice("");
     setConfirmOverwrite(false);
     setHasLanded(false);
+    setResultPopup(null);
     rotationRef.current = 0;
   };
 
@@ -1041,6 +1111,13 @@ export default function HostGachaModal({
                 </div>
               </div>
             </div>
+
+            <WheelDurationControl
+              value={spinDurationSec}
+              onChange={handleDurationChange}
+              disabled={isSpinning}
+              label={t("gacha.durationLabel")}
+            />
           </div>
 
           {/* RIGHT: TASK CONTROLS */}
@@ -1180,6 +1257,17 @@ export default function HostGachaModal({
                   </button>
                   <button
                     type="button"
+                    className={`gacha-secondary-btn ${
+                      teamMultiplier > 1 ? "is-multiplied" : ""
+                    }`}
+                    disabled={isSpinning || teamSlices.length === 0}
+                    title={t("gacha.multiplySlicesTitle")}
+                    onClick={handleMultiplyTeam}
+                  >
+                    {t("gacha.multiplySlicesBtn", { mult: teamMultiplier })}
+                  </button>
+                  <button
+                    type="button"
                     className="gacha-secondary-btn"
                     disabled={isSpinning || teamBansDone === 0}
                     onClick={handleResetTeamSpin}
@@ -1241,6 +1329,18 @@ export default function HostGachaModal({
                     onClick={handleShuffleList}
                   >
                     {t("gacha.shuffleListBtn")}
+                  </button>
+
+                  <button
+                    type="button"
+                    className={`gacha-secondary-btn ${
+                      bossMultiplier > 1 ? "is-multiplied" : ""
+                    }`}
+                    disabled={isSpinning || bossPool.length === 0}
+                    title={t("gacha.multiplySlicesTitle")}
+                    onClick={handleMultiplyBoss}
+                  >
+                    {t("gacha.multiplySlicesBtn", { mult: bossMultiplier })}
                   </button>
                 </div>
 
@@ -1553,6 +1653,12 @@ export default function HostGachaModal({
           </div>
         </div>
       </div>
+
+      <WheelResultPopup
+        result={resultPopup}
+        closeLabel={t("common.close")}
+        onClose={() => setResultPopup(null)}
+      />
     </div>
   );
 }
