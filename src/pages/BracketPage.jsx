@@ -2,7 +2,6 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import { onValue, ref, set } from "firebase/database";
 import { Link, useSearchParams } from "react-router-dom";
 import DiscordLoginButton from "../components/DiscordLoginButton";
-import LanguageToggleButton from "../components/LanguageToggleButton";
 import ThemeToggleButton from "../components/ThemeToggleButton";
 import { useDiscordAuth } from "../context/useDiscordAuth";
 import { useLanguage } from "../context/LanguageContext";
@@ -1080,7 +1079,6 @@ export default function BracketPage() {
               {t("bracket.navStats")}
             </Link>
             <DiscordLoginButton compact />
-            <LanguageToggleButton />
             <ThemeToggleButton />
           </nav>
         </div>
@@ -1343,9 +1341,58 @@ export default function BracketPage() {
             </>
           )}
         </div>
-        <span className="bracket-hint">
-          {isSwissMode ? t("bracket.highlightHint") : t("bracket.playoffDragHint")}
-        </span>
+        <div className="bracket-podium-right">
+          <span className="bracket-hint">
+            {isSwissMode ? t("bracket.highlightHint") : t("bracket.playoffDragHint")}
+          </span>
+          {(!isSwissMode || swissSubView === "board") && (
+            <div className="bracket-zoom-bar">
+              <button
+                type="button"
+                className="bracket-zoom-btn"
+                onClick={() =>
+                  setZoom((z) => Number(Math.max(0.35, z - 0.1).toFixed(2)))
+                }
+                title={t("bracket.zoomOut")}
+              >
+                −
+              </button>
+              <span className="bracket-zoom-pct">{Math.round(zoom * 100)}%</span>
+              <button
+                type="button"
+                className="bracket-zoom-btn"
+                onClick={() =>
+                  setZoom((z) => Number(Math.min(1.5, z + 0.1).toFixed(2)))
+                }
+                title={t("bracket.zoomIn")}
+              >
+                +
+              </button>
+              <button
+                type="button"
+                className="bracket-zoom-btn"
+                onClick={() => {
+                  setZoom(1);
+                  setPan({ x: 16, y: 12 });
+                }}
+              >
+                {t("bracket.zoomReset")}
+              </button>
+              <button type="button" className="bracket-zoom-btn" onClick={fitToScreen}>
+                {t("bracket.zoomFit")}
+              </button>
+              {(!isSwissMode || bracket.showKnockout) && (
+                <button
+                  type="button"
+                  className="bracket-zoom-btn"
+                  onClick={() => setShowMinimap((v) => !v)}
+                >
+                  {showMinimap ? t("bracket.minimapHide") : t("bracket.minimapShow")}
+                </button>
+              )}
+            </div>
+          )}
+        </div>
       </div>
 
       {/* SWISS STANDINGS TABLE SUB-VIEW */}
@@ -2086,53 +2133,6 @@ export default function BracketPage() {
             </div>
           )}
 
-          {/* Zoom Bar */}
-          <div className="bracket-zoom-bar">
-            <button
-              type="button"
-              className="bracket-zoom-btn"
-              onClick={() =>
-                setZoom((z) => Number(Math.max(0.35, z - 0.1).toFixed(2)))
-              }
-              title={t("bracket.zoomOut")}
-            >
-              −
-            </button>
-            <span className="bracket-zoom-pct">{Math.round(zoom * 100)}%</span>
-            <button
-              type="button"
-              className="bracket-zoom-btn"
-              onClick={() =>
-                setZoom((z) => Number(Math.min(1.5, z + 0.1).toFixed(2)))
-              }
-              title={t("bracket.zoomIn")}
-            >
-              +
-            </button>
-            <button
-              type="button"
-              className="bracket-zoom-btn"
-              onClick={() => {
-                setZoom(1);
-                setPan({ x: 16, y: 12 });
-              }}
-            >
-              {t("bracket.zoomReset")}
-            </button>
-            <button type="button" className="bracket-zoom-btn" onClick={fitToScreen}>
-              {t("bracket.zoomFit")}
-            </button>
-            {(!isSwissMode || bracket.showKnockout) && (
-              <button
-                type="button"
-                className="bracket-zoom-btn"
-                onClick={() => setShowMinimap((v) => !v)}
-              >
-                {showMinimap ? t("bracket.minimapHide") : t("bracket.minimapShow")}
-              </button>
-            )}
-          </div>
-
           {showMinimap && (!isSwissMode || bracket.showKnockout) && (
             <div className="bracket-minimap">
               <div className="bracket-minimap-head">
@@ -2308,8 +2308,7 @@ function SetScoreModal({ match, teamMap, editMode, t, onClose, onSave }) {
           {editMode && (
             <button
               type="button"
-              className="bracket-btn danger"
-              style={{ background: "var(--btn-danger)", color: "#ffffff" }}
+              className="bracket-btn primary"
               onClick={() =>
                 onSave({
                   scores,

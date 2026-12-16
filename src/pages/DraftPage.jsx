@@ -7,7 +7,7 @@ import PickRevealOverlay from "../components/PickRevealOverlay";
 import LineupStage from "../components/LineupStage";
 import HsrFilterIcons from "../components/HsrFilterIcons";
 import DiscordLoginButton from "../components/DiscordLoginButton";
-import LanguageToggleButton from "../components/LanguageToggleButton";
+
 import ThemeToggleButton from "../components/ThemeToggleButton";
 import { useDiscordAuth } from "../context/useDiscordAuth";
 import { useLanguage } from "../context/LanguageContext";
@@ -2239,7 +2239,7 @@ export default function DraftPage() {
         </div>
 
         <div className="topbar-actions">
-          <LanguageToggleButton compact />
+          {/* language toggle hidden */}
           <ThemeToggleButton compact />
           <DiscordLoginButton compact />
           <span className={`meta-pill role-${role}`}>{roleLabel}</span>

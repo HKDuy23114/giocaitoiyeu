@@ -4,7 +4,7 @@ import { Link } from "react-router-dom";
 import { db } from "../firebase";
 import { useDiscordAuth } from "../context/useDiscordAuth";
 import { isDiscordRoomCreator } from "../utils/discordAuth";
-import LanguageToggleButton from "../components/LanguageToggleButton";
+
 import ThemeToggleButton from "../components/ThemeToggleButton";
 import { useLanguage } from "../context/LanguageContext";
 import { resolveAssetUrl } from "../utils/assets";
@@ -304,7 +304,7 @@ export default function HistoryPage() {
         </div>
 
         <nav className="history-nav-links" aria-label={t("home.toolsNavAria")}>
-          <LanguageToggleButton compact />
+          {/* language toggle hidden */}
           <ThemeToggleButton compact />
           <Link to="/" className="history-nav-btn">
             {t("common.home")}

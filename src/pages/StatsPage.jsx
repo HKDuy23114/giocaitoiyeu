@@ -2,7 +2,6 @@ import { useEffect, useMemo, useState } from "react";
 import { onValue, ref } from "firebase/database";
 import { Link } from "react-router-dom";
 import { db } from "../firebase";
-import LanguageToggleButton from "../components/LanguageToggleButton";
 import ThemeToggleButton from "../components/ThemeToggleButton";
 import { useLanguage } from "../context/LanguageContext";
 import STATIC_CHARACTERS from "../data/charactersCatalog.json";
@@ -557,7 +556,6 @@ export default function StatsPage() {
         </div>
 
         <nav className="stats-nav-links" aria-label={t("home.toolsNavAria")}>
-          <LanguageToggleButton compact />
           <ThemeToggleButton compact />
           <Link to="/" className="stats-nav-btn">
             {t("common.home")}

@@ -2,7 +2,6 @@ import "../styles/calculator.css";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import HsrFilterIcons from "../components/HsrFilterIcons";
-import LanguageToggleButton from "../components/LanguageToggleButton";
 import ThemeToggleButton from "../components/ThemeToggleButton";
 import { useLanguage } from "../context/LanguageContext";
 import {
@@ -59,6 +58,35 @@ function writeSavedTeams(list) {
   }
 }
 
+function getSavedEntryTimestamp(entry) {
+  if (Number.isFinite(Number(entry?.savedAt))) {
+    return Number(entry.savedAt);
+  }
+  const idPrefix = String(entry?.id || "").split("_")[0];
+  const parsed = Number(idPrefix);
+  return Number.isFinite(parsed) ? parsed : 0;
+}
+
+function getSavedEntryNode(entry) {
+  const num = Number(entry?.node);
+  return NODE_OPTIONS.includes(num) ? num : 1;
+}
+
+function getSavedEntryCost(entry) {
+  return Number(entry?.totalPoint ?? entry?.rosterCost ?? 0);
+}
+
+function createSavedTeamEntry(payload, rosterCost, totalPoint) {
+  const now = Date.now();
+  return {
+    id: `${now}_${Math.random().toString(36).slice(2, 6)}`,
+    savedAt: now,
+    ...payload,
+    rosterCost: Number(rosterCost.toFixed(1)),
+    totalPoint: Number(totalPoint.toFixed(2)),
+  };
+}
+
 export default function DraftCalculator() {
   const { t } = useLanguage();
   const [characters, setCharacters] = useState([]);
@@ -85,9 +113,12 @@ export default function DraftCalculator() {
   const [cycle, setCycle] = useState(0);
   const [teamNameInput, setTeamNameInput] = useState("");
   const [savedTeams, setSavedTeams] = useState(() => readSavedTeams());
+  const [savedSortBy, setSavedSortBy] = useState("recent");
   const [confirmDeleteId, setConfirmDeleteId] = useState(null);
   const [shareToast, setShareToast] = useState("");
   const toastTimerRef = useRef(null);
+  const [linkToast, setLinkToast] = useState("");
+  const linkToastTimerRef = useRef(null);
   const [pendingSharePayload, setPendingSharePayload] = useState(() => {
     const param = new URLSearchParams(window.location.search).get("team");
     return param ? decodeSharePayload(param) : null;
@@ -262,6 +293,7 @@ export default function DraftCalculator() {
   useEffect(() => {
     return () => {
       if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
+      if (linkToastTimerRef.current) clearTimeout(linkToastTimerRef.current);
     };
   }, []);
 
@@ -271,6 +303,15 @@ export default function DraftCalculator() {
     toastTimerRef.current = setTimeout(() => {
       setShareToast("");
       toastTimerRef.current = null;
+    }, 3000);
+  }, []);
+
+  const showLinkToast = useCallback((msg) => {
+    if (linkToastTimerRef.current) clearTimeout(linkToastTimerRef.current);
+    setLinkToast(msg);
+    linkToastTimerRef.current = setTimeout(() => {
+      setLinkToast("");
+      linkToastTimerRef.current = null;
     }, 3000);
   }, []);
 
@@ -295,12 +336,7 @@ export default function DraftCalculator() {
     const defaultName = t("calculator.defaultSavedName", { num: savedTeams.length + 1 });
     const name = teamNameInput.trim() || defaultName;
     const payload = buildCurrentPayload(name);
-    const newEntry = {
-      id: `${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
-      ...payload,
-      rosterCost: Number(rosterCost.toFixed(1)),
-      totalPoint: Number(totalPoint.toFixed(2)),
-    };
+    const newEntry = createSavedTeamEntry(payload, rosterCost, totalPoint);
     const next = [newEntry, ...savedTeams];
     setSavedTeams(next);
     writeSavedTeams(next);
@@ -336,7 +372,7 @@ export default function DraftCalculator() {
     const shareUrl = url.toString();
     try {
       await navigator.clipboard.writeText(shareUrl);
-      showToast(entry ? t("calculator.toastCopiedItem", { name: payload.n }) : t("calculator.toastCopiedCurrent"));
+      showLinkToast(entry ? t("calculator.toastCopiedItem", { name: payload.n }) : t("calculator.toastCopiedCurrent"));
     } catch {
       window.prompt(t("calculator.copyPrompt"), shareUrl);
     }
@@ -409,6 +445,33 @@ export default function DraftCalculator() {
   const totalPoint = rosterCost + cycleCostEquivalent;
   const filledCount = draft.filter(Boolean).length;
 
+  const savedTeamsByNode = useMemo(() => {
+    const grouped = { 1: [], 2: [], 3: [] };
+    savedTeams.forEach((entry, index) => {
+      const nodeNum = getSavedEntryNode(entry);
+      grouped[nodeNum].push({ entry, index });
+    });
+
+    NODE_OPTIONS.forEach((nodeNum) => {
+      grouped[nodeNum].sort((a, b) => {
+        if (savedSortBy === "cost-desc") {
+          const diff = getSavedEntryCost(b.entry) - getSavedEntryCost(a.entry);
+          if (diff !== 0) return diff;
+          const rosterDiff =
+            Number(b.entry?.rosterCost ?? 0) - Number(a.entry?.rosterCost ?? 0);
+          if (rosterDiff !== 0) return rosterDiff;
+        }
+        const timeDiff =
+          getSavedEntryTimestamp(b.entry) - getSavedEntryTimestamp(a.entry);
+        if (timeDiff !== 0) return timeDiff;
+        return a.index - b.index;
+      });
+      grouped[nodeNum] = grouped[nodeNum].map((item) => item.entry);
+    });
+
+    return grouped;
+  }, [savedTeams, savedSortBy]);
+
   const filteredCharacters = useMemo(() => {
     const q = charSearch.trim().toLowerCase();
     return characters
@@ -440,6 +503,25 @@ export default function DraftCalculator() {
 
   return (
     <div className="calc-page">
+      {linkToast && (
+        <div className="calc-link-toast-floating" role="status" aria-live="polite">
+          <svg
+            width="16"
+            height="16"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2.5"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            aria-hidden="true"
+          >
+            <path d="M20 6L9 17l-5-5" />
+          </svg>
+          <span>{linkToast}</span>
+        </div>
+      )}
+
       <header className="calc-topbar">
         <div className="calc-topbar-left">
           <Link to="/" className="calc-nav-btn">
@@ -461,7 +543,6 @@ export default function DraftCalculator() {
           >
             {isRefreshing ? t("common.refreshingPoints") : t("common.refreshPoints")}
           </button>
-          <LanguageToggleButton compact />
           <ThemeToggleButton compact />
           <Link to="/data" className="calc-nav-btn">
             {t("common.balanceSheetFull")}
@@ -826,11 +907,36 @@ export default function DraftCalculator() {
           </div>
         </section>
 
-        {/* BOTTOM FULL-WIDTH: SAVED TEAMS */}
+        {/* BOTTOM FULL-WIDTH: SAVED TEAMS BY NODE */}
         <section className="calc-saved-panel" aria-labelledby="calc-saved-heading">
           <div className="calc-saved-header">
-            <h3 id="calc-saved-heading">{t("calculator.savedTeamsHeading", { count: savedTeams.length })}</h3>
-            {shareToast && <span className="calc-toast-msg">{shareToast}</span>}
+            <div className="calc-saved-title-group">
+              <h3 id="calc-saved-heading">{t("calculator.savedTeamsHeading", { count: savedTeams.length })}</h3>
+              {shareToast && <span className="calc-toast-msg">{shareToast}</span>}
+            </div>
+
+            <div
+              className="calc-saved-sort-group"
+              role="group"
+              aria-label={t("calculator.savedSortAria")}
+            >
+              <button
+                type="button"
+                aria-pressed={savedSortBy === "recent"}
+                className={`calc-saved-sort-btn ${savedSortBy === "recent" ? "is-active" : ""}`}
+                onClick={() => setSavedSortBy("recent")}
+              >
+                {t("calculator.savedSortRecent")}
+              </button>
+              <button
+                type="button"
+                aria-pressed={savedSortBy === "cost-desc"}
+                className={`calc-saved-sort-btn ${savedSortBy === "cost-desc" ? "is-active" : ""}`}
+                onClick={() => setSavedSortBy("cost-desc")}
+              >
+                {t("calculator.savedSortCostDesc")}
+              </button>
+            </div>
           </div>
 
           <div className="calc-save-row">
@@ -848,119 +954,139 @@ export default function DraftCalculator() {
             />
           </div>
 
-          {savedTeams.length === 0 ? (
-            <p className="calc-saved-empty">
-              {t("calculator.savedEmpty")}
-            </p>
-          ) : (
-            <div className="calc-saved-list">
-              {savedTeams.map((entry) => {
-                const slots = (entry.s || []).filter(Boolean);
-                const entryNode = NODE_OPTIONS.includes(Number(entry.node))
-                  ? Number(entry.node)
-                  : null;
-                const entryCycle = Math.max(0, Number(entry.c) || 0);
-                const isConfirming = confirmDeleteId === entry.id;
-                return (
-                  <div key={entry.id} className="calc-saved-item">
-                    <div className="calc-saved-info">
-                      <span className="calc-saved-title">
-                        {entryNode !== null && (
-                          <span className="calc-saved-node-tag">
-                            {t("calculator.nodeLabel", { num: entryNode })}
-                          </span>
-                        )}{" "}
-                        {entry.n || t("calculator.defaultLineupName")} — {Number(entry.totalPoint ?? 0).toFixed(2)} {t("calculator.pointUnit")} ({entryCycle} Cycle)
-                      </span>
-                      <div className="calc-saved-roster">
-                        {slots.map((s, sIdx) => {
-                          const charObj = charByName.get(String(s.c || "").trim().toLowerCase());
-                          const lcObj = s.l
-                            ? lcByName.get(String(s.l).trim().toLowerCase())
-                            : null;
-                          return (
-                            <span
-                              key={`${entry.id}-${s.c}-${sIdx}`}
-                              className="calc-saved-chip"
-                              title={`${s.c} (${s.e || "E0"})${s.l ? ` + ${s.l} (${s.s || "S1"})` : ""}`}
-                            >
-                              {charObj?.imageIcon && (
-                                <img
-                                  src={resolveAssetUrl(charObj.imageIcon)}
-                                  alt={s.c}
-                                  className="calc-saved-char-icon"
-                                  loading="lazy"
-                                />
-                              )}
-                              <span>{s.c}</span>
-                              <span className="calc-saved-tier">{s.e || "E0"}</span>
-                              {lcObj?.imageUrl && (
+          <div className="calc-saved-nodes-grid">
+            {NODE_OPTIONS.map((nodeNum) => {
+              const nodeEntries = savedTeamsByNode[nodeNum] || [];
+              const isCurrentNode = selectedNode === nodeNum;
+              return (
+                <div
+                  key={nodeNum}
+                  className={`calc-saved-node-col ${isCurrentNode ? "is-selected-node" : ""}`}
+                >
+                  <div className="calc-saved-node-header">
+                    <span className="calc-saved-node-name">
+                      {t("calculator.nodeLabel", { num: nodeNum })}
+                    </span>
+                    <span className="calc-saved-node-count">{nodeEntries.length}</span>
+                  </div>
+
+                  {nodeEntries.length === 0 ? (
+                    <p className="calc-saved-empty">
+                      {t("calculator.savedNodeEmpty", { num: nodeNum })}
+                    </p>
+                  ) : (
+                    <div className="calc-saved-node-list">
+                      {nodeEntries.map((entry) => {
+                        const slots = (entry.s || []).filter(Boolean);
+                        const entryCycle = Math.max(0, Number(entry.c) || 0);
+                        const isConfirming = confirmDeleteId === entry.id;
+                        return (
+                          <div key={entry.id} className="calc-saved-item">
+                            <div className="calc-saved-item-top">
+                              <span
+                                className="calc-saved-title"
+                                title={entry.n || t("calculator.defaultLineupName")}
+                              >
+                                {entry.n || t("calculator.defaultLineupName")}
+                              </span>
+                              <span className="calc-saved-cost-pill">
+                                {Number(entry.totalPoint ?? 0).toFixed(2)} {t("calculator.pointUnit")} · {entryCycle} Cycle
+                              </span>
+                            </div>
+
+                            <div className="calc-saved-roster">
+                              {slots.map((s, sIdx) => {
+                                const charObj = charByName.get(String(s.c || "").trim().toLowerCase());
+                                const lcObj = s.l
+                                  ? lcByName.get(String(s.l).trim().toLowerCase())
+                                  : null;
+                                return (
+                                  <span
+                                    key={`${entry.id}-${s.c}-${sIdx}`}
+                                    className="calc-saved-chip"
+                                    title={`${s.c} (${s.e || "E0"})${s.l ? ` + ${s.l} (${s.s || "S1"})` : ""}`}
+                                  >
+                                    {charObj?.imageIcon && (
+                                      <img
+                                        src={resolveAssetUrl(charObj.imageIcon)}
+                                        alt={s.c}
+                                        className="calc-saved-char-icon"
+                                        loading="lazy"
+                                      />
+                                    )}
+                                    <span>{s.c}</span>
+                                    <span className="calc-saved-tier">{s.e || "E0"}</span>
+                                    {lcObj?.imageUrl && (
+                                      <>
+                                        <img
+                                          src={resolveAssetUrl(lcObj.imageUrl)}
+                                          alt={s.l}
+                                          className="calc-saved-lc-icon"
+                                          loading="lazy"
+                                        />
+                                        <span className="calc-saved-lc-tier">{s.s || "S1"}</span>
+                                      </>
+                                    )}
+                                  </span>
+                                );
+                              })}
+                            </div>
+
+                            <div className="calc-saved-actions">
+                              {isConfirming ? (
                                 <>
-                                  <img
-                                    src={resolveAssetUrl(lcObj.imageUrl)}
-                                    alt={s.l}
-                                    className="calc-saved-lc-icon"
-                                    loading="lazy"
-                                  />
-                                  <span className="calc-saved-lc-tier">{s.s || "S1"}</span>
+                                  <button
+                                    type="button"
+                                    className="calc-saved-del-confirm"
+                                    onClick={() => handleDeleteSavedTeam(entry.id)}
+                                  >
+                                    {t("common.confirm")}
+                                  </button>
+                                  <button
+                                    type="button"
+                                    className="calc-saved-cancel"
+                                    onClick={() => setConfirmDeleteId(null)}
+                                  >
+                                    {t("common.cancel")}
+                                  </button>
+                                </>
+                              ) : (
+                                <>
+                                  <button
+                                    type="button"
+                                    className="calc-saved-load"
+                                    onClick={() => handleLoadSavedTeam(entry)}
+                                  >
+                                    {t("calculator.loadBtn")}
+                                  </button>
+                                  <button
+                                    type="button"
+                                    className="calc-saved-link"
+                                    aria-label={t("calculator.copyLinkAria", { name: entry.n || t("calculator.defaultLineupName") })}
+                                    onClick={() => handleCopyShareLink(entry)}
+                                  >
+                                    {t("calculator.linkBtn")}
+                                  </button>
+                                  <button
+                                    type="button"
+                                    className="calc-saved-del"
+                                    aria-label={t("calculator.deleteAria", { name: entry.n || t("calculator.defaultLineupName") })}
+                                    onClick={() => setConfirmDeleteId(entry.id)}
+                                  >
+                                    {t("common.delete")}
+                                  </button>
                                 </>
                               )}
-                            </span>
-                          );
-                        })}
-                      </div>
+                            </div>
+                          </div>
+                        );
+                      })}
                     </div>
-                    <div className="calc-saved-actions">
-                      {isConfirming ? (
-                        <>
-                          <button
-                            type="button"
-                            className="calc-saved-del-confirm"
-                            onClick={() => handleDeleteSavedTeam(entry.id)}
-                          >
-                            {t("common.confirm")}
-                          </button>
-                          <button
-                            type="button"
-                            className="calc-saved-cancel"
-                            onClick={() => setConfirmDeleteId(null)}
-                          >
-                            {t("common.cancel")}
-                          </button>
-                        </>
-                      ) : (
-                        <>
-                          <button
-                            type="button"
-                            className="calc-saved-load"
-                            onClick={() => handleLoadSavedTeam(entry)}
-                          >
-                            {t("calculator.loadBtn")}
-                          </button>
-                          <button
-                            type="button"
-                            className="calc-saved-link"
-                            aria-label={t("calculator.copyLinkAria", { name: entry.n || t("calculator.defaultLineupName") })}
-                            onClick={() => handleCopyShareLink(entry)}
-                          >
-                            {t("calculator.linkBtn")}
-                          </button>
-                          <button
-                            type="button"
-                            className="calc-saved-del"
-                            aria-label={t("calculator.deleteAria", { name: entry.n || t("calculator.defaultLineupName") })}
-                            onClick={() => setConfirmDeleteId(entry.id)}
-                          >
-                            {t("common.delete")}
-                          </button>
-                        </>
-                      )}
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-          )}
+                  )}
+                </div>
+              );
+            })}
+          </div>
         </section>
       </main>
 

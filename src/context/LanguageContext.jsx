@@ -2,14 +2,21 @@ import { createContext, useCallback, useContext, useEffect, useState } from "rea
 import { translate } from "../i18n";
 
 const STORAGE_KEY = "hsr_lang";
+const DEFAULT_LANG = "en";
+// Language switcher UI is temporarily disabled; keep vi translations intact for future re-enable.
+const ALLOW_LANG_SWITCH = false;
+
 const LanguageContext = createContext({
-  lang: "vi",
+  lang: DEFAULT_LANG,
   setLang: () => {},
   toggleLang: () => {},
   t: (key) => key,
 });
 
 function getInitialLang() {
+  if (!ALLOW_LANG_SWITCH) {
+    return DEFAULT_LANG;
+  }
   try {
     const saved = localStorage.getItem(STORAGE_KEY);
     if (saved === "en" || saved === "vi") {
@@ -18,7 +25,7 @@ function getInitialLang() {
   } catch {
     // Ignore storage access errors in restricted environments
   }
-  return "vi";
+  return DEFAULT_LANG;
 }
 
 export function LanguageProvider({ children }) {
@@ -26,6 +33,7 @@ export function LanguageProvider({ children }) {
 
   useEffect(() => {
     document.documentElement.lang = lang;
+    if (!ALLOW_LANG_SWITCH) return;
     try {
       localStorage.setItem(STORAGE_KEY, lang);
     } catch {
@@ -34,12 +42,14 @@ export function LanguageProvider({ children }) {
   }, [lang]);
 
   const setLang = useCallback((nextLang) => {
+    if (!ALLOW_LANG_SWITCH) return;
     if (nextLang === "en" || nextLang === "vi") {
       setLangState(nextLang);
     }
   }, []);
 
   const toggleLang = useCallback(() => {
+    if (!ALLOW_LANG_SWITCH) return;
     setLangState((prev) => (prev === "vi" ? "en" : "vi"));
   }, []);
 

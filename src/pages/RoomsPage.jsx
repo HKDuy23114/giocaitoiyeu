@@ -3,7 +3,6 @@ import { onValue, ref, remove, update } from "firebase/database";
 import { Link, useNavigate } from "react-router-dom";
 import { db } from "../firebase";
 import DiscordLoginButton from "../components/DiscordLoginButton";
-import LanguageToggleButton from "../components/LanguageToggleButton";
 import ThemeToggleButton from "../components/ThemeToggleButton";
 import { useDiscordAuth } from "../context/useDiscordAuth";
 import { useLanguage } from "../context/LanguageContext";
@@ -413,7 +412,6 @@ export default function RoomsPage() {
         </div>
 
         <nav className="rooms-nav-links" aria-label={t("home.toolsNavAria")}>
-          <LanguageToggleButton compact />
           <ThemeToggleButton compact />
           <DiscordLoginButton compact />
           <Link to="/" className="rooms-nav-btn primary">
