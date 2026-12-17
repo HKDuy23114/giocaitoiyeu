@@ -801,7 +801,7 @@ export function createInitialBracketState(options = {}) {
 
   return {
     id: options.id || "",
-    title: options.title || "Gió Cái Tôi Yêu — Bracket 16 Đội",
+    title: options.title || "Gió Cái Tôi Yêu — Bracket 16 Teams",
     format,
     seedingMode,
     defaultBestOf,

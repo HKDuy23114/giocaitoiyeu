@@ -3,15 +3,14 @@ import "../styles/draft.css";
 import { get, onValue, ref, remove, set, update } from "firebase/database";
 import { db } from "../firebase";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
-import PickRevealOverlay from "../components/PickRevealOverlay";
 import LineupStage from "../components/LineupStage";
 import HsrFilterIcons from "../components/HsrFilterIcons";
 import DiscordLoginButton from "../components/DiscordLoginButton";
 
-import ThemeToggleButton from "../components/ThemeToggleButton";
 import { useDiscordAuth } from "../context/useDiscordAuth";
 import { useLanguage } from "../context/LanguageContext";
 import { resolveAssetUrl } from "../utils/assets";
+import { computeCharacterWinRates } from "../utils/winRateStats";
 import {
   getAllowedRoomRoles,
   isDiscordUserAllowedInRoom,
@@ -56,8 +55,8 @@ const DRAFT_ORDER = [
   "team2", // #7 (Pick 2)
   "team1", // #8 (Pick 2)
   // Phase 2 Ban: mỗi bên 1
-  "team1", // #9 (Ban 3)
-  "team2", // #10 (Ban 3)
+  "team2", // #9 (Ban 3)
+  "team1", // #10 (Ban 3)
   // Phase 2 Pick: mỗi bên 6
   "team2", // #11 (Pick 3)
   "team1", // #12 (Pick 3)
@@ -83,7 +82,7 @@ const TEAM1_SLOTS = [
   { cls: "slot slot-3", index: 2 },
   { cls: "slot-half pick-slot-5", index: 4 },
   { cls: "slot-half pick-slot-8", index: 7 },
-  { cls: "slot slot-9", index: 8 },
+  { cls: "slot slot-10", index: 9 },
   { cls: "slot-half pick-slot-12", index: 11 },
   { cls: "slot-half pick-slot-13", index: 12 },
   { cls: "slot-half pick-slot-16", index: 15 },
@@ -97,7 +96,7 @@ const TEAM2_SLOTS = [
   { cls: "slot slot-4", index: 3 },
   { cls: "slot-half pick-slot-6", index: 5 },
   { cls: "slot-half pick-slot-7", index: 6 },
-  { cls: "slot slot-10", index: 9 },
+  { cls: "slot slot-9", index: 8 },
   { cls: "slot-half pick-slot-11", index: 10 },
   { cls: "slot-half pick-slot-14", index: 13 },
   { cls: "slot-half pick-slot-15", index: 14 },
@@ -525,12 +524,46 @@ export default function DraftPage() {
   const [selectedLC, setSelectedLC] = useState(null);
   const [confirmDialog, setConfirmDialog] = useState(null); // "reset" | "close" | null
   const [gachaModalTab, setGachaModalTab] = useState(null); // "ban" | "boss" | "team" | null
+  const [showWinRate, setShowWinRate] = useState(true);
+  const [archivedMatches, setArchivedMatches] = useState({});
+  const [activeFinalizedRooms, setActiveFinalizedRooms] = useState({});
 
   const nextPickIndex = draft.length;
   const isDraftComplete = nextPickIndex >= DRAFT_ORDER.length;
   const currentTurn = isDraftComplete ? null : DRAFT_ORDER[nextPickIndex];
   const isCurrentTurnBan = !isDraftComplete && BAN_SLOTS_SET.has(nextPickIndex);
   const isClockEligible = nextPickIndex >= CLOCK_START_INDEX && !isDraftComplete;
+
+  useEffect(() => {
+    const unsubHistory = onValue(
+      ref(db, "matchHistory"),
+      (snap) => setArchivedMatches(snap.val() || {}),
+      () => {}
+    );
+    const unsubRooms = onValue(
+      ref(db, "rooms"),
+      (snap) => {
+        const val = snap.val() || {};
+        const finalized = {};
+        Object.entries(val).forEach(([id, data]) => {
+          if (data?.matchResult?.isFinalized) {
+            finalized[id] = data;
+          }
+        });
+        setActiveFinalizedRooms(finalized);
+      },
+      () => {}
+    );
+    return () => {
+      unsubHistory();
+      unsubRooms();
+    };
+  }, []);
+
+  const charWinRateMap = useMemo(
+    () => computeCharacterWinRates(archivedMatches, activeFinalizedRooms),
+    [archivedMatches, activeFinalizedRooms]
+  );
 
   const isTeamRole = role === "team1" || role === "team2";
   const effectiveSpectatorScreen =
@@ -561,8 +594,9 @@ export default function DraftPage() {
       draft.length
     );
 
+    const bothCommitted = Boolean(lineupCommitted?.team1 && lineupCommitted?.team2);
     const resolveTeamLineup = (teamKey, pub, priv) => {
-      if (lineupCommitted[teamKey]) return pub;
+      if (bothCommitted) return pub;
       if (role === teamKey) return priv;
       return { node1: [], node2: [] };
     };
@@ -574,6 +608,7 @@ export default function DraftPage() {
   }, [rawLineup, rawLineupPrivate, lineupCommitted, role, draft.length]);
 
   const lineupDraft = useMemo(() => {
+    const bothCommitted = Boolean(lineupCommitted?.team1 && lineupCommitted?.team2);
     return draft.map((char, idx) => {
       if (!char) return char;
       const ownerTeam = TEAM1_PICK_SET.has(idx)
@@ -582,7 +617,7 @@ export default function DraftPage() {
         ? "team2"
         : null;
       if (!ownerTeam) return char;
-      if (lineupCommitted[ownerTeam]) return char;
+      if (bothCommitted) return char;
       if (role === ownerTeam) {
         const gear = rawLineupPrivate[ownerTeam]?.slotGear?.[idx];
         if (!gear) return char;
@@ -1112,8 +1147,8 @@ export default function DraftPage() {
 
   const isCharBannedForCurrentTurn = useCallback(
     (charName) => {
-      if (globalBanSet.has(charName)) return !isCurrentTurnBan;
-      if (!isCurrentTurnBan && banMode === "team") {
+      if (banMode === "global" && globalBanSet.has(charName)) return true;
+      if (banMode === "team" && !isCurrentTurnBan) {
         return currentTurn === "team1"
           ? team1BanSet.has(charName)
           : team2BanSet.has(charName);
@@ -1321,50 +1356,69 @@ export default function DraftPage() {
     (teamKey) => {
       if (!roomID || isLocked) return;
       if (!isAdmin && role !== teamKey) return;
-      const pickSet = teamKey === "team1" ? TEAM1_PICK_SET : TEAM2_PICK_SET;
-      const priv = rawLineupPrivate[teamKey] || { node1: [], node2: [], slotGear: {} };
-      const sanitized = sanitizeTeamLineup(priv, pickSet, draft.length);
-
-      const newDraft = [...draft];
-      const slotGear = priv.slotGear || {};
-      Object.entries(slotGear).forEach(([idxStr, gear]) => {
-        const idx = Number(idxStr);
-        if (!pickSet.has(idx) || !newDraft[idx] || !gear) return;
-        const removed = gear.hasLightCone === false;
-        newDraft[idx] = {
-          ...newDraft[idx],
-          eidolon: gear.eidolon || newDraft[idx].eidolon || "E0",
-          lightCone: removed
-            ? null
-            : gear.lightCone !== undefined
-            ? gear.lightCone
-            : newDraft[idx].lightCone ?? null,
-          lightConeImage: removed
-            ? null
-            : gear.lightConeImage !== undefined
-            ? gear.lightConeImage
-            : newDraft[idx].lightConeImage ?? null,
-          superimposition: removed
-            ? null
-            : gear.superimposition !== undefined
-            ? gear.superimposition
-            : newDraft[idx].superimposition ?? null,
-        };
-      });
-
-      saveDraft(newDraft);
-      set(ref(db, `rooms/${roomID}/lineup/${teamKey}`), sanitized);
-      set(ref(db, `rooms/${roomID}/lineupCommitted/${teamKey}`), true);
 
       const otherKey = teamKey === "team1" ? "team2" : "team1";
-      if (lineupCommitted?.[otherKey]) {
-        const live = computeLiveLineupClock(lineupTimer, Date.now());
-        set(ref(db, `rooms/${roomID}/lineupTimer`), {
+      const willBothBeCommitted = Boolean(lineupCommitted?.[otherKey]);
+
+      if (!willBothBeCommitted) {
+        set(ref(db, `rooms/${roomID}/lineupCommitted/${teamKey}`), true);
+        return;
+      }
+
+      const applyTeamGearToDraft = (draftList, privObj, pickSet) => {
+        const slotGear = privObj?.slotGear || {};
+        Object.entries(slotGear).forEach(([idxStr, gear]) => {
+          const idx = Number(idxStr);
+          if (!pickSet.has(idx) || !draftList[idx] || !gear) return;
+          const removed = gear.hasLightCone === false;
+          draftList[idx] = {
+            ...draftList[idx],
+            eidolon: gear.eidolon || draftList[idx].eidolon || "E0",
+            lightCone: removed
+              ? null
+              : gear.lightCone !== undefined
+              ? gear.lightCone
+              : draftList[idx].lightCone ?? null,
+            lightConeImage: removed
+              ? null
+              : gear.lightConeImage !== undefined
+              ? gear.lightConeImage
+              : draftList[idx].lightConeImage ?? null,
+            superimposition: removed
+              ? null
+              : gear.superimposition !== undefined
+              ? gear.superimposition
+              : draftList[idx].superimposition ?? null,
+          };
+        });
+      };
+
+      const privT1 = rawLineupPrivate.team1 || { node1: [], node2: [], slotGear: {} };
+      const privT2 = rawLineupPrivate.team2 || { node1: [], node2: [], slotGear: {} };
+      const sanitizedT1 = sanitizeTeamLineup(privT1, TEAM1_PICK_SET, draft.length);
+      const sanitizedT2 = sanitizeTeamLineup(privT2, TEAM2_PICK_SET, draft.length);
+
+      const newDraft = [...draft];
+      applyTeamGearToDraft(newDraft, privT1, TEAM1_PICK_SET);
+      applyTeamGearToDraft(newDraft, privT2, TEAM2_PICK_SET);
+
+      const live = computeLiveLineupClock(lineupTimer, Date.now());
+      saveDraft(newDraft);
+      update(ref(db, `rooms/${roomID}`), {
+        lineup: {
+          team1: sanitizedT1,
+          team2: sanitizedT2,
+        },
+        lineupCommitted: {
+          team1: true,
+          team2: true,
+        },
+        lineupTimer: {
           remaining: live.remaining,
           paused: true,
           startedAt: null,
-        });
-      }
+        },
+      });
     },
     [roomID, isLocked, isAdmin, role, rawLineupPrivate, draft, saveDraft, lineupCommitted, lineupTimer]
   );
@@ -1568,6 +1622,7 @@ export default function DraftPage() {
       if (!isAdmin || !roomID || isLocked) return;
       update(ref(db, `rooms/${roomID}`), {
         banMode: "team",
+        bans: [],
         teamBans: {
           team1: (Array.isArray(t1List) ? t1List : []).slice(0, 2),
           team2: (Array.isArray(t2List) ? t2List : []).slice(0, 2),
@@ -1584,6 +1639,7 @@ export default function DraftPage() {
       update(ref(db, `rooms/${roomID}`), {
         banMode: "global",
         bans: clean,
+        teamBans: { team1: [], team2: [] },
       });
     },
     [isAdmin, roomID, isLocked]
@@ -1610,6 +1666,7 @@ export default function DraftPage() {
       update(ref(db, `rooms/${roomID}`), {
         banMode: "global",
         bans: next,
+        teamBans: { team1: [], team2: [] },
       });
     },
     [isAdmin, roomID, isLocked, banMode, bannedCharacters]
@@ -2137,7 +2194,6 @@ export default function DraftPage() {
     }
 
     const rarity = Number(char.rarity) === 5 ? 5 : 4;
-    const editable = !isLocked && canEditSlot(index) && !isBan;
 
     return (
       <div
@@ -2149,28 +2205,35 @@ export default function DraftPage() {
           alt={char.characterName}
         />
 
-        <div className="slot-top-hud">
-          {isBan ? (
+        {isBan ? (
+          <div className="slot-top-hud">
             <span className="slot-ban-tag">BAN #{index + 1}</span>
-          ) : (
-            <select
-              className="slot-tier-select"
-              aria-label={t("draft.eidolonAria", { name: char.characterName })}
-              disabled={!editable}
-              value={char.eidolon || "E0"}
-              onClick={(e) => e.stopPropagation()}
-              onChange={(e) => changeEidolon(index, e.target.value)}
-            >
-              <option value="E0">E0</option>
-              <option value="E1">E1</option>
-              <option value="E2">E2</option>
-              <option value="E3">E3</option>
-              <option value="E4">E4</option>
-              <option value="E5">E5</option>
-              <option value="E6">E6</option>
-            </select>
-          )}
-        </div>
+          </div>
+        ) : (
+          showWinRate && (() => {
+            const stat = charWinRateMap.get(String(char.characterName || "").trim().toLowerCase());
+            const decided = (stat?.wins || 0) + (stat?.losses || 0);
+            const pct = decided > 0 ? Math.round(stat.winRate * 10) / 10 : null;
+            const tierCls =
+              pct === null
+                ? "is-neutral"
+                : pct >= 55
+                ? "is-high"
+                : pct >= 45
+                ? "is-mid"
+                : "is-low";
+            return (
+              <div className="slot-top-hud is-centered">
+                <span
+                  className={`slot-winrate-tag ${tierCls}`}
+                  title={decided > 0 ? `${stat.wins}W - ${stat.losses}L` : undefined}
+                >
+                  {pct !== null ? `WR ${pct}%` : "WR —"}
+                </span>
+              </div>
+            );
+          })()
+        )}
 
         <div className="slot-bottom-hud">
           <div className="slot-char-name" title={char.characterName}>
@@ -2186,13 +2249,6 @@ export default function DraftPage() {
       {/* ===== BROADCAST TOP BAR ===== */}
       <header className="draft-topbar">
         <div className="topbar-brand">
-          <Link to="/" className="back-home-link">
-            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-              <path d="M15 18l-6-6 6-6" />
-            </svg>
-            {t("common.home")}
-          </Link>
-          <h1 className="draft-title">{t("common.brandName")}</h1>
           <span className="meta-pill mono">{t("draft.roomPill", { id: roomID.slice(-6) })}</span>
           <span className="meta-pill">
             {banMode === "team" ? t("draft.banModeTeam") : t("draft.banModeGlobal")}
@@ -2240,8 +2296,17 @@ export default function DraftPage() {
 
         <div className="topbar-actions">
           {/* language toggle hidden */}
-          <ThemeToggleButton compact />
-          <DiscordLoginButton compact />
+          {activeScreen === "ban-pick" && (
+            <button
+              type="button"
+              className={`screen-switch-btn ${showWinRate ? "active" : ""}`}
+              onClick={() => setShowWinRate((v) => !v)}
+              aria-pressed={showWinRate}
+              title={t("draft.toggleWinRateTitle")}
+            >
+              {showWinRate ? t("draft.hideWinRateBtn") : t("draft.showWinRateBtn")}
+            </button>
+          )}
           <span className={`meta-pill role-${role}`}>{roleLabel}</span>
 
           {isDraftComplete && isAdmin && (
@@ -2450,9 +2515,6 @@ export default function DraftPage() {
               )}
 
               <div className="team-clock-cost-group">
-                <span className="team-cost-pill blue">
-                  {(t1Stats?.totalCost ?? 0).toFixed(1)} Cost
-                </span>
                 <TeamClockPair timerData={timerData} teamKey="team1" />
               </div>
             </div>
@@ -2530,15 +2592,11 @@ export default function DraftPage() {
                   <div className="label">
                     {t("draft.allTurnsLockedNote", { total: DRAFT_ORDER.length })}
                   </div>
-                ) : (
+                ) : nextPickIndex < CLOCK_START_INDEX ? (
                   <div className="label">
-                    {nextPickIndex < CLOCK_START_INDEX
-                      ? t("draft.clockStartNote", { turn: CLOCK_START_INDEX + 1 })
-                      : t("draft.costDiffNote", {
-                          diff: Math.abs(t1Stats.totalCost - t2Stats.totalCost).toFixed(1),
-                        })}
+                    {t("draft.clockStartNote", { turn: CLOCK_START_INDEX + 1 })}
                   </div>
-                )}
+                ) : null}
 
                 {isAdmin && isDraftComplete && (
                   <button
@@ -2649,9 +2707,6 @@ export default function DraftPage() {
               )}
 
               <div className="team-clock-cost-group">
-                <span className="team-cost-pill red">
-                  {(t2Stats?.totalCost ?? 0).toFixed(1)} Cost
-                </span>
                 <TeamClockPair timerData={timerData} teamKey="team2" />
               </div>
             </div>
@@ -2769,22 +2824,9 @@ export default function DraftPage() {
       </main>
 
       {/* ===== CHARACTER POOL & HOST CONTROLS ===== */}
-      <PickRevealOverlay
-        stagedChar={stagedChar}
-        stagedTeam={currentTurn}
-        stagedIsBan={isCurrentTurnBan}
-        draft={draft}
-        banSlotsSet={BAN_SLOTS_SET}
-        draftOrder={DRAFT_ORDER}
-        team1Name={team1}
-        team2Name={team2}
-        resolveAssetUrl={resolveAssetUrl}
-        isHydrated={isDraftHydrated}
-      />
-
-        {!isDraftComplete && (
+        {!isDraftComplete && role !== "spectator" && (
           <section className="grid-wrap" aria-label={t("draft.charListAria")}>
-          {!isDraftComplete && (
+          {!isDraftComplete && role !== "spectator" && (
             <div
               className={`staged-pick-bar ${
                 !activeStagedPick
@@ -3091,7 +3133,10 @@ export default function DraftPage() {
                 type="button"
                 className="ban-mode-card-btn"
                 onClick={() => {
-                  set(ref(db, `rooms/${roomID}/banMode`), "global");
+                  update(ref(db, `rooms/${roomID}`), {
+                    banMode: "global",
+                    teamBans: { team1: [], team2: [] },
+                  });
                   setBanSearch("");
                   setShowBanModeModal(false);
                   setShowBanModal(true);
@@ -3105,7 +3150,10 @@ export default function DraftPage() {
                 type="button"
                 className="ban-mode-card-btn"
                 onClick={() => {
-                  set(ref(db, `rooms/${roomID}/banMode`), "team");
+                  update(ref(db, `rooms/${roomID}`), {
+                    banMode: "team",
+                    bans: [],
+                  });
                   setBanSearch("");
                   setShowBanModeModal(false);
                   setShowBanModal(true);

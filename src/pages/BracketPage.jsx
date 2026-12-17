@@ -1,8 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { onValue, ref, set } from "firebase/database";
 import { Link, useSearchParams } from "react-router-dom";
-import DiscordLoginButton from "../components/DiscordLoginButton";
-import ThemeToggleButton from "../components/ThemeToggleButton";
 import { useDiscordAuth } from "../context/useDiscordAuth";
 import { useLanguage } from "../context/LanguageContext";
 import { useTheme } from "../context/ThemeContext";
@@ -230,6 +228,8 @@ export default function BracketPage() {
   const [showMinimap, setShowMinimap] = useState(true);
   const [cloudStatus, setCloudStatus] = useState("");
   const [copiedShare, setCopiedShare] = useState(false);
+  const [moreMenuOpen, setMoreMenuOpen] = useState(false);
+  const moreMenuRef = useRef(null);
   const [loadingInitialTeams, setLoadingInitialTeams] = useState(false);
   const [dragItem, setDragItem] = useState(null); // { roundNumber, poolKey, teamId }
   const [dragR1Slot, setDragR1Slot] = useState(null); // { matchId, slot, teamId }
@@ -249,6 +249,24 @@ export default function BracketPage() {
   useEffect(() => {
     document.title = t("bracket.docTitle");
   }, [t]);
+
+  useEffect(() => {
+    if (!moreMenuOpen) return;
+    const onPointerDown = (e) => {
+      if (moreMenuRef.current && !moreMenuRef.current.contains(e.target)) {
+        setMoreMenuOpen(false);
+      }
+    };
+    const onKeyDown = (e) => {
+      if (e.key === "Escape") setMoreMenuOpen(false);
+    };
+    document.addEventListener("pointerdown", onPointerDown);
+    document.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.removeEventListener("pointerdown", onPointerDown);
+      document.removeEventListener("keydown", onKeyDown);
+    };
+  }, [moreMenuOpen]);
 
   useEffect(() => {
     const hostsRef = ref(db, "config/officialHosts");
@@ -1035,7 +1053,6 @@ export default function BracketPage() {
   };
 
   // Current active step for BTC Guide Bar
-  const activeBtcStep = bracket.showKnockout ? 3 : qualifiedTeams.length === 8 ? 3 : 2;
 
   return (
     <div className="bracket-page">
@@ -1046,14 +1063,14 @@ export default function BracketPage() {
               <input
                 type="text"
                 className="bracket-title-input"
-                value={bracket.title}
+                value={String(bracket.title || "").replace(/16 Đội/g, "16 Teams")}
                 onChange={(e) =>
                   updateBracket((prev) => ({ ...prev, title: e.target.value }))
                 }
                 aria-label={t("bracket.pageTitle")}
               />
             ) : (
-              <h1 className="bracket-title-readonly">{bracket.title}</h1>
+              <h1 className="bracket-title-readonly">{String(bracket.title || "").replace(/16 Đội/g, "16 Teams")}</h1>
             )}
             <span className="bracket-badge">{t("bracket.badge16")}</span>
             {loadingInitialTeams && (
@@ -1068,19 +1085,112 @@ export default function BracketPage() {
             </span>
           </div>
 
-          <nav className="bracket-nav">
-            <Link to="/" className="bracket-nav-link">
-              {t("bracket.navHome")}
-            </Link>
-            <Link to="/rooms" className="bracket-nav-link">
-              {t("bracket.navRooms")}
-            </Link>
-            <Link to="/stats" className="bracket-nav-link">
-              {t("bracket.navStats")}
-            </Link>
-            <DiscordLoginButton compact />
-            <ThemeToggleButton />
-          </nav>
+          <div className="bracket-header-actions">
+            {canEdit ? (
+              <button
+                type="button"
+                className={`bracket-btn ${editMode ? "gold" : ""}`}
+                onClick={() => setEditModePref((v) => !v)}
+              >
+                {editMode ? t("bracket.modeEdit") : t("bracket.modeView")}
+              </button>
+            ) : (
+              <span className="bracket-cloud-pill" title={t("bracket.btcOnlyViewNotice")}>
+                {t("bracket.btcOnlyViewNotice")}
+              </span>
+            )}
+
+            {editMode && (
+              <button
+                type="button"
+                className="bracket-btn primary"
+                onClick={() => setDrawerOpen(true)}
+              >
+                {t("bracket.manageTeams")}
+              </button>
+            )}
+
+            <button type="button" className="bracket-btn" onClick={handleShare}>
+              {copiedShare ? t("bracket.copiedLink") : t("bracket.shareBracket")}
+            </button>
+
+            <div className="bracket-more-wrap" ref={moreMenuRef}>
+              <button
+                type="button"
+                className={`bracket-btn ${moreMenuOpen ? "gold" : ""}`}
+                aria-expanded={moreMenuOpen}
+                aria-haspopup="menu"
+                onClick={() => setMoreMenuOpen((v) => !v)}
+                title="More actions"
+              >
+                ⋯
+              </button>
+              {moreMenuOpen && (
+                <div className="bracket-more-menu" role="menu">
+                  {(!isSwissMode || bracket.showKnockout) && (
+                    <button
+                      type="button"
+                      className="bracket-more-item"
+                      role="menuitem"
+                      onClick={() => {
+                        setMoreMenuOpen(false);
+                        exportBracketAsPng(bracket, roundLabelResolver, theme);
+                      }}
+                    >
+                      {t("bracket.exportPng")}
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    className="bracket-more-item"
+                    role="menuitem"
+                    onClick={() => {
+                      setMoreMenuOpen(false);
+                      handleExportJson();
+                    }}
+                  >
+                    {t("bracket.exportJson")}
+                  </button>
+                  {editMode && (
+                    <>
+                      <button
+                        type="button"
+                        className="bracket-more-item"
+                        role="menuitem"
+                        onClick={() => {
+                          setMoreMenuOpen(false);
+                          fileInputRef.current?.click();
+                        }}
+                      >
+                        {t("bracket.importJson")}
+                      </button>
+                      <div className="bracket-more-sep" />
+                      <button
+                        type="button"
+                        className="bracket-more-item danger"
+                        role="menuitem"
+                        onClick={() => {
+                          setMoreMenuOpen(false);
+                          handleResetScores();
+                        }}
+                      >
+                        {t("bracket.resetScores")}
+                      </button>
+                    </>
+                  )}
+                </div>
+              )}
+              {editMode && (
+                <input
+                  ref={fileInputRef}
+                  type="file"
+                  accept="application/json"
+                  style={{ display: "none" }}
+                  onChange={handleImportJson}
+                />
+              )}
+            </div>
+          </div>
         </div>
 
         <div className="bracket-toolbar">
@@ -1205,195 +1315,95 @@ export default function BracketPage() {
             )}
           </div>
 
-          <div className="bracket-toolbar-group">
-            {canEdit ? (
-              <button
-                type="button"
-                className={`bracket-btn ${editMode ? "gold" : ""}`}
-                onClick={() => setEditModePref((v) => !v)}
-              >
-                {editMode ? t("bracket.modeEdit") : t("bracket.modeView")}
-              </button>
-            ) : (
-              <span className="bracket-cloud-pill" title={t("bracket.btcOnlyViewNotice")}>
-                {t("bracket.btcOnlyViewNotice")}
-              </span>
-            )}
+          <div className="bracket-toolbar-right">
+            <div className="bracket-podium-list">
+              {isSwissMode && !bracket.showKnockout ? (
+                <div className="bracket-podium-item">
+                  <span className="bracket-podium-rank first">
+                    {t("bracket.swissQualifiedCount", { count: qualifiedTeams.length })}
+                  </span>
+                  <span className="bracket-podium-name">
+                    {`${t("bracket.swissStatusActive")}: ${activeTeamsCount} · ${t(
+                      "bracket.swissStatusEliminated"
+                    )}: ${swissStandings.filter((s) => s.status === "eliminated").length}`}
+                  </span>
+                </div>
+              ) : (
+                <>
+                  <div className="bracket-podium-item">
+                    <span className="bracket-podium-rank first">{t("bracket.championLabel")}</span>
+                    <span className="bracket-podium-name">
+                      {placements.champion ? placements.champion.name : "—"}
+                    </span>
+                  </div>
+                  <div className="bracket-podium-item">
+                    <span className="bracket-podium-rank second">{t("bracket.runnerUpLabel")}</span>
+                    <span className="bracket-podium-name">
+                      {placements.runnerUp ? placements.runnerUp.name : "—"}
+                    </span>
+                  </div>
+                  {(bracket.format === "double" || bracket.includeThirdPlace) && (
+                    <div className="bracket-podium-item">
+                      <span className="bracket-podium-rank third">{t("bracket.thirdPlaceLabel")}</span>
+                      <span className="bracket-podium-name">
+                        {placements.third ? placements.third.name : "—"}
+                      </span>
+                    </div>
+                  )}
+                </>
+              )}
+            </div>
 
-            {editMode && (
-              <>
+            {(!isSwissMode || swissSubView === "board") && (
+              <div className="bracket-zoom-bar">
                 <button
                   type="button"
-                  className="bracket-btn primary"
-                  onClick={() => setDrawerOpen(true)}
+                  className="bracket-zoom-btn"
+                  onClick={() =>
+                    setZoom((z) => Number(Math.max(0.35, z - 0.1).toFixed(2)))
+                  }
+                  title={t("bracket.zoomOut")}
                 >
-                  {t("bracket.manageTeams")}
+                  −
+                </button>
+                <span className="bracket-zoom-pct">{Math.round(zoom * 100)}%</span>
+                <button
+                  type="button"
+                  className="bracket-zoom-btn"
+                  onClick={() =>
+                    setZoom((z) => Number(Math.min(1.5, z + 0.1).toFixed(2)))
+                  }
+                  title={t("bracket.zoomIn")}
+                >
+                  +
                 </button>
                 <button
                   type="button"
-                  className="bracket-btn danger"
-                  onClick={handleResetScores}
+                  className="bracket-zoom-btn"
+                  onClick={() => {
+                    setZoom(1);
+                    setPan({ x: 16, y: 12 });
+                  }}
                 >
-                  {t("bracket.resetScores")}
+                  {t("bracket.zoomReset")}
                 </button>
-              </>
-            )}
-
-            {(!isSwissMode || bracket.showKnockout) && (
-              <button
-                type="button"
-                className="bracket-btn"
-                onClick={() => exportBracketAsPng(bracket, roundLabelResolver, theme)}
-              >
-                {t("bracket.exportPng")}
-              </button>
-            )}
-
-            <button type="button" className="bracket-btn" onClick={handleShare}>
-              {copiedShare ? t("bracket.copiedLink") : t("bracket.shareBracket")}
-            </button>
-
-            <button type="button" className="bracket-btn" onClick={handleExportJson}>
-              {t("bracket.exportJson")}
-            </button>
-
-            {editMode && (
-              <>
-                <button
-                  type="button"
-                  className="bracket-btn"
-                  onClick={() => fileInputRef.current?.click()}
-                >
-                  {t("bracket.importJson")}
+                <button type="button" className="bracket-zoom-btn" onClick={fitToScreen}>
+                  {t("bracket.zoomFit")}
                 </button>
-                <input
-                  ref={fileInputRef}
-                  type="file"
-                  accept="application/json"
-                  style={{ display: "none" }}
-                  onChange={handleImportJson}
-                />
-              </>
+                {(!isSwissMode || bracket.showKnockout) && (
+                  <button
+                    type="button"
+                    className="bracket-zoom-btn"
+                    onClick={() => setShowMinimap((v) => !v)}
+                  >
+                    {showMinimap ? t("bracket.minimapHide") : t("bracket.minimapShow")}
+                  </button>
+                )}
+              </div>
             )}
           </div>
         </div>
       </header>
-
-      {/* Guided 3-step bar for any BTC */}
-      {isSwissMode && (
-        <div className="btc-guide-bar">
-          <div className="btc-steps">
-            <span className="btc-step">
-              <span className="btc-step-num">1</span>
-              {t("bracket.btcStep1")}
-            </span>
-            <span className="btc-step-sep">›</span>
-            <span className={`btc-step ${activeBtcStep === 2 ? "active" : ""}`}>
-              <span className="btc-step-num">2</span>
-              {t("bracket.btcStep2")}
-            </span>
-            <span className="btc-step-sep">›</span>
-            <span className={`btc-step ${activeBtcStep === 3 ? "active" : ""}`}>
-              <span className="btc-step-num">3</span>
-              {t("bracket.btcStep3")}
-            </span>
-          </div>
-          <span className="bracket-hint">{t("bracket.lvupDragHint")}</span>
-        </div>
-      )}
-
-      {/* Podium / Qualified Summary */}
-      <div className="bracket-podium">
-        <div className="bracket-podium-list">
-          {isSwissMode && !bracket.showKnockout ? (
-            <div className="bracket-podium-item">
-              <span className="bracket-podium-rank first">
-                {t("bracket.swissQualifiedCount", { count: qualifiedTeams.length })}
-              </span>
-              <span className="bracket-podium-name">
-                {`${t("bracket.swissStatusActive")}: ${activeTeamsCount} · ${t(
-                  "bracket.swissStatusEliminated"
-                )}: ${swissStandings.filter((s) => s.status === "eliminated").length}`}
-              </span>
-            </div>
-          ) : (
-            <>
-              <div className="bracket-podium-item">
-                <span className="bracket-podium-rank first">{t("bracket.championLabel")}</span>
-                <span className="bracket-podium-name">
-                  {placements.champion ? placements.champion.name : "—"}
-                </span>
-              </div>
-              <div className="bracket-podium-item">
-                <span className="bracket-podium-rank second">{t("bracket.runnerUpLabel")}</span>
-                <span className="bracket-podium-name">
-                  {placements.runnerUp ? placements.runnerUp.name : "—"}
-                </span>
-              </div>
-              {(bracket.format === "double" || bracket.includeThirdPlace) && (
-                <div className="bracket-podium-item">
-                  <span className="bracket-podium-rank third">{t("bracket.thirdPlaceLabel")}</span>
-                  <span className="bracket-podium-name">
-                    {placements.third ? placements.third.name : "—"}
-                  </span>
-                </div>
-              )}
-            </>
-          )}
-        </div>
-        <div className="bracket-podium-right">
-          <span className="bracket-hint">
-            {isSwissMode ? t("bracket.highlightHint") : t("bracket.playoffDragHint")}
-          </span>
-          {(!isSwissMode || swissSubView === "board") && (
-            <div className="bracket-zoom-bar">
-              <button
-                type="button"
-                className="bracket-zoom-btn"
-                onClick={() =>
-                  setZoom((z) => Number(Math.max(0.35, z - 0.1).toFixed(2)))
-                }
-                title={t("bracket.zoomOut")}
-              >
-                −
-              </button>
-              <span className="bracket-zoom-pct">{Math.round(zoom * 100)}%</span>
-              <button
-                type="button"
-                className="bracket-zoom-btn"
-                onClick={() =>
-                  setZoom((z) => Number(Math.min(1.5, z + 0.1).toFixed(2)))
-                }
-                title={t("bracket.zoomIn")}
-              >
-                +
-              </button>
-              <button
-                type="button"
-                className="bracket-zoom-btn"
-                onClick={() => {
-                  setZoom(1);
-                  setPan({ x: 16, y: 12 });
-                }}
-              >
-                {t("bracket.zoomReset")}
-              </button>
-              <button type="button" className="bracket-zoom-btn" onClick={fitToScreen}>
-                {t("bracket.zoomFit")}
-              </button>
-              {(!isSwissMode || bracket.showKnockout) && (
-                <button
-                  type="button"
-                  className="bracket-zoom-btn"
-                  onClick={() => setShowMinimap((v) => !v)}
-                >
-                  {showMinimap ? t("bracket.minimapHide") : t("bracket.minimapShow")}
-                </button>
-              )}
-            </div>
-          )}
-        </div>
-      </div>
 
       {/* SWISS STANDINGS TABLE SUB-VIEW */}
       {isSwissMode && swissSubView === "standings" ? (

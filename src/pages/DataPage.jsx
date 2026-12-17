@@ -2,7 +2,6 @@ import "../styles/data.css";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import HsrFilterIcons from "../components/HsrFilterIcons";
-import ThemeToggleButton from "../components/ThemeToggleButton";
 import { useLanguage } from "../context/LanguageContext";
 import {
   getElementIcon,
@@ -177,7 +176,6 @@ export default function DataPage() {
           >
             {isRefreshing ? t("common.refreshingPoints") : t("common.refreshPoints")}
           </button>
-          <ThemeToggleButton compact />
           <Link to="/calculator" className="data-nav-btn">
             {t("common.calculator")}
           </Link>

@@ -3,6 +3,7 @@ import { BrowserRouter, Link, Route, Routes } from "react-router-dom";
 import { DiscordAuthProvider } from "./context/DiscordAuthContext";
 import { LanguageProvider, useLanguage } from "./context/LanguageContext";
 import { ThemeProvider } from "./context/ThemeContext";
+import TopNavBar from "./components/TopNavBar";
 import HomePage from "./pages/HomePage";
 
 const DraftPage = lazy(() => import("./pages/DraftPage"));
@@ -76,6 +77,7 @@ export default function App() {
       <ThemeProvider>
         <DiscordAuthProvider>
           <BrowserRouter>
+            <TopNavBar />
             <Suspense fallback={<RouteFallback />}>
               <Routes>
                 <Route path="/" element={<HomePage />} />

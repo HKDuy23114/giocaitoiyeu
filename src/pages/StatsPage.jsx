@@ -2,7 +2,6 @@ import { useEffect, useMemo, useState } from "react";
 import { onValue, ref } from "firebase/database";
 import { Link } from "react-router-dom";
 import { db } from "../firebase";
-import ThemeToggleButton from "../components/ThemeToggleButton";
 import { useLanguage } from "../context/LanguageContext";
 import STATIC_CHARACTERS from "../data/charactersCatalog.json";
 import { resolveAssetUrl } from "../utils/assets";
@@ -34,7 +33,7 @@ function computeStatsFromDraft(draft, pickIndices) {
   return { totalCost, basePoint };
 }
 
-function normalizeMatchRecord(roomID, raw, defaultTeam1 = "Đội 1", defaultTeam2 = "Đội 2") {
+function normalizeMatchRecord(roomID, raw, defaultTeam1 = "Team 1", defaultTeam2 = "Team 2") {
   const draft = Array.isArray(raw.draft) ? raw.draft : [];
   const mr = raw.matchResult || {};
   const t1Res = {
@@ -556,16 +555,6 @@ export default function StatsPage() {
         </div>
 
         <nav className="stats-nav-links" aria-label={t("home.toolsNavAria")}>
-          <ThemeToggleButton compact />
-          <Link to="/" className="stats-nav-btn">
-            {t("common.home")}
-          </Link>
-          <Link to="/history" className="stats-nav-btn">
-            {t("common.history")}
-          </Link>
-          <Link to="/rooms" className="stats-nav-btn">
-            {t("common.rooms")}
-          </Link>
           <Link to="/data" className="stats-nav-btn">
             {t("common.balanceSheet")}
           </Link>

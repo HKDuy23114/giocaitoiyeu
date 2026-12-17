@@ -5,7 +5,6 @@ import { db } from "../firebase";
 import { useDiscordAuth } from "../context/useDiscordAuth";
 import { isDiscordRoomCreator } from "../utils/discordAuth";
 
-import ThemeToggleButton from "../components/ThemeToggleButton";
 import { useLanguage } from "../context/LanguageContext";
 import { resolveAssetUrl } from "../utils/assets";
 import { resolveMatchDraftIndices } from "../utils/draftFormat";
@@ -42,7 +41,7 @@ function computeStatsFromDraft(draft, pickIndices) {
   return { totalCost, basePoint };
 }
 
-function normalizeMatchRecord(roomID, raw, defaultTeam1 = "Đội 1", defaultTeam2 = "Đội 2") {
+function normalizeMatchRecord(roomID, raw, defaultTeam1 = "Team 1", defaultTeam2 = "Team 2") {
   const draft = Array.isArray(raw.draft) ? raw.draft : [];
   const mr = raw.matchResult || {};
   const t1Res = {
@@ -258,32 +257,34 @@ export default function HistoryPage() {
     if (hasArrangedNodes) {
       const assignedSet = new Set([...node1, ...node2]);
       const unassigned = pickIndices.filter((idx) => !assignedSet.has(idx));
+      const nodeSections = [
+        { key: "n1", label: t("history.node1Label"), indices: node1, boss: match.bossPick?.[0] },
+        { key: "n2", label: t("history.node2Label"), indices: node2, boss: match.bossPick?.[1] },
+        { key: "u", label: t("history.unassignedLabel"), indices: unassigned, boss: null },
+      ].filter((section) => section.indices.length > 0);
+
       return (
         <>
-          {node1.length > 0 && (
-            <div className="history-picks-group">
-              <span className="history-node-label">{t("history.node1Label")}</span>
+          {nodeSections.map((section) => (
+            <div key={section.key} className="history-picks-group">
+              <div className="history-node-header">
+                <span className="history-node-label">{section.label}</span>
+                {section.boss?.name && (
+                  <span className="history-node-boss" title={section.boss.name}>
+                    {section.boss.image && (
+                      <img src={resolveAssetUrl(section.boss.image)} alt={section.boss.name} />
+                    )}
+                    <span>{section.boss.name}</span>
+                  </span>
+                )}
+              </div>
               <div className="history-picks-grid">
-                {node1.map((idx) => renderPickTile(match.draft[idx], `${teamKey}-n1-${idx}`))}
+                {section.indices.map((idx) =>
+                  renderPickTile(match.draft[idx], `${teamKey}-${section.key}-${idx}`)
+                )}
               </div>
             </div>
-          )}
-          {node2.length > 0 && (
-            <div className="history-picks-group">
-              <span className="history-node-label">{t("history.node2Label")}</span>
-              <div className="history-picks-grid">
-                {node2.map((idx) => renderPickTile(match.draft[idx], `${teamKey}-n2-${idx}`))}
-              </div>
-            </div>
-          )}
-          {unassigned.length > 0 && (
-            <div className="history-picks-group">
-              <span className="history-node-label">{t("history.unassignedLabel")}</span>
-              <div className="history-picks-grid">
-                {unassigned.map((idx) => renderPickTile(match.draft[idx], `${teamKey}-u-${idx}`))}
-              </div>
-            </div>
-          )}
+          ))}
         </>
       );
     }
@@ -304,19 +305,8 @@ export default function HistoryPage() {
         </div>
 
         <nav className="history-nav-links" aria-label={t("home.toolsNavAria")}>
-          {/* language toggle hidden */}
-          <ThemeToggleButton compact />
-          <Link to="/" className="history-nav-btn">
-            {t("common.home")}
-          </Link>
-          <Link to="/rooms" className="history-nav-btn">
-            {t("common.rooms")}
-          </Link>
           <Link to="/stats" className="history-nav-btn">
             {t("common.stats")}
-          </Link>
-          <Link to="/calculator" className="history-nav-btn">
-            {t("common.calculator")}
           </Link>
           <Link to="/data" className="history-nav-btn">
             {t("common.balanceSheet")}
@@ -362,9 +352,6 @@ export default function HistoryPage() {
             const t1Wins = m.winner === m.team1Name;
             const t2Wins = m.winner === m.team2Name;
             const isDraw = m.winner === "DRAW";
-            const banSlots = [0, 1, 2, 3, 12, 13]
-              .map((idx) => m.draft[idx])
-              .filter(Boolean);
 
             return (
               <article key={m.roomID} className="history-match-panel">
@@ -453,28 +440,6 @@ export default function HistoryPage() {
 
                 {isExpanded && (
                   <div className="history-detail-body">
-                    {(banSlots.length > 0 || m.bans.length > 0) && (
-                      <div className="history-bans-bar">
-                        <span className="history-bans-label">{t("history.bannedCharsLabel")}</span>
-                        {m.bans.map((c, idx) => (
-                          <span key={`gb-${idx}`} className="history-ban-pill">
-                            {c.imageFull && (
-                              <img src={resolveAssetUrl(c.imageFull)} alt={c.characterName} />
-                            )}
-                            {c.characterName} {t("history.globalBanTag")}
-                          </span>
-                        ))}
-                        {banSlots.map((c, idx) => (
-                          <span key={`sb-${idx}`} className="history-ban-pill">
-                            {c.imageFull && (
-                              <img src={resolveAssetUrl(c.imageFull)} alt={c.characterName} />
-                            )}
-                            {c.characterName}
-                          </span>
-                        ))}
-                      </div>
-                    )}
-
                     <div className="history-teams-detail-grid">
                       <div className="history-team-detail-col">
                         <h3 className="history-detail-col-title">

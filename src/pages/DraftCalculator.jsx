@@ -2,7 +2,6 @@ import "../styles/calculator.css";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import HsrFilterIcons from "../components/HsrFilterIcons";
-import ThemeToggleButton from "../components/ThemeToggleButton";
 import { useLanguage } from "../context/LanguageContext";
 import {
   filterAndSortLightCones,
@@ -543,7 +542,6 @@ export default function DraftCalculator() {
           >
             {isRefreshing ? t("common.refreshingPoints") : t("common.refreshPoints")}
           </button>
-          <ThemeToggleButton compact />
           <Link to="/data" className="calc-nav-btn">
             {t("common.balanceSheetFull")}
           </Link>

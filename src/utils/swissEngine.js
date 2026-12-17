@@ -314,7 +314,7 @@ export function createInitialSwissBracketState(options = {}) {
 
   return {
     id: options.id || "",
-    title: options.title || "Gió Cái Tôi Yêu — Swiss 16 Đội → Playoffs BO3",
+    title: options.title || "Gió Cái Tôi Yêu — Swiss 16 Teams → Playoffs BO3",
     format: "swiss", // "swiss" | "single"
     seedingMode: options.seedingMode || "standard",
     swissBoMode: "bo1",

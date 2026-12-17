@@ -48,6 +48,15 @@
   color: var(--text-primary);
 }
 
+.discord-pill-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: #818cf8;
+  flex-shrink: 0;
+  margin-left: 4px;
+}
+
 .discord-user-avatar {
   width: 24px;
   height: 24px;

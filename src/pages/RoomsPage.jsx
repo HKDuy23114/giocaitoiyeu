@@ -2,8 +2,6 @@ import { useEffect, useMemo, useState } from "react";
 import { onValue, ref, remove, update } from "firebase/database";
 import { Link, useNavigate } from "react-router-dom";
 import { db } from "../firebase";
-import DiscordLoginButton from "../components/DiscordLoginButton";
-import ThemeToggleButton from "../components/ThemeToggleButton";
 import { useDiscordAuth } from "../context/useDiscordAuth";
 import { useLanguage } from "../context/LanguageContext";
 import {
@@ -412,17 +410,6 @@ export default function RoomsPage() {
         </div>
 
         <nav className="rooms-nav-links" aria-label={t("home.toolsNavAria")}>
-          <ThemeToggleButton compact />
-          <DiscordLoginButton compact />
-          <Link to="/" className="rooms-nav-btn primary">
-            {t("rooms.createNewRoom")}
-          </Link>
-          <Link to="/history" className="rooms-nav-btn">
-            {t("common.history")}
-          </Link>
-          <Link to="/calculator" className="rooms-nav-btn">
-            {t("common.calculator")}
-          </Link>
           <Link to="/data" className="rooms-nav-btn">
             {t("common.balanceSheet")}
           </Link>

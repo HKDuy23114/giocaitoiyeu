@@ -35,6 +35,9 @@ export default function DiscordLoginButton({ compact = false, showId = false }) 
     return (
       <div className="discord-auth-wrap">
         <div className="discord-user-pill" title={`Discord ID: ${user.id}`}>
+          <span className="discord-pill-icon" aria-hidden="true">
+            <DiscordLogo />
+          </span>
           <img
             src={user.avatarUrl}
             alt={user.displayName}

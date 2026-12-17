@@ -181,8 +181,8 @@ export default function LineupStage({
   };
 
   const isSingleTeamRole = role === "team1" || role === "team2";
-  const isOwnTeamCommitted = isSingleTeamRole && Boolean(lineupCommitted?.[role]);
-  const showDualGrid = !isSingleTeamRole || isOwnTeamCommitted;
+  const bothCommitted = Boolean(lineupCommitted?.team1 && lineupCommitted?.team2);
+  const showDualGrid = !isSingleTeamRole || bothCommitted;
   const teamsToRender = showDualGrid ? ["team1", "team2"] : [role];
   const videoPrefKey = `hsr_lineup_video_${isSingleTeamRole ? "player" : "viewer"}`;
   const [videosEnabled, setVideosEnabled] = useState(() => {
@@ -786,7 +786,7 @@ export default function LineupStage({
             role === "host" ? hostEditMode && canEditTeam(teamKey) : canEditTeam(teamKey);
           const placedTotal = teamLineup.node1.length + teamLineup.node2.length;
           const isCommitted = Boolean(lineupCommitted?.[teamKey]);
-          const isHiddenFromViewer = !isCommitted && role !== teamKey;
+          const isHiddenFromViewer = !bothCommitted && role !== teamKey;
 
           return (
             <article

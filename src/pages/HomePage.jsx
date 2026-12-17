@@ -3,7 +3,6 @@ import { onValue, ref, set } from "firebase/database";
 import { db } from "../firebase";
 import { Link } from "react-router-dom";
 import DiscordLoginButton from "../components/DiscordLoginButton";
-import ThemeToggleButton from "../components/ThemeToggleButton";
 import { useLanguage } from "../context/LanguageContext";
 import { useDiscordAuth } from "../context/useDiscordAuth";
 import { isOfficialHostDiscord } from "../utils/discordAuth";
@@ -425,12 +424,7 @@ export default function HomePage() {
               <h1 className="home-title">{t("common.brandName")}</h1>
             </div>
             <span className="home-edition-badge">{t("home.editionBadge")}</span>
-            <div className="home-discord-slot" style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>
-              <ThemeToggleButton compact />
-              <DiscordLoginButton showId />
 
-
-            </div>
           </div>
           <p className="home-subtitle">
             {t("home.subtitlePrefix")}

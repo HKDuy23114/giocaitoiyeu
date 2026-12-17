@@ -310,41 +310,6 @@
   gap: 16px;
 }
 
-.history-bans-bar {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  flex-wrap: wrap;
-  padding-bottom: 12px;
-  border-bottom: 1px solid rgba(148, 163, 184, 0.14);
-}
-
-.history-bans-label {
-  font-size: 13px;
-  font-weight: 700;
-  color: #fca5a5;
-}
-
-.history-ban-pill {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 4px 10px;
-  border-radius: 2px;
-  background: rgba(185, 28, 28, 0.18);
-  border: 1px solid rgba(248, 113, 113, 0.35);
-  color: var(--status-danger-text);
-  font-size: 12px;
-  font-weight: 600;
-}
-
-.history-ban-pill img {
-  width: 20px;
-  height: 20px;
-  border-radius: 2px;
-  object-fit: cover;
-}
-
 .history-teams-detail-grid {
   display: grid;
   grid-template-columns: 1fr 1fr;
@@ -399,10 +364,40 @@
   gap: 6px;
 }
 
+.history-node-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
 .history-node-label {
   font-size: 12px;
   font-weight: 700;
   color: var(--text-secondary);
+}
+
+.history-node-boss {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 8px 2px 4px;
+  border-radius: 2px;
+  background: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  color: var(--text-secondary);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.history-node-boss img {
+  width: 20px;
+  height: 20px;
+  border-radius: 2px;
+  object-fit: cover;
+  background: var(--bg-canvas);
+  flex-shrink: 0;
 }
 
 .history-picks-grid {
