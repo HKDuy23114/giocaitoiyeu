@@ -206,6 +206,8 @@ export default function HomePage() {
   const [usePassword, setUsePassword] = useState(false);
   const [isPrivate, setIsPrivate] = useState(true);
   const [createError, setCreateError] = useState("");
+  const [createWarning, setCreateWarning] = useState("");
+  const [firstLockTeam, setFirstLockTeam] = useState("");
   const [roomPassword, setRoomPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [copiedRole, setCopiedRole] = useState("");
@@ -248,8 +250,13 @@ export default function HomePage() {
 
   const createRoom = async () => {
     setCreateError("");
+    setCreateWarning("");
     if (!discordUser?.id) {
       setCreateError(t("home.discordRequiredError"));
+      return;
+    }
+    if (firstLockTeam !== "team1" && firstLockTeam !== "team2") {
+      setCreateWarning(t("home.firstLockRequiredWarning"));
       return;
     }
 
@@ -335,6 +342,7 @@ export default function HomePage() {
       team2Name: cleanT2,
       createdAt: Date.now(),
       isPrivate: Boolean(isPrivate),
+      lineupFirstLockTeam: firstLockTeam,
       creatorName:
         discordUser?.displayName || discordUser?.username || "Discord User",
       roleTokenHashes: {
@@ -385,6 +393,7 @@ export default function HomePage() {
       team2Name: cleanT2,
       hasPassword: Boolean(cleanPass),
       isPrivate: Boolean(isPrivate),
+      lineupFirstLockTeam: firstLockTeam,
       creatorName:
         discordUser?.displayName || discordUser?.username || "Discord User",
       host: hostLink,
@@ -555,6 +564,49 @@ export default function HomePage() {
                     </button>
                   </div>
 
+                  <div
+                    className={`home-first-lock-row ${createWarning ? "needs-selection" : ""}`}
+                    role="radiogroup"
+                    aria-label={t("home.firstLockLabel")}
+                    style={{ marginTop: "6px" }}
+                  >
+                    <span className="home-switch-label">{t("home.firstLockLabel")}</span>
+                    <div className="home-first-lock-options">
+                      {[
+                        {
+                          key: "team1",
+                          label: team1Name.trim() || t("common.team1Default"),
+                        },
+                        {
+                          key: "team2",
+                          label: team2Name.trim() || t("common.team2Default"),
+                        },
+                      ].map((opt) => {
+                        const selected = firstLockTeam === opt.key;
+                        return (
+                          <button
+                            key={opt.key}
+                            type="button"
+                            role="radio"
+                            aria-checked={selected}
+                            className={`home-first-lock-option is-${opt.key} ${
+                              selected ? "is-selected" : ""
+                            }`}
+                            onClick={() => {
+                              setFirstLockTeam(opt.key);
+                              setCreateWarning("");
+                            }}
+                          >
+                            <span className="home-first-lock-check" aria-hidden="true">
+                              {selected ? "✓" : ""}
+                            </span>
+                            <span>{opt.label}</span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+
                   {!discordUser?.id && (
                     <div
                       className="home-feedback error"
@@ -569,6 +621,12 @@ export default function HomePage() {
                     >
                       <span>{t("home.discordRequiredBanner")}</span>
                       <DiscordLoginButton compact />
+                    </div>
+                  )}
+
+                  {createWarning && (
+                    <div className="home-feedback warning" role="alert">
+                      {createWarning}
                     </div>
                   )}
 
@@ -647,6 +705,8 @@ export default function HomePage() {
                       setUsePassword(false);
                       setRoomPassword("");
                       setShowPassword(false);
+                      setFirstLockTeam("");
+                      setCreateWarning("");
                     }}
                   >
                     {t("home.createAnotherRoom")}

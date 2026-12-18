@@ -74,7 +74,7 @@ const DRAFT_ORDER = [
 
 const BAN_SLOTS_LIST = [0, 1, 2, 3, 8, 9];
 const BAN_SLOTS_SET = new Set(BAN_SLOTS_LIST);
-const CLOCK_START_INDEX = 4;
+const CLOCK_START_INDEX = 2;
 const LINEUP_TIMER_SECONDS = 120;
 
 const TEAM1_SLOTS = [
@@ -487,6 +487,7 @@ export default function DraftPage() {
   const [rawLineup, setRawLineup] = useState(DEFAULT_LINEUP);
   const [rawLineupPrivate, setRawLineupPrivate] = useState(DEFAULT_LINEUP_PRIVATE);
   const [lineupCommitted, setLineupCommitted] = useState(DEFAULT_LINEUP_COMMITTED);
+  const [lineupFirstLockTeam, setLineupFirstLockTeam] = useState(null);
   const [hostShowcaseMode, setHostShowcaseMode] = useState(false);
   const [teamPeekBanPick, setTeamPeekBanPick] = useState(false);
   const initialView = (searchParams.get("view") || "").trim().toLowerCase();
@@ -580,6 +581,19 @@ export default function DraftPage() {
       : "ban-pick"
     : effectiveSpectatorScreen;
 
+  const bothLineupsCommitted = Boolean(lineupCommitted?.team1 && lineupCommitted?.team2);
+
+  const isTeamLineupRevealed = useCallback(
+    (teamKey) => {
+      if (bothLineupsCommitted) return true;
+      if (lineupFirstLockTeam && teamKey === lineupFirstLockTeam) {
+        return Boolean(lineupCommitted?.[teamKey]);
+      }
+      return false;
+    },
+    [bothLineupsCommitted, lineupFirstLockTeam, lineupCommitted]
+  );
+
   const lineup = useMemo(() => {
     const publicT1 = sanitizeTeamLineup(rawLineup.team1, TEAM1_PICK_SET, draft.length);
     const publicT2 = sanitizeTeamLineup(rawLineup.team2, TEAM2_PICK_SET, draft.length);
@@ -594,9 +608,9 @@ export default function DraftPage() {
       draft.length
     );
 
-    const bothCommitted = Boolean(lineupCommitted?.team1 && lineupCommitted?.team2);
+
     const resolveTeamLineup = (teamKey, pub, priv) => {
-      if (bothCommitted) return pub;
+      if (isTeamLineupRevealed(teamKey)) return pub;
       if (role === teamKey) return priv;
       return { node1: [], node2: [] };
     };
@@ -605,10 +619,10 @@ export default function DraftPage() {
       team1: resolveTeamLineup("team1", publicT1, privT1),
       team2: resolveTeamLineup("team2", publicT2, privT2),
     };
-  }, [rawLineup, rawLineupPrivate, lineupCommitted, role, draft.length]);
+  }, [rawLineup, rawLineupPrivate, isTeamLineupRevealed, role, draft.length]);
 
   const lineupDraft = useMemo(() => {
-    const bothCommitted = Boolean(lineupCommitted?.team1 && lineupCommitted?.team2);
+
     return draft.map((char, idx) => {
       if (!char) return char;
       const ownerTeam = TEAM1_PICK_SET.has(idx)
@@ -617,7 +631,7 @@ export default function DraftPage() {
         ? "team2"
         : null;
       if (!ownerTeam) return char;
-      if (bothCommitted) return char;
+      if (isTeamLineupRevealed(ownerTeam)) return char;
       if (role === ownerTeam) {
         const gear = rawLineupPrivate[ownerTeam]?.slotGear?.[idx];
         if (!gear) return char;
@@ -634,7 +648,7 @@ export default function DraftPage() {
       }
       return char;
     });
-  }, [draft, rawLineupPrivate, lineupCommitted, role]);
+  }, [draft, rawLineupPrivate, isTeamLineupRevealed, role]);
 
   const canEditTeamLineup = useCallback(
     (teamKey) => {
@@ -875,6 +889,10 @@ export default function DraftPage() {
         } else {
           setLineupCommitted(DEFAULT_LINEUP_COMMITTED);
         }
+      }),
+      onValue(ref(db, `rooms/${roomID}/lineupFirstLockTeam`), (snap) => {
+        const val = snap.val();
+        setLineupFirstLockTeam(val === "team1" || val === "team2" ? val : null);
       }),
       onValue(ref(db, `rooms/${roomID}/stagedPick`), (snap) => {
         const val = snap.val();
@@ -1361,6 +1379,43 @@ export default function DraftPage() {
       const willBothBeCommitted = Boolean(lineupCommitted?.[otherKey]);
 
       if (!willBothBeCommitted) {
+        if (lineupFirstLockTeam && teamKey === lineupFirstLockTeam) {
+          const pickSet = teamKey === "team1" ? TEAM1_PICK_SET : TEAM2_PICK_SET;
+          const privTeam = rawLineupPrivate[teamKey] || { node1: [], node2: [], slotGear: {} };
+          const sanitizedTeam = sanitizeTeamLineup(privTeam, pickSet, draft.length);
+          const newDraft = [...draft];
+          const slotGear = privTeam?.slotGear || {};
+          Object.entries(slotGear).forEach(([idxStr, gear]) => {
+            const idx = Number(idxStr);
+            if (!pickSet.has(idx) || !newDraft[idx] || !gear) return;
+            const removed = gear.hasLightCone === false;
+            newDraft[idx] = {
+              ...newDraft[idx],
+              eidolon: gear.eidolon || newDraft[idx].eidolon || "E0",
+              lightCone: removed
+                ? null
+                : gear.lightCone !== undefined
+                ? gear.lightCone
+                : newDraft[idx].lightCone ?? null,
+              lightConeImage: removed
+                ? null
+                : gear.lightConeImage !== undefined
+                ? gear.lightConeImage
+                : newDraft[idx].lightConeImage ?? null,
+              superimposition: removed
+                ? null
+                : gear.superimposition !== undefined
+                ? gear.superimposition
+                : newDraft[idx].superimposition ?? null,
+            };
+          });
+          saveDraft(newDraft);
+          update(ref(db, `rooms/${roomID}`), {
+            [`lineup/${teamKey}`]: sanitizedTeam,
+            [`lineupCommitted/${teamKey}`]: true,
+          });
+          return;
+        }
         set(ref(db, `rooms/${roomID}/lineupCommitted/${teamKey}`), true);
         return;
       }
@@ -1420,33 +1475,35 @@ export default function DraftPage() {
         },
       });
     },
-    [roomID, isLocked, isAdmin, role, rawLineupPrivate, draft, saveDraft, lineupCommitted, lineupTimer]
+    [roomID, isLocked, isAdmin, role, rawLineupPrivate, draft, saveDraft, lineupCommitted, lineupTimer, lineupFirstLockTeam]
   );
 
   const uncommitTeamLineup = useCallback(
     (teamKey) => {
       if (!roomID || isLocked || !isAdmin) return;
-      const pickSet = teamKey === "team1" ? TEAM1_PICK_SET : TEAM2_PICK_SET;
-      const pub = sanitizeTeamLineup(rawLineup[teamKey], pickSet, draft.length);
-      const slotGear = {};
-      pickSet.forEach((idx) => {
-        const c = draft[idx];
-        if (!c) return;
-        slotGear[idx] = {
-          eidolon: c.eidolon || "E0",
-          hasLightCone: Boolean(c.lightCone),
-          lightCone: c.lightCone || null,
-          lightConeImage: c.lightConeImage || null,
-          superimposition: c.superimposition || null,
-        };
-      });
-      set(ref(db, `rooms/${roomID}/lineupPrivate/${teamKey}`), {
-        ...pub,
-        slotGear,
-      });
+      if (isTeamLineupRevealed(teamKey)) {
+        const pickSet = teamKey === "team1" ? TEAM1_PICK_SET : TEAM2_PICK_SET;
+        const pub = sanitizeTeamLineup(rawLineup[teamKey], pickSet, draft.length);
+        const slotGear = {};
+        pickSet.forEach((idx) => {
+          const c = draft[idx];
+          if (!c) return;
+          slotGear[idx] = {
+            eidolon: c.eidolon || "E0",
+            hasLightCone: Boolean(c.lightCone),
+            lightCone: c.lightCone || null,
+            lightConeImage: c.lightConeImage || null,
+            superimposition: c.superimposition || null,
+          };
+        });
+        set(ref(db, `rooms/${roomID}/lineupPrivate/${teamKey}`), {
+          ...pub,
+          slotGear,
+        });
+      }
       set(ref(db, `rooms/${roomID}/lineupCommitted/${teamKey}`), false);
     },
-    [roomID, isLocked, isAdmin, rawLineup, draft]
+    [roomID, isLocked, isAdmin, isTeamLineupRevealed, rawLineup, draft]
   );
 
   const toggleLineupTimer = useCallback(() => {
@@ -2367,6 +2424,7 @@ export default function DraftPage() {
             team2PickIndices={TEAM2_PICK_INDICES}
             lineup={lineup}
             lineupCommitted={lineupCommitted}
+            lineupFirstLockTeam={lineupFirstLockTeam}
             bossPick={bossPick}
             role={role}
             isLocked={isLocked}

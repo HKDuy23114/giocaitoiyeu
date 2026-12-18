@@ -138,6 +138,7 @@ export default function LineupStage({
   team2PickIndices,
   lineup,
   lineupCommitted = { team1: false, team2: false },
+  lineupFirstLockTeam = null,
   bossPick,
   role,
   isLocked,
@@ -182,7 +183,10 @@ export default function LineupStage({
 
   const isSingleTeamRole = role === "team1" || role === "team2";
   const bothCommitted = Boolean(lineupCommitted?.team1 && lineupCommitted?.team2);
-  const showDualGrid = !isSingleTeamRole || bothCommitted;
+  const firstLockRevealed = Boolean(
+    lineupFirstLockTeam && lineupCommitted?.[lineupFirstLockTeam]
+  );
+  const showDualGrid = !isSingleTeamRole || bothCommitted || firstLockRevealed;
   const teamsToRender = showDualGrid ? ["team1", "team2"] : [role];
   const videoPrefKey = `hsr_lineup_video_${isSingleTeamRole ? "player" : "viewer"}`;
   const [videosEnabled, setVideosEnabled] = useState(() => {
@@ -786,7 +790,10 @@ export default function LineupStage({
             role === "host" ? hostEditMode && canEditTeam(teamKey) : canEditTeam(teamKey);
           const placedTotal = teamLineup.node1.length + teamLineup.node2.length;
           const isCommitted = Boolean(lineupCommitted?.[teamKey]);
-          const isHiddenFromViewer = !bothCommitted && role !== teamKey;
+          const isFirstLockTeam = lineupFirstLockTeam === teamKey;
+          const isRevealed =
+            bothCommitted || (isFirstLockTeam && Boolean(lineupCommitted?.[teamKey]));
+          const isHiddenFromViewer = !isRevealed && role !== teamKey;
 
           return (
             <article
@@ -800,6 +807,11 @@ export default function LineupStage({
                   <span className="lineup-progress-pill">
                     {t("lineup.placedCount", { count: placedTotal })}
                   </span>
+                  {isFirstLockTeam && (
+                    <span className="lineup-commit-pill is-first-lock">
+                      {t("lineup.firstLockBadge")}
+                    </span>
+                  )}
                   <span
                     className={`lineup-commit-pill ${isCommitted ? "is-committed" : "is-pending"}`}
                   >
@@ -935,11 +947,15 @@ export default function LineupStage({
               {isHiddenFromViewer ? (
                 <div className="lineup-hidden-notice">
                   <strong>{t("lineup.hiddenTitle", { name: meta.name })}</strong>
-                  <p>
-                    {t("lineup.hiddenDescStart")}
-                    <strong>{t("lineup.commitLineup")}</strong>
-                    {t("lineup.hiddenDescEnd")}
-                  </p>
+                  {lineupFirstLockTeam && !isFirstLockTeam && isCommitted ? (
+                    <p>{t("lineup.secondLockHiddenDesc")}</p>
+                  ) : (
+                    <p>
+                      {t("lineup.hiddenDescStart")}
+                      <strong>{t("lineup.commitLineup")}</strong>
+                      {t("lineup.hiddenDescEnd")}
+                    </p>
+                  )}
                 </div>
               ) : (
                 <div
