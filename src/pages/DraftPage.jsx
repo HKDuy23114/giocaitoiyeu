@@ -1,6 +1,6 @@
-import { lazy, memo, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import "../styles/draft.css";
-import { get, onValue, ref, remove, set, update } from "firebase/database";
+import { onValue, ref, remove, set, update } from "firebase/database";
 import { db } from "../firebase";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import LineupStage from "../components/LineupStage";
@@ -33,15 +33,8 @@ import { loadBalanceSheet } from "../utils/balanceSheet";
 import {
   fetchTournamentTeams,
   getCachedTournamentTeams,
-  normalizeTeamName,
 } from "../utils/teamSheet";
-import {
-  CURRENT_DRAFT_FORMAT,
-  resolveMatchDraftIndices,
-} from "../utils/draftFormat";
-
-const loadHostGachaModal = () => import("../components/HostGachaModal");
-const HostGachaModal = lazy(loadHostGachaModal);
+import { CURRENT_DRAFT_FORMAT } from "../utils/draftFormat";
 
 const DRAFT_ORDER = [
   // Phase 1 Ban: mỗi bên 2 (xen kẽ)
@@ -524,7 +517,6 @@ export default function DraftPage() {
   const [selectedSlot, setSelectedSlot] = useState(null);
   const [selectedLC, setSelectedLC] = useState(null);
   const [confirmDialog, setConfirmDialog] = useState(null); // "reset" | "close" | null
-  const [gachaModalTab, setGachaModalTab] = useState(null); // "ban" | "boss" | "team" | null
   const [showWinRate, setShowWinRate] = useState(true);
   const [archivedMatches, setArchivedMatches] = useState({});
   const [activeFinalizedRooms, setActiveFinalizedRooms] = useState({});
@@ -1191,7 +1183,7 @@ export default function DraftPage() {
   // Global Escape shortcut for modals & staged character
   useEffect(() => {
     const onKeyDown = (e) => {
-      if (e.key !== "Escape" || gachaModalTab) return;
+      if (e.key !== "Escape") return;
       if (confirmDialog) {
         setConfirmDialog(null);
       } else if (showLCModal) {
@@ -1215,7 +1207,6 @@ export default function DraftPage() {
     showBossModal,
     showBanModeModal,
     stagedChar,
-    gachaModalTab,
   ]);
 
   const saveDraft = useCallback(
@@ -1618,126 +1609,6 @@ export default function DraftPage() {
     }
     set(ref(db, `rooms/${roomID}/bossPick`), newPick);
   };
-
-  const applyGachaBossPick = useCallback(
-    (remainingBosses) => {
-      if (!isAdmin || !roomID || isLocked) return;
-      const nextBosses = Array.isArray(remainingBosses)
-        ? remainingBosses.slice(0, 2)
-        : [];
-      set(ref(db, `rooms/${roomID}/bossPick`), nextBosses);
-    },
-    [isAdmin, roomID, isLocked]
-  );
-
-  // Game 2 team-ban wheel: load the 8 picks of a finished Game 1 room (matchHistory)
-  const loadGame1Picks = useCallback(
-    async (game1RoomID) => {
-      const id = String(game1RoomID || "").trim().replace(/^#/, "");
-      if (!id) return { error: "empty" };
-      let val = null;
-      if (id.length <= 8) {
-        // Short code as shown in the rooms list (#abc123 = last 6 chars of the room ID)
-        const allSnap = await get(ref(db, "matchHistory"));
-        const all = allSnap.val() || {};
-        const key = Object.keys(all).find((k) => k.toLowerCase().endsWith(id.toLowerCase()));
-        val = key ? all[key] : null;
-      } else {
-        const snap = await get(ref(db, `matchHistory/${id}`));
-        val = snap.val();
-      }
-      if (!val) return { error: "notFound" };
-      const slotAt = (i) => (val.draft ? val.draft[i] : null);
-      const picksOf = (indices) =>
-        indices
-          .map(slotAt)
-          .filter((c) => c && c.characterName)
-          .map((c) => ({
-            characterName: c.characterName,
-            imageIcon: c.imageIcon || "",
-            imageFull: c.imageFull || "",
-            rarity: Number(c.rarity) === 5 ? 5 : 4,
-          }));
-      const { team1PickIndices, team2PickIndices } = resolveMatchDraftIndices(val, {
-        defaultLegacy: true,
-      });
-      const oldTeam1 = picksOf(team1PickIndices);
-      const oldTeam2 = picksOf(team2PickIndices);
-      const n1 = normalizeTeamName(val.team1Name);
-      const n2 = normalizeTeamName(val.team2Name);
-      const c1 = normalizeTeamName(team1);
-      const c2 = normalizeTeamName(team2);
-      if (n1 === c1 && n2 === c2) return { team1: oldTeam1, team2: oldTeam2 };
-      if (n1 === c2 && n2 === c1) return { team1: oldTeam2, team2: oldTeam1 };
-      return { error: "teamMismatch" };
-    },
-    [team1, team2]
-  );
-
-  const applyGachaTeamBans = useCallback(
-    ({ team1: t1List, team2: t2List }) => {
-      if (!isAdmin || !roomID || isLocked) return;
-      update(ref(db, `rooms/${roomID}`), {
-        banMode: "team",
-        bans: [],
-        teamBans: {
-          team1: (Array.isArray(t1List) ? t1List : []).slice(0, 2),
-          team2: (Array.isArray(t2List) ? t2List : []).slice(0, 2),
-        },
-      });
-    },
-    [isAdmin, roomID, isLocked]
-  );
-
-  const applyGachaGlobalBans = useCallback(
-    (charList) => {
-      if (!isAdmin || !roomID || isLocked) return;
-      const clean = (Array.isArray(charList) ? charList : []).slice(0, 2);
-      update(ref(db, `rooms/${roomID}`), {
-        banMode: "global",
-        bans: clean,
-        teamBans: { team1: [], team2: [] },
-      });
-    },
-    [isAdmin, roomID, isLocked]
-  );
-
-  const toggleSingleGachaGlobalBan = useCallback(
-    (character) => {
-      if (!isAdmin || !roomID || isLocked || !character?.characterName) return;
-      const current =
-        banMode === "global" && Array.isArray(bannedCharacters)
-          ? bannedCharacters
-          : [];
-      const exists = current.some(
-        (c) => c.characterName === character.characterName
-      );
-      let next;
-      if (exists) {
-        next = current.filter((c) => c.characterName !== character.characterName);
-      } else if (current.length >= 2) {
-        next = [current[1], character];
-      } else {
-        next = [...current, character];
-      }
-      update(ref(db, `rooms/${roomID}`), {
-        banMode: "global",
-        bans: next,
-        teamBans: { team1: [], team2: [] },
-      });
-    },
-    [isAdmin, roomID, isLocked, banMode, bannedCharacters]
-  );
-
-  const removeSingleGachaGlobalBan = useCallback(
-    (charName) => {
-      if (!isAdmin || !roomID || isLocked || !charName) return;
-      if (banMode !== "global" || !Array.isArray(bannedCharacters)) return;
-      const next = bannedCharacters.filter((c) => c.characterName !== charName);
-      set(ref(db, `rooms/${roomID}/bans`), next);
-    },
-    [isAdmin, roomID, isLocked, banMode, bannedCharacters]
-  );
 
   const toggleGlobalBan = (character) => {
     if (!isAdmin || !roomID) return;
@@ -3054,30 +2925,6 @@ export default function DraftPage() {
                 <div className="button-group">
                   <button
                     type="button"
-                    className="custom-btn btn-gacha-wheel"
-                    onMouseEnter={loadHostGachaModal}
-                    onFocus={loadHostGachaModal}
-                    onClick={() => setGachaModalTab("ban")}
-                  >
-                    <svg
-                      width="15"
-                      height="15"
-                      viewBox="0 0 24 24"
-                      fill="none"
-                      stroke="currentColor"
-                      strokeWidth="2.1"
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                      aria-hidden="true"
-                    >
-                      <circle cx="12" cy="12" r="9" />
-                      <circle cx="12" cy="12" r="2.5" />
-                      <path d="M12 3v6.5M12 14.5V21M3 12h6.5M14.5 12H21" />
-                    </svg>
-                    {t("draft.gachaBtn")}
-                  </button>
-                  <button
-                    type="button"
                     className="custom-btn btn-setup-boss"
                     onClick={() => setShowBossModal(true)}
                   >
@@ -3222,20 +3069,6 @@ export default function DraftPage() {
               </button>
             </div>
             <div className="lc-buttons">
-              {isAdmin && (
-                <button
-                  type="button"
-                  className="custom-btn btn-gacha-wheel"
-                  onMouseEnter={loadHostGachaModal}
-                  onFocus={loadHostGachaModal}
-                  onClick={() => {
-                    setShowBanModeModal(false);
-                    setGachaModalTab("ban");
-                  }}
-                >
-                  {t("draft.openGachaBanBtn")}
-                </button>
-              )}
               <button
                 type="button"
                 className="custom-btn btn-undo"
@@ -3394,20 +3227,6 @@ export default function DraftPage() {
             )}
 
             <div className="lc-buttons">
-              {isAdmin && banMode === "global" && (
-                <button
-                  type="button"
-                  className="custom-btn btn-gacha-wheel"
-                  onMouseEnter={loadHostGachaModal}
-                  onFocus={loadHostGachaModal}
-                  onClick={() => {
-                    setShowBanModal(false);
-                    setGachaModalTab("ban");
-                  }}
-                >
-                  {t("draft.openGachaBanBtn")}
-                </button>
-              )}
               <button
                 type="button"
                 className="custom-btn btn-lock-safe"
@@ -3559,29 +3378,6 @@ export default function DraftPage() {
         </div>
       )}
 
-      {/* ===== MODAL: HOST GACHA WHEEL (LOCAL TO HOST FOR LIVESTREAM) ===== */}
-      {isAdmin && gachaModalTab && (
-        <Suspense fallback={null}>
-          <HostGachaModal
-            initialTab={gachaModalTab}
-            characters={characters}
-            team1Name={team1}
-            team2Name={team2}
-            teamBans={teamBans}
-            onLoadGame1Picks={loadGame1Picks}
-            onApplyTeamBans={applyGachaTeamBans}
-            bosses={BOSSES}
-            bannedCharacters={bannedCharacters}
-            banMode={banMode}
-            isLocked={isLocked}
-            onApplyGlobalBans={applyGachaGlobalBans}
-            onToggleSingleGlobalBan={toggleSingleGachaGlobalBan}
-            onRemoveGlobalBan={removeSingleGachaGlobalBan}
-            onApplyRemainingBosses={applyGachaBossPick}
-            onClose={() => setGachaModalTab(null)}
-          />
-        </Suspense>
-      )}
     </div>
   );
 }

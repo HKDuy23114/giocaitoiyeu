@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useId, useMemo, useState } from "react";
+import { useEffect, useId, useMemo, useState } from "react";
 import { onValue, ref, set } from "firebase/database";
 import { db } from "../firebase";
 import { Link } from "react-router-dom";
@@ -20,9 +20,6 @@ import {
 } from "../utils/teamSheet";
 import { CURRENT_DRAFT_FORMAT } from "../utils/draftFormat";
 import "../styles/home.css";
-
-const loadSideSpinModal = () => import("../components/SideSpinModal");
-const SideSpinModal = lazy(loadSideSpinModal);
 
 function TeamNameField({
   id,
@@ -245,7 +242,6 @@ export default function HomePage() {
     return () => unsub();
   }, []);
 
-  const [pendingRoomDraft, setPendingRoomDraft] = useState(null);
   const [isCreatingRoom, setIsCreatingRoom] = useState(false);
 
   const createRoom = async () => {
@@ -275,10 +271,10 @@ export default function HomePage() {
         // Ignore storage errors
       }
     }
-    setPendingRoomDraft({
-      team1Name: team1Name.trim() || t("common.team1Default"),
-      team2Name: team2Name.trim() || t("common.team2Default"),
-    });
+    await finalizeCreateRoom(
+      team1Name.trim() || t("common.team1Default"),
+      team2Name.trim() || t("common.team2Default")
+    );
   };
 
   const finalizeCreateRoom = async (cleanT1, cleanT2) => {
@@ -286,10 +282,8 @@ export default function HomePage() {
     setIsCreatingRoom(true);
     try {
       await buildAndSaveRoom(cleanT1, cleanT2);
-      setPendingRoomDraft(null);
     } catch {
       setCreateError(t("home.discordRequiredError"));
-      setPendingRoomDraft(null);
     } finally {
       setIsCreatingRoom(false);
     }
@@ -641,9 +635,7 @@ export default function HomePage() {
                   <button
                     type="button"
                     className="home-primary-btn"
-                    disabled={!discordUser?.id}
-                    onMouseEnter={loadSideSpinModal}
-                    onFocus={loadSideSpinModal}
+                    disabled={!discordUser?.id || isCreatingRoom}
                     onClick={createRoom}
                   >
                     {t("home.createRoomBtn")}
@@ -825,24 +817,6 @@ export default function HomePage() {
           </nav>
         </main>
       </div>
-
-      {pendingRoomDraft && (
-        <Suspense fallback={null}>
-          <SideSpinModal
-            initialTeam1Name={pendingRoomDraft.team1Name}
-            initialTeam2Name={pendingRoomDraft.team2Name}
-            isSubmitting={isCreatingRoom}
-            onConfirmCreate={finalizeCreateRoom}
-            onSkipCreate={() =>
-              finalizeCreateRoom(
-                pendingRoomDraft.team1Name,
-                pendingRoomDraft.team2Name
-              )
-            }
-            onClose={() => setPendingRoomDraft(null)}
-          />
-        </Suspense>
-      )}
 
       <footer className="home-footer">
         <span>{t("home.footerLeft")}</span>
