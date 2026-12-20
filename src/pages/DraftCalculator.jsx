@@ -71,12 +71,42 @@ function getSavedEntryNode(entry) {
   return NODE_OPTIONS.includes(num) ? num : 1;
 }
 
-function getSavedEntryCost(entry) {
-  return Number(entry?.totalPoint ?? entry?.rosterCost ?? 0);
+function computeSavedEntryCosts(entry, charByName, lcByName) {
+  if (!charByName || charByName.size === 0) {
+    const fallbackTotal = Number(entry?.totalPoint ?? entry?.rosterCost ?? 0);
+    const fallbackRoster = Number(entry?.rosterCost ?? 0);
+    return { rosterCost: fallbackRoster, totalPoint: fallbackTotal };
+  }
+
+  let rosterCost = 0;
+  const slots = Array.isArray(entry?.s) ? entry.s : [];
+  slots.forEach((slot) => {
+    if (!slot || !slot.c) return;
+    const charObj = charByName.get(String(slot.c).trim().toLowerCase());
+    const validEidolon = /^E[0-6]$/.test(slot.e) ? slot.e : "E0";
+    const charPoint = charObj ? Number(charObj[validEidolon] ?? 0) : 0;
+
+    const lcObj = slot.l
+      ? lcByName.get(String(slot.l).trim().toLowerCase())
+      : null;
+    const validSuper = /^S[1-5]$/.test(slot.s) ? slot.s : "S1";
+    const lcPoint = lcObj ? Number(lcObj[validSuper] ?? 0) : 0;
+
+    rosterCost += charPoint + lcPoint;
+  });
+
+  const entryCycle = Math.max(0, Number(entry?.c) || 0);
+  const totalPoint = rosterCost + entryCycle * 5;
+  return {
+    rosterCost: Number(rosterCost.toFixed(1)),
+    totalPoint: Number(totalPoint.toFixed(2)),
+  };
 }
 
-function createSavedTeamEntry(payload, rosterCost, totalPoint) {
-  const now = Date.now();
+function createSavedTeamEntry(payload, rosterCost, totalPoint, savedAtOverride) {
+  const now = Number.isFinite(Number(savedAtOverride))
+    ? Number(savedAtOverride)
+    : Date.now();
   return {
     id: `${now}_${Math.random().toString(36).slice(2, 6)}`,
     savedAt: now,
@@ -84,6 +114,43 @@ function createSavedTeamEntry(payload, rosterCost, totalPoint) {
     rosterCost: Number(rosterCost.toFixed(1)),
     totalPoint: Number(totalPoint.toFixed(2)),
   };
+}
+
+function normalizeImportedSlots(rawSlots) {
+  if (!Array.isArray(rawSlots)) return null;
+  const slots = [0, 1, 2, 3].map((idx) => {
+    const slot = rawSlots[idx];
+    if (!slot || typeof slot !== "object" || !slot.c) return null;
+    const charName = String(slot.c).trim();
+    if (!charName) return null;
+    return {
+      c: charName,
+      e: /^E[0-6]$/.test(slot.e) ? slot.e : "E0",
+      l: slot.l ? String(slot.l).trim() : "",
+      s: /^S[1-5]$/.test(slot.s) ? slot.s : "S1",
+    };
+  });
+  return slots.some(Boolean) ? slots : null;
+}
+
+function getSavedEntryFingerprint(entry) {
+  const node = getSavedEntryNode(entry);
+  const cycle = Math.max(0, Number(entry?.c) || 0);
+  const name = String(entry?.n || "").trim().toLowerCase();
+  const slots = Array.isArray(entry?.s) ? entry.s : [];
+  const slotKey = [0, 1, 2, 3]
+    .map((idx) => {
+      const slot = slots[idx];
+      if (!slot || !slot.c) return "";
+      return [
+        String(slot.c).trim().toLowerCase(),
+        /^E[0-6]$/.test(slot.e) ? slot.e : "E0",
+        String(slot.l || "").trim().toLowerCase(),
+        /^S[1-5]$/.test(slot.s) ? slot.s : "S1",
+      ].join(":");
+    })
+    .join("|");
+  return `${node}#${cycle}#${name}#${slotKey}`;
 }
 
 export default function DraftCalculator() {
@@ -118,6 +185,7 @@ export default function DraftCalculator() {
   const toastTimerRef = useRef(null);
   const [linkToast, setLinkToast] = useState("");
   const linkToastTimerRef = useRef(null);
+  const importFileRef = useRef(null);
   const [pendingSharePayload, setPendingSharePayload] = useState(() => {
     const param = new URLSearchParams(window.location.search).get("team");
     return param ? decodeSharePayload(param) : null;
@@ -355,6 +423,118 @@ export default function DraftCalculator() {
     setConfirmDeleteId(null);
   };
 
+  const handleExportSavedTeams = () => {
+    if (savedTeams.length === 0) return;
+    const exportPayload = {
+      version: 1,
+      exportedAt: new Date().toISOString(),
+      teams: savedTeams.map((entry) => ({
+        n: entry.n || t("calculator.defaultLineupName"),
+        node: getSavedEntryNode(entry),
+        c: Math.max(0, Number(entry.c) || 0),
+        s: Array.isArray(entry.s) ? entry.s : [],
+        savedAt: getSavedEntryTimestamp(entry),
+      })),
+    };
+    const json = JSON.stringify(exportPayload, null, 2);
+    const blob = new Blob([json], { type: "application/json;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    const dateTag = new Date().toISOString().slice(0, 10);
+    a.href = url;
+    a.download = `hsr-saved-teams-${dateTag}.json`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+    showToast(t("calculator.toastExportedJson", { count: savedTeams.length }));
+  };
+
+  const handleImportFileChange = async (e) => {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file) return;
+
+    try {
+      const text = await file.text();
+      const parsed = JSON.parse(text);
+      const rawList = Array.isArray(parsed)
+        ? parsed
+        : Array.isArray(parsed?.teams)
+          ? parsed.teams
+          : parsed && Array.isArray(parsed?.s)
+            ? [parsed]
+            : null;
+
+      if (!rawList) {
+        showToast(t("calculator.toastImportInvalid"));
+        return;
+      }
+
+      const seenFingerprints = new Set(
+        savedTeams.map((entry) => getSavedEntryFingerprint(entry))
+      );
+      const importedEntries = [];
+      let skippedCount = 0;
+
+      rawList.forEach((raw) => {
+        if (!raw || typeof raw !== "object") return;
+        const normalizedSlots = normalizeImportedSlots(raw.s);
+        if (!normalizedSlots) return;
+
+        const payload = {
+          n:
+            typeof raw.n === "string" && raw.n.trim()
+              ? raw.n.trim()
+              : t("calculator.defaultLineupName"),
+          node: getSavedEntryNode(raw),
+          c: Math.max(0, Number(raw.c) || 0),
+          s: normalizedSlots,
+        };
+
+        const fp = getSavedEntryFingerprint(payload);
+        if (seenFingerprints.has(fp)) {
+          skippedCount += 1;
+          return;
+        }
+        seenFingerprints.add(fp);
+
+        const liveCosts = computeSavedEntryCosts(payload, charByName, lcByName);
+        importedEntries.push(
+          createSavedTeamEntry(
+            payload,
+            liveCosts.rosterCost,
+            liveCosts.totalPoint,
+            raw.savedAt
+          )
+        );
+      });
+
+      if (importedEntries.length === 0) {
+        showToast(
+          skippedCount > 0
+            ? t("calculator.toastImportAllDuplicate")
+            : t("calculator.toastImportInvalid")
+        );
+        return;
+      }
+
+      const next = [...importedEntries, ...savedTeams];
+      setSavedTeams(next);
+      writeSavedTeams(next);
+      showToast(
+        skippedCount > 0
+          ? t("calculator.toastImportedJsonWithSkipped", {
+              added: importedEntries.length,
+              skipped: skippedCount,
+            })
+          : t("calculator.toastImportedJson", { added: importedEntries.length })
+      );
+    } catch {
+      showToast(t("calculator.toastImportInvalid"));
+    }
+  };
+
   const handleCopyShareLink = async (entry = null) => {
     const payload = entry
       ? {
@@ -448,16 +628,19 @@ export default function DraftCalculator() {
     const grouped = { 1: [], 2: [], 3: [] };
     savedTeams.forEach((entry, index) => {
       const nodeNum = getSavedEntryNode(entry);
-      grouped[nodeNum].push({ entry, index });
+      const liveCosts = computeSavedEntryCosts(entry, charByName, lcByName);
+      grouped[nodeNum].push({ entry, index, liveCosts });
     });
 
     NODE_OPTIONS.forEach((nodeNum) => {
       grouped[nodeNum].sort((a, b) => {
-        if (savedSortBy === "cost-desc") {
-          const diff = getSavedEntryCost(b.entry) - getSavedEntryCost(a.entry);
+        if (savedSortBy === "cost-desc" || savedSortBy === "cost-asc") {
+          const direction = savedSortBy === "cost-asc" ? 1 : -1;
+          const diff =
+            (a.liveCosts.totalPoint - b.liveCosts.totalPoint) * direction;
           if (diff !== 0) return diff;
           const rosterDiff =
-            Number(b.entry?.rosterCost ?? 0) - Number(a.entry?.rosterCost ?? 0);
+            (a.liveCosts.rosterCost - b.liveCosts.rosterCost) * direction;
           if (rosterDiff !== 0) return rosterDiff;
         }
         const timeDiff =
@@ -465,11 +648,15 @@ export default function DraftCalculator() {
         if (timeDiff !== 0) return timeDiff;
         return a.index - b.index;
       });
-      grouped[nodeNum] = grouped[nodeNum].map((item) => item.entry);
+      grouped[nodeNum] = grouped[nodeNum].map((item) => ({
+        ...item.entry,
+        liveRosterCost: item.liveCosts.rosterCost,
+        liveTotalPoint: item.liveCosts.totalPoint,
+      }));
     });
 
     return grouped;
-  }, [savedTeams, savedSortBy]);
+  }, [savedTeams, savedSortBy, charByName, lcByName]);
 
   const filteredCharacters = useMemo(() => {
     const q = charSearch.trim().toLowerCase();
@@ -913,27 +1100,64 @@ export default function DraftCalculator() {
               {shareToast && <span className="calc-toast-msg">{shareToast}</span>}
             </div>
 
-            <div
-              className="calc-saved-sort-group"
-              role="group"
-              aria-label={t("calculator.savedSortAria")}
-            >
-              <button
-                type="button"
-                aria-pressed={savedSortBy === "recent"}
-                className={`calc-saved-sort-btn ${savedSortBy === "recent" ? "is-active" : ""}`}
-                onClick={() => setSavedSortBy("recent")}
+            <div className="calc-saved-controls">
+              <div className="calc-saved-io-group">
+                <button
+                  type="button"
+                  className="calc-saved-io-btn"
+                  disabled={savedTeams.length === 0}
+                  aria-label={t("calculator.exportJsonAria")}
+                  onClick={handleExportSavedTeams}
+                >
+                  {t("calculator.exportJsonBtn")}
+                </button>
+                <button
+                  type="button"
+                  className="calc-saved-io-btn"
+                  aria-label={t("calculator.importJsonAria")}
+                  onClick={() => importFileRef.current?.click()}
+                >
+                  {t("calculator.importJsonBtn")}
+                </button>
+                <input
+                  ref={importFileRef}
+                  type="file"
+                  accept="application/json,.json"
+                  style={{ display: "none" }}
+                  onChange={handleImportFileChange}
+                />
+              </div>
+
+              <div
+                className="calc-saved-sort-group"
+                role="group"
+                aria-label={t("calculator.savedSortAria")}
               >
-                {t("calculator.savedSortRecent")}
-              </button>
-              <button
-                type="button"
-                aria-pressed={savedSortBy === "cost-desc"}
-                className={`calc-saved-sort-btn ${savedSortBy === "cost-desc" ? "is-active" : ""}`}
-                onClick={() => setSavedSortBy("cost-desc")}
-              >
-                {t("calculator.savedSortCostDesc")}
-              </button>
+                <button
+                  type="button"
+                  aria-pressed={savedSortBy === "recent"}
+                  className={`calc-saved-sort-btn ${savedSortBy === "recent" ? "is-active" : ""}`}
+                  onClick={() => setSavedSortBy("recent")}
+                >
+                  {t("calculator.savedSortRecent")}
+                </button>
+                <button
+                  type="button"
+                  aria-pressed={savedSortBy === "cost-desc"}
+                  className={`calc-saved-sort-btn ${savedSortBy === "cost-desc" ? "is-active" : ""}`}
+                  onClick={() => setSavedSortBy("cost-desc")}
+                >
+                  {t("calculator.savedSortCostDesc")}
+                </button>
+                <button
+                  type="button"
+                  aria-pressed={savedSortBy === "cost-asc"}
+                  className={`calc-saved-sort-btn ${savedSortBy === "cost-asc" ? "is-active" : ""}`}
+                  onClick={() => setSavedSortBy("cost-asc")}
+                >
+                  {t("calculator.savedSortCostAsc")}
+                </button>
+              </div>
             </div>
           </div>
 
@@ -988,7 +1212,7 @@ export default function DraftCalculator() {
                                 {entry.n || t("calculator.defaultLineupName")}
                               </span>
                               <span className="calc-saved-cost-pill">
-                                {Number(entry.totalPoint ?? 0).toFixed(2)} {t("calculator.pointUnit")} · {entryCycle} Cycle
+                                {Number(entry.liveTotalPoint ?? entry.totalPoint ?? 0).toFixed(2)} {t("calculator.pointUnit")} · {entryCycle} Cycle
                               </span>
                             </div>
 
