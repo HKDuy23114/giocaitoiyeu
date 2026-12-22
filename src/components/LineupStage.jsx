@@ -3,6 +3,16 @@ import { getLineupPortraitStyle, getLineupVideoStyle } from "../data/lineupPortr
 
 const LINEUP_TIMER_SECONDS = 120;
 
+function getCharacterCostBreakdown(char) {
+  if (!char) return { charPoint: 0, lcPoint: 0, totalCost: 0 };
+  const charPoint = Number(char[`point${char.eidolon}`] ?? 0);
+  const lcPoint =
+    char.lightCone && char.superimposition
+      ? Number(char.lightCone[char.superimposition] ?? 0)
+      : 0;
+  return { charPoint, lcPoint, totalCost: charPoint + lcPoint };
+}
+
 function getLineupBgUrl(char, resolveAssetUrl) {
   const raw = String(char?.imageFull || char?.imageIcon || "").trim();
   const fileName = raw.split("/").pop() || "";
@@ -168,6 +178,7 @@ export default function LineupStage({
   const [dragItem, setDragItem] = useState(null);
   const [dragOverKey, setDragOverKey] = useState(null);
   const [failedVideos, setFailedVideos] = useState(() => new Set());
+  const [readyVideos, setReadyVideos] = useState(() => new Set());
   const [hostEditMode, setHostEditMode] = useState(false);
   const isCompactLc = role !== "team1" && role !== "team2";
 
@@ -181,6 +192,17 @@ export default function LineupStage({
     });
   };
 
+  const markVideoReady = (url) => {
+    if (!url) return;
+    setReadyVideos((prev) => {
+      if (prev.has(url)) return prev;
+      const next = new Set(prev);
+      next.add(url);
+      return next;
+    });
+  };
+
+  const isHostRole = role === "host";
   const isSingleTeamRole = role === "team1" || role === "team2";
   const bothCommitted = Boolean(lineupCommitted?.team1 && lineupCommitted?.team2);
   const firstLockRevealed = Boolean(
@@ -210,6 +232,8 @@ export default function LineupStage({
       setVideosEnabled(!isSingleTeamRole);
     }
   }, [videoPrefKey, isSingleTeamRole]);
+
+  const effectiveVideosEnabled = isHostRole ? true : videosEnabled;
 
   const toggleVideosEnabled = () => {
     setVideosEnabled((prev) => {
@@ -407,15 +431,11 @@ export default function LineupStage({
       role === "host" ? hostEditMode && canEditTeam(teamKey) : canEditTeam(teamKey);
     const canEditGear = role === teamKey && editable;
     const rarity = Number(char.rarity) === 5 ? 5 : 4;
-    const point = Number(char[`point${char.eidolon}`] ?? 0);
-    const lcPoint =
-      char.lightCone && char.superimposition
-        ? Number(char.lightCone[char.superimposition] ?? 0)
-        : 0;
-    const totalCharCost = point + lcPoint;
+    const { lcPoint, totalCost: totalCharCost } = getCharacterCostBreakdown(char);
 
-    const rawVideoUrl = videosEnabled ? getCharacterVideoUrl(char) : "";
+    const rawVideoUrl = effectiveVideosEnabled ? getCharacterVideoUrl(char) : "";
     const videoUrl = rawVideoUrl && !failedVideos.has(rawVideoUrl) ? rawVideoUrl : "";
+    const isVideoReady = Boolean(videoUrl && readyVideos.has(videoUrl));
     const portraitBgSrc = getLineupBgUrl(char, resolveAssetUrl);
     const portraitFallbackSrc = resolveAssetUrl(char.imageFull);
     const portraitStyle = getLineupPortraitStyle(char);
@@ -448,7 +468,7 @@ export default function LineupStage({
         className={`lineup-char-card rarity-${rarity} ${editable ? "is-editable" : ""} ${
           isSelected ? "is-selected" : ""
         } ${isDragging ? "is-dragging" : ""} ${isDragOverCard ? "is-drag-over" : ""} ${
-          videoUrl ? "has-video" : ""
+          isVideoReady ? "has-video" : ""
         }`}
         onClick={() => editable && handleSwapOrSelect(teamKey, draftIndex)}
       >
@@ -467,15 +487,23 @@ export default function LineupStage({
           />
           {videoUrl && (
             <video
-              className="lineup-card-video"
+              ref={(el) => {
+                if (el && el.readyState >= 4 && !isVideoReady) {
+                  markVideoReady(videoUrl);
+                  el.play().catch(() => {});
+                }
+              }}
+              className={`lineup-card-video ${isVideoReady ? "is-ready" : ""}`}
               style={getLineupVideoStyle(char)}
               src={videoUrl}
-              poster={portraitBgSrc}
-              autoPlay
               loop
               muted
               playsInline
-              preload="metadata"
+              preload="auto"
+              onCanPlayThrough={(e) => {
+                markVideoReady(videoUrl);
+                e.currentTarget.play().catch(() => {});
+              }}
               onError={() => markVideoFailed(videoUrl)}
             />
           )}
@@ -668,6 +696,10 @@ export default function LineupStage({
     const nodeDropKey = `node-${teamKey}-${nodeKey}`;
     const isDragOverNode = dragOverKey === nodeDropKey;
     const emptySlotCount = Math.max(0, 4 - nodeIndices.length);
+    const nodeCost = nodeIndices.reduce(
+      (sum, draftIdx) => sum + getCharacterCostBreakdown(draft[draftIdx]).totalCost,
+      0
+    );
 
     return (
       <div
@@ -689,6 +721,9 @@ export default function LineupStage({
             <h3 className="lineup-node-title">{nodeTitle}</h3>
             <span className={`lineup-count-pill ${nodeIndices.length === 4 ? "is-full" : ""}`}>
               {nodeIndices.length}/4
+            </span>
+            <span className="lineup-node-cost-pill">
+              Cost: <strong>{nodeCost.toFixed(1)}</strong>
             </span>
           </div>
 
@@ -745,17 +780,19 @@ export default function LineupStage({
       aria-label={t("lineup.stageAria")}
     >
       {matchResult?.isFinalized ? (
-        <div className="lineup-media-bar">
-          <button
-            type="button"
-            className={`lineup-tool-btn subtle ${videosEnabled ? "is-video-on" : ""}`}
-            aria-pressed={videosEnabled}
-            title={t("lineup.videoToggleTitle")}
-            onClick={toggleVideosEnabled}
-          >
-            {videosEnabled ? t("lineup.videoOn") : t("lineup.videoOff")}
-          </button>
-        </div>
+        role !== "host" && (
+          <div className="lineup-media-bar">
+            <button
+              type="button"
+              className={`lineup-tool-btn subtle ${videosEnabled ? "is-video-on" : ""}`}
+              aria-pressed={videosEnabled}
+              title={t("lineup.videoToggleTitle")}
+              onClick={toggleVideosEnabled}
+            >
+              {videosEnabled ? t("lineup.videoOn") : t("lineup.videoOff")}
+            </button>
+          </div>
+        )
       ) : (
         <LineupTimerBar
           lineupTimer={lineupTimer}
@@ -765,7 +802,7 @@ export default function LineupStage({
           onToggleLineupTimer={onToggleLineupTimer}
           onResetLineupTimer={onResetLineupTimer}
           videosEnabled={videosEnabled}
-          onToggleVideos={toggleVideosEnabled}
+          onToggleVideos={role === "host" ? undefined : toggleVideosEnabled}
           t={t}
         />
       )}
@@ -803,10 +840,7 @@ export default function LineupStage({
             >
               <header className="lineup-team-header">
                 <div className="lineup-team-identity">
-                  <h2>{meta.name}</h2>
-                  <span className="lineup-progress-pill">
-                    {t("lineup.placedCount", { count: placedTotal })}
-                  </span>
+                  <h2 title={meta.name}>{meta.name}</h2>
                   {isFirstLockTeam && (
                     <span className="lineup-commit-pill is-first-lock">
                       {t("lineup.firstLockBadge")}
@@ -822,13 +856,6 @@ export default function LineupStage({
                 <div className="lineup-team-telemetry">
                   <span className="telemetry-pill">
                     Cost: <strong>{meta.stats.totalCost.toFixed(1)}</strong>
-                  </span>
-                  <span className="telemetry-pill">
-                    {t("lineup.handicapLabel")}{" "}
-                    <strong>
-                      {meta.stats.basePoint >= 0 ? "+" : ""}
-                      {meta.stats.basePoint.toFixed(2)}
-                    </strong>
                   </span>
                   <span className="telemetry-pill highlight">
                     {t("lineup.totalLabel")} <strong>{meta.totalPoint.toFixed(2)}</strong>
