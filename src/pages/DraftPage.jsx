@@ -1366,6 +1366,13 @@ export default function DraftPage() {
       if (!roomID || isLocked) return;
       if (!isAdmin && role !== teamKey) return;
 
+      const pickSet = teamKey === "team1" ? TEAM1_PICK_SET : TEAM2_PICK_SET;
+      const privTeam = rawLineupPrivate[teamKey] || { node1: [], node2: [], slotGear: {} };
+      const sanitizedTeam = sanitizeTeamLineup(privTeam, pickSet, draft.length);
+      if (sanitizedTeam.node1.length !== 4 || sanitizedTeam.node2.length !== 4) {
+        return;
+      }
+
       const otherKey = teamKey === "team1" ? "team2" : "team1";
       const willBothBeCommitted = Boolean(lineupCommitted?.[otherKey]);
 

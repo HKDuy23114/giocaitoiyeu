@@ -398,6 +398,21 @@
   flex-shrink: 0;
 }
 
+.stats-boss-pair-imgs {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+}
+
+.stats-boss-pair-img {
+  width: 40px;
+  height: 40px;
+  border-radius: 4px;
+  object-fit: cover;
+  flex-shrink: 0;
+}
+
 .stats-boss-info {
   flex: 1;
   min-width: 0;

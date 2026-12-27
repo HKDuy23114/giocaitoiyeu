@@ -431,7 +431,7 @@ export default function LineupStage({
       role === "host" ? hostEditMode && canEditTeam(teamKey) : canEditTeam(teamKey);
     const canEditGear = role === teamKey && editable;
     const rarity = Number(char.rarity) === 5 ? 5 : 4;
-    const { lcPoint, totalCost: totalCharCost } = getCharacterCostBreakdown(char);
+    const { charPoint, lcPoint } = getCharacterCostBreakdown(char);
 
     const rawVideoUrl = effectiveVideosEnabled ? getCharacterVideoUrl(char) : "";
     const videoUrl = rawVideoUrl && !failedVideos.has(rawVideoUrl) ? rawVideoUrl : "";
@@ -531,7 +531,7 @@ export default function LineupStage({
                 <option value="E6">E6</option>
               </select>
 
-              <span className="slot-cost-pill">{totalCharCost.toFixed(1)}</span>
+              <span className="slot-cost-pill">{charPoint.toFixed(1)}</span>
             </div>
           </div>
 
@@ -826,6 +826,8 @@ export default function LineupStage({
           const editable =
             role === "host" ? hostEditMode && canEditTeam(teamKey) : canEditTeam(teamKey);
           const placedTotal = teamLineup.node1.length + teamLineup.node2.length;
+          const isLineupComplete =
+            teamLineup.node1.length === 4 && teamLineup.node2.length === 4;
           const isCommitted = Boolean(lineupCommitted?.[teamKey]);
           const isFirstLockTeam = lineupFirstLockTeam === teamKey;
           const isRevealed =
@@ -961,7 +963,8 @@ export default function LineupStage({
                       <button
                         type="button"
                         className="lineup-commit-btn"
-                        disabled={isLocked}
+                        disabled={isLocked || !isLineupComplete}
+                        title={!isLineupComplete ? t("lineup.commitIncompleteTitle") : undefined}
                         onClick={() => onCommitTeamLineup(teamKey)}
                       >
                         {t("lineup.commitLineup")}

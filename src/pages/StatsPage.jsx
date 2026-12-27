@@ -232,6 +232,7 @@ export default function StatsPage() {
     const teamMap = new Map();
     const lcMap = new Map();
     const bossMap = new Map();
+    const bossPairMap = new Map();
 
     const ensureChar = (rawChar) => {
       const name = String(rawChar?.characterName || "").trim();
@@ -395,14 +396,19 @@ export default function StatsPage() {
 
       // Boss stats
       const avgMatchCycle = (t1Cycles + t2Cycles) / 2;
-      (m.bossPick || []).forEach((b) => {
-        const bName = String(b?.name || "").trim();
-        if (!bName) return;
-        const bKey = bName.toLowerCase();
+      const validBosses = (m.bossPick || [])
+        .map((b) => ({
+          name: String(b?.name || "").trim(),
+          image: b?.image || b?.showImage || "",
+        }))
+        .filter((b) => b.name);
+
+      validBosses.forEach((b) => {
+        const bKey = b.name.toLowerCase();
         if (!bossMap.has(bKey)) {
           bossMap.set(bKey, {
-            name: bName,
-            image: b.image || b.showImage || "",
+            name: b.name,
+            image: b.image,
             matches: 0,
             blueWins: 0,
             redWins: 0,
@@ -417,6 +423,31 @@ export default function StatsPage() {
         else if (t2Won) bEntry.redWins += 1;
         else bEntry.draws += 1;
       });
+
+      if (validBosses.length >= 2) {
+        const [first, second] = [validBosses[0], validBosses[1]].sort((a, b) =>
+          a.name.toLowerCase().localeCompare(b.name.toLowerCase())
+        );
+        const pairKey = `${first.name.toLowerCase()}||${second.name.toLowerCase()}`;
+        if (!bossPairMap.has(pairKey)) {
+          bossPairMap.set(pairKey, {
+            key: pairKey,
+            boss1: first,
+            boss2: second,
+            matches: 0,
+            blueWins: 0,
+            redWins: 0,
+            draws: 0,
+            cycleSum: 0,
+          });
+        }
+        const pEntry = bossPairMap.get(pairKey);
+        pEntry.matches += 1;
+        pEntry.cycleSum += avgMatchCycle;
+        if (t1Won) pEntry.blueWins += 1;
+        else if (t2Won) pEntry.redWins += 1;
+        else pEntry.draws += 1;
+      }
     }
 
     const characters = Array.from(charMap.values()).map((c) => {
@@ -463,6 +494,19 @@ export default function StatsPage() {
       })
       .sort((a, b) => b.matches - a.matches);
 
+    const bossPairs = Array.from(bossPairMap.values())
+      .map((p) => {
+        const decider = p.blueWins + p.redWins;
+        return {
+          ...p,
+          rate: totalMatches > 0 ? (p.matches / totalMatches) * 100 : 0,
+          avgCycle: p.matches > 0 ? p.cycleSum / p.matches : 0,
+          blueRate: decider > 0 ? (p.blueWins / decider) * 100 : 0,
+          redRate: decider > 0 ? (p.redWins / decider) * 100 : 0,
+        };
+      })
+      .sort((a, b) => b.matches - a.matches || a.avgCycle - b.avgCycle);
+
     return {
       totalMatches,
       blueWins,
@@ -476,6 +520,7 @@ export default function StatsPage() {
       teams,
       lightCones,
       bosses,
+      bossPairs,
     };
   }, [matches, charCatalogMap]);
 
@@ -538,6 +583,16 @@ export default function StatsPage() {
     if (!q) return aggregated.bosses;
     return aggregated.bosses.filter((b) => b.name.toLowerCase().includes(q));
   }, [aggregated.bosses, search]);
+
+  const filteredBossPairs = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    if (!q) return aggregated.bossPairs;
+    return aggregated.bossPairs.filter(
+      (p) =>
+        p.boss1.name.toLowerCase().includes(q) ||
+        p.boss2.name.toLowerCase().includes(q)
+    );
+  }, [aggregated.bossPairs, search]);
 
   const sortArrow = (sortState, key) => {
     if (sortState.key !== key) return "";
@@ -1055,6 +1110,61 @@ export default function StatsPage() {
                             {t("stats.bossSideSplit", {
                               blue: Math.round(b.blueRate),
                               red: Math.round(b.redRate),
+                            })}
+                          </div>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </section>
+
+              <section className="stats-panel-card">
+                <h2 className="stats-panel-title">{t("stats.bossPairPanelTitle")}</h2>
+                {filteredBossPairs.length === 0 ? (
+                  <p style={{ margin: 0, color: "var(--text-secondary)", fontSize: "13px" }}>
+                    {t("stats.bossPairEmpty")}
+                  </p>
+                ) : (
+                  <div className="stats-boss-list">
+                    {filteredBossPairs.map((p) => (
+                      <div key={p.key} className="stats-boss-row">
+                        {(p.boss1.image || p.boss2.image) && (
+                          <div className="stats-boss-pair-imgs">
+                            {p.boss1.image && (
+                              <img
+                                src={resolveAssetUrl(p.boss1.image)}
+                                alt=""
+                                className="stats-boss-pair-img"
+                              />
+                            )}
+                            {p.boss2.image && (
+                              <img
+                                src={resolveAssetUrl(p.boss2.image)}
+                                alt=""
+                                className="stats-boss-pair-img"
+                              />
+                            )}
+                          </div>
+                        )}
+                        <div className="stats-boss-info">
+                          <div className="stats-entity-name">
+                            {p.boss1.name} + {p.boss2.name}
+                          </div>
+                          <div className="stats-entity-sub">
+                            {t("stats.bossAppearances", {
+                              count: p.matches,
+                              pct: Math.round(p.rate * 10) / 10,
+                            })}{" "}
+                            ·{" "}
+                            {t("stats.bossAvgCycle", {
+                              cycle: p.avgCycle.toFixed(2),
+                            })}
+                          </div>
+                          <div className="stats-entity-sub">
+                            {t("stats.bossSideSplit", {
+                              blue: Math.round(p.blueRate),
+                              red: Math.round(p.redRate),
                             })}
                           </div>
                         </div>
