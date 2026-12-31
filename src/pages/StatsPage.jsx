@@ -665,17 +665,6 @@ export default function StatsPage() {
               </span>
               <span className="stats-kpi-sub">{t("stats.kpiAvgCycleSub")}</span>
             </div>
-
-            <div className="stats-kpi-card">
-              <span className="stats-kpi-label">{t("stats.kpiPoolDiversity")}</span>
-              <span className="stats-kpi-value">{aggregated.characters.length}</span>
-              <span className="stats-kpi-sub">
-                {t("stats.kpiPoolDiversitySub", {
-                  picked: aggregated.pickedUniqueCount,
-                  banned: aggregated.bannedUniqueCount,
-                })}
-              </span>
-            </div>
           </section>
 
           {/* TABS & SEARCH */}
@@ -812,11 +801,6 @@ export default function StatsPage() {
                             )}
                             <div>
                               <div className="stats-entity-name">{c.name}</div>
-                              {(c.element || c.path) && (
-                                <div className="stats-entity-sub">
-                                  {[c.element, c.path].filter(Boolean).join(" · ")}
-                                </div>
-                              )}
                             </div>
                           </div>
                         </td>

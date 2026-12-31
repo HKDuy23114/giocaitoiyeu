@@ -1,7 +1,8 @@
 import { useEffect, useState } from "react";
 import { getLineupPortraitStyle, getLineupVideoStyle } from "../data/lineupPortraitAdjustments";
+import SignedDecimalInput from "./SignedDecimalInput";
 
-const LINEUP_TIMER_SECONDS = 120;
+const LINEUP_TIMER_SECONDS = 180;
 
 function getCharacterCostBreakdown(char) {
   if (!char) return { charPoint: 0, lcPoint: 0, totalCost: 0 };
@@ -389,16 +390,6 @@ export default function LineupStage({
     clearDragState();
   };
 
-  const handleDropOnPool = (e, teamKey) => {
-    e.preventDefault();
-    e.stopPropagation();
-    if (!dragItem || dragItem.teamKey !== teamKey) {
-      clearDragState();
-      return;
-    }
-    handleRemoveFromNodes(teamKey, dragItem.draftIndex);
-    clearDragState();
-  };
 
   const handleAutoFill = (teamKey, pickIndices) => {
     if (!canEditTeam(teamKey)) return;
@@ -871,49 +862,41 @@ export default function LineupStage({
                     <>
                       <label className="lineup-cycle-field">
                         <span>{t("lineup.half1")}</span>
-                        <input
-                          type="number"
-                          min="0"
-                          step="1"
+                        <SignedDecimalInput
+                          step={1}
                           value={meta.scoreData?.firstHalf ?? 0}
-                          onChange={(e) =>
-                            onUpdateMatchField(teamKey, "firstHalf", e.target.value)
+                          onChangeValue={(val) =>
+                            onUpdateMatchField(teamKey, "firstHalf", val)
                           }
                         />
                       </label>
                       <label className="lineup-cycle-field">
                         <span>{t("lineup.half2")}</span>
-                        <input
-                          type="number"
-                          min="0"
-                          step="1"
+                        <SignedDecimalInput
+                          step={1}
                           value={meta.scoreData?.secondHalf ?? 0}
-                          onChange={(e) =>
-                            onUpdateMatchField(teamKey, "secondHalf", e.target.value)
+                          onChangeValue={(val) =>
+                            onUpdateMatchField(teamKey, "secondHalf", val)
                           }
                         />
                       </label>
                       <label className="lineup-cycle-field">
                         <span>Deaths</span>
-                        <input
-                          type="number"
-                          min="0"
-                          step="1"
+                        <SignedDecimalInput
+                          step={1}
                           value={meta.scoreData?.deaths ?? 0}
-                          onChange={(e) =>
-                            onUpdateMatchField(teamKey, "deaths", e.target.value)
+                          onChangeValue={(val) =>
+                            onUpdateMatchField(teamKey, "deaths", val)
                           }
                         />
                       </label>
                       <label className="lineup-cycle-field">
                         <span>{t("lineup.penalty")}</span>
-                        <input
-                          type="number"
-                          min="0"
-                          step="0.25"
+                        <SignedDecimalInput
+                          step={0.25}
                           value={meta.scoreData?.penalty ?? 0}
-                          onChange={(e) =>
-                            onUpdateMatchField(teamKey, "penalty", e.target.value)
+                          onChangeValue={(val) =>
+                            onUpdateMatchField(teamKey, "penalty", val)
                           }
                         />
                       </label>
@@ -990,35 +973,13 @@ export default function LineupStage({
               ) : (
                 <div
                   className={`lineup-workspace-split ${
-                    unassignedIndices.length > 0 ||
-                    (editable && dragItem?.teamKey === teamKey)
-                      ? "has-pool"
-                      : ""
+                    unassignedIndices.length > 0 ? "has-pool" : ""
                   }`}
                 >
 
               {/* Unassigned Pool (visible on left for easy left-to-right drag into Node 1 / Node 2) */}
-              {(unassignedIndices.length > 0 ||
-                (editable && dragItem?.teamKey === teamKey)) && (
-                <div
-                  className={`lineup-pool-panel ${
-                    dragOverKey === `pool-${teamKey}` ? "is-drag-over" : ""
-                  }`}
-                  onDragOver={(e) => {
-                    if (!editable || dragItem?.teamKey !== teamKey) return;
-                    e.preventDefault();
-                    setDragOverKey(`pool-${teamKey}`);
-                  }}
-                  onDragLeave={(e) => {
-                    if (
-                      !e.currentTarget.contains(e.relatedTarget) &&
-                      dragOverKey === `pool-${teamKey}`
-                    ) {
-                      setDragOverKey(null);
-                    }
-                  }}
-                  onDrop={(e) => editable && handleDropOnPool(e, teamKey)}
-                >
+              {unassignedIndices.length > 0 && (
+                <div className="lineup-pool-panel">
                   <div className="lineup-pool-header">
                     <span>{t("lineup.unassignedHeading", { count: unassignedIndices.length })}</span>
                     {editable && (
@@ -1027,17 +988,11 @@ export default function LineupStage({
                       </span>
                     )}
                   </div>
-                  {unassignedIndices.length > 0 ? (
-                    <div className="lineup-pool-grid">
-                      {unassignedIndices.map((draftIdx) =>
-                        renderCharacterCard(teamKey, draftIdx, "pool")
-                      )}
-                    </div>
-                  ) : (
-                    <div className="lineup-pool-drop-hint">
-                      {t("lineup.dropToUnassign")}
-                    </div>
-                  )}
+                  <div className="lineup-pool-grid">
+                    {unassignedIndices.map((draftIdx) =>
+                      renderCharacterCard(teamKey, draftIdx, "pool")
+                    )}
+                  </div>
                 </div>
               )}
 

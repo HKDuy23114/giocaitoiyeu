@@ -10,6 +10,7 @@ import DiscordLoginButton from "../components/DiscordLoginButton";
 import { useDiscordAuth } from "../context/useDiscordAuth";
 import { useLanguage } from "../context/LanguageContext";
 import { resolveAssetUrl } from "../utils/assets";
+import { parseSignedDecimal } from "../utils/numberInput";
 import { computeCharacterWinRates } from "../utils/winRateStats";
 import {
   getAllowedRoomRoles,
@@ -68,7 +69,7 @@ const DRAFT_ORDER = [
 const BAN_SLOTS_LIST = [0, 1, 2, 3, 8, 9];
 const BAN_SLOTS_SET = new Set(BAN_SLOTS_LIST);
 const CLOCK_START_INDEX = 2;
-const LINEUP_TIMER_SECONDS = 120;
+const LINEUP_TIMER_SECONDS = 180;
 
 const TEAM1_SLOTS = [
   { cls: "slot slot-1", index: 0 },
@@ -1245,6 +1246,10 @@ export default function DraftPage() {
 
       saveDraft(newDraft);
       setStagedChar(null);
+      setSearch("");
+      setRarityFilter("all");
+      setElementFilter("all");
+      setPathFilter("all");
       remove(ref(db, `rooms/${roomID}/stagedPick`)).catch(() => {});
 
       if (newLen >= DRAFT_ORDER.length) {
@@ -1750,7 +1755,7 @@ export default function DraftPage() {
 
   const updateMatchField = (teamKey, field, rawValue) => {
     if (!isAdmin || !roomID) return;
-    const parsed = rawValue === "" ? 0 : Math.max(0, Number(rawValue) || 0);
+    const parsed = parseSignedDecimal(rawValue, 0);
     const next = {
       ...matchResult,
       [teamKey]: {
@@ -2147,6 +2152,7 @@ export default function DraftPage() {
         ) : (
           showWinRate && (() => {
             const stat = charWinRateMap.get(String(char.characterName || "").trim().toLowerCase());
+            const picks = stat?.picks ?? 0;
             const decided = (stat?.wins || 0) + (stat?.losses || 0);
             const pct = decided > 0 ? Math.round(stat.winRate * 10) / 10 : null;
             const tierCls =
@@ -2161,9 +2167,9 @@ export default function DraftPage() {
               <div className="slot-top-hud is-centered">
                 <span
                   className={`slot-winrate-tag ${tierCls}`}
-                  title={decided > 0 ? `${stat.wins}W - ${stat.losses}L` : undefined}
+                  title={decided > 0 ? `${picks} Picks · ${stat.wins}W - ${stat.losses}L` : undefined}
                 >
-                  {pct !== null ? `WR ${pct}%` : "WR —"}
+                  {pct !== null ? `${picks} - ${pct}%` : `${picks} - —`}
                 </span>
               </div>
             );

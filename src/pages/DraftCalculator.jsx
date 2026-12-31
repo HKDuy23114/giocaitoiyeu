@@ -2,6 +2,7 @@ import "../styles/calculator.css";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import HsrFilterIcons from "../components/HsrFilterIcons";
+import SignedDecimalInput from "../components/SignedDecimalInput";
 import { useLanguage } from "../context/LanguageContext";
 import {
   filterAndSortLightCones,
@@ -11,6 +12,7 @@ import {
 } from "../utils/hsrMeta";
 import { loadBalanceSheet } from "../utils/balanceSheet";
 import { resolveAssetUrl } from "../utils/assets";
+import { parseSignedDecimal } from "../utils/numberInput";
 
 const SAVED_TEAMS_KEY = "hsr_calc_saved_teams_v1";
 const NODE_OPTIONS = [1, 2, 3];
@@ -95,7 +97,7 @@ function computeSavedEntryCosts(entry, charByName, lcByName) {
     rosterCost += charPoint + lcPoint;
   });
 
-  const entryCycle = Math.max(0, Number(entry?.c) || 0);
+  const entryCycle = parseSignedDecimal(entry?.c, 0);
   const totalPoint = rosterCost + entryCycle * 5;
   return {
     rosterCost: Number(rosterCost.toFixed(1)),
@@ -135,7 +137,7 @@ function normalizeImportedSlots(rawSlots) {
 
 function getSavedEntryFingerprint(entry) {
   const node = getSavedEntryNode(entry);
-  const cycle = Math.max(0, Number(entry?.c) || 0);
+  const cycle = parseSignedDecimal(entry?.c, 0);
   const name = String(entry?.n || "").trim().toLowerCase();
   const slots = Array.isArray(entry?.s) ? entry.s : [];
   const slotKey = [0, 1, 2, 3]
@@ -170,7 +172,6 @@ export default function DraftCalculator() {
   const [lcSearch, setLcSearch] = useState("");
   const [draft, setDraft] = useState([null, null, null, null]);
   const [selectedNode, setSelectedNode] = useState(1);
-  const [activeSlot, setActiveSlot] = useState(null);
 
   const [showLCModal, setShowLCModal] = useState(false);
   const [selectedLC, setSelectedLC] = useState(null);
@@ -260,12 +261,11 @@ export default function DraftCalculator() {
       });
 
       setDraft(nextDraft);
-      setCycle(Math.max(0, Number(payload.c) || 0));
+      setCycle(parseSignedDecimal(payload.c, 0));
       const parsedNode = Number(payload.node);
       if (NODE_OPTIONS.includes(parsedNode)) {
         setSelectedNode(parsedNode);
       }
-      setActiveSlot(null);
       if (typeof payload.n === "string" && payload.n.trim()) {
         setTeamNameInput(payload.n.trim());
       }
@@ -282,14 +282,13 @@ export default function DraftCalculator() {
 
   useEffect(() => {
     const onKeyDown = (e) => {
-      if (e.key === "Escape") {
-        if (showLCModal) setShowLCModal(false);
-        else if (activeSlot !== null) setActiveSlot(null);
+      if (e.key === "Escape" && showLCModal) {
+        setShowLCModal(false);
       }
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [showLCModal, activeSlot]);
+  }, [showLCModal]);
 
   const pickedNames = useMemo(
     () => new Set(draft.map((c) => c?.characterName).filter(Boolean)),
@@ -316,8 +315,7 @@ export default function DraftCalculator() {
     if (pickedNames.has(char.characterName)) return;
 
     setDraft((prevDraft) => {
-      const targetIndex =
-        activeSlot !== null ? activeSlot : prevDraft.findIndex((s) => !s);
+      const targetIndex = prevDraft.findIndex((s) => !s);
       if (targetIndex === -1) return prevDraft;
 
       const nextDraft = [...prevDraft];
@@ -338,7 +336,6 @@ export default function DraftCalculator() {
       return nextDraft;
     });
 
-    setActiveSlot(null);
     setCharSearch("");
   };
 
@@ -348,12 +345,10 @@ export default function DraftCalculator() {
       next[slotIndex] = null;
       return next;
     });
-    if (activeSlot === slotIndex) setActiveSlot(null);
   };
 
   const clearAll = () => {
     setDraft([null, null, null, null]);
-    setActiveSlot(null);
     setCycle(0);
   };
 
@@ -385,7 +380,7 @@ export default function DraftCalculator() {
   const buildCurrentPayload = (customName) => ({
     n: customName,
     node: selectedNode,
-    c: Math.max(0, Number(cycle) || 0),
+    c: parseSignedDecimal(cycle, 0),
     s: draft.map((slot) =>
       slot
         ? {
@@ -431,7 +426,7 @@ export default function DraftCalculator() {
       teams: savedTeams.map((entry) => ({
         n: entry.n || t("calculator.defaultLineupName"),
         node: getSavedEntryNode(entry),
-        c: Math.max(0, Number(entry.c) || 0),
+        c: parseSignedDecimal(entry.c, 0),
         s: Array.isArray(entry.s) ? entry.s : [],
         savedAt: getSavedEntryTimestamp(entry),
       })),
@@ -488,7 +483,7 @@ export default function DraftCalculator() {
               ? raw.n.trim()
               : t("calculator.defaultLineupName"),
           node: getSavedEntryNode(raw),
-          c: Math.max(0, Number(raw.c) || 0),
+          c: parseSignedDecimal(raw.c, 0),
           s: normalizedSlots,
         };
 
@@ -619,7 +614,7 @@ export default function DraftCalculator() {
     return sum;
   }, [draft]);
 
-  const safeCycle = Math.max(0, Number(cycle) || 0);
+  const safeCycle = parseSignedDecimal(cycle, 0);
   const cycleCostEquivalent = safeCycle * 5;
   const totalPoint = rosterCost + cycleCostEquivalent;
   const filledCount = draft.filter(Boolean).length;
@@ -754,31 +749,21 @@ export default function DraftCalculator() {
               {t("calculator.teamHeading", { count: filledCount })}
             </h2>
             <span className="calc-section-hint">
-              {activeSlot !== null
-                ? t("calculator.replacingHint", { slot: activeSlot + 1 })
-                : t("calculator.defaultHint")}
+              {t("calculator.defaultHint")}
             </span>
           </div>
 
           <div className="slot-area">
             {draft.map((char, index) => {
-              const isSelectedTarget = activeSlot === index;
-
               if (!char) {
                 return (
                   <div key={index} className="slot-column">
-                    <button
-                      type="button"
-                      className={`slot-box ${isSelectedTarget ? "is-target-slot" : ""}`}
-                      onClick={() =>
-                        setActiveSlot((prev) => (prev === index ? null : index))
-                      }
-                    >
+                    <div className="slot-box">
                       <span className="calc-empty-num">{t("calculator.slotLabel", { slot: index + 1 })}</span>
                       <span className="calc-empty-hint">
-                        {isSelectedTarget ? t("calculator.pickRightHint") : t("calculator.emptySlot")}
+                        {t("calculator.emptySlot")}
                       </span>
-                    </button>
+                    </div>
                   </div>
                 );
               }
@@ -793,21 +778,8 @@ export default function DraftCalculator() {
               return (
                 <div key={index} className="slot-column">
                   <div
-                    role="button"
-                    tabIndex={0}
                     aria-label={t("calculator.slotAria", { slot: index + 1, name: char.characterName })}
-                    className={`slot-box filled rarity-${rarity} ${
-                      isSelectedTarget ? "is-target-slot" : ""
-                    }`}
-                    onClick={() =>
-                      setActiveSlot((prev) => (prev === index ? null : index))
-                    }
-                    onKeyDown={(e) => {
-                      if (e.key === "Enter" || e.key === " ") {
-                        e.preventDefault();
-                        setActiveSlot((prev) => (prev === index ? null : index));
-                      }
-                    }}
+                    className={`slot-box filled rarity-${rarity}`}
                   >
                     <img
                       src={resolveAssetUrl(char.imageFull)}
@@ -934,16 +906,12 @@ export default function DraftCalculator() {
               <label htmlFor="calc-cycle-input" className="calc-summary-label">
                 {t("calculator.cycleLabel")}
               </label>
-              <input
+              <SignedDecimalInput
                 id="calc-cycle-input"
                 className="calc-cycle-input"
-                type="number"
-                min="0"
-                step="1"
+                step={1}
                 value={cycle}
-                onChange={(e) =>
-                  setCycle(e.target.value === "" ? 0 : Math.max(0, Number(e.target.value)))
-                }
+                onChangeValue={setCycle}
               />
             </div>
 
@@ -1068,7 +1036,7 @@ export default function DraftCalculator() {
               filteredCharacters.map((c) => {
                 const rarity = Number(c.rarity) === 5 ? 5 : 4;
                 const isAlreadyInTeam = pickedNames.has(c.characterName);
-                const isTeamFull = filledCount >= 4 && activeSlot === null;
+                const isTeamFull = filledCount >= 4;
 
                 return (
                   <button
@@ -1200,7 +1168,7 @@ export default function DraftCalculator() {
                     <div className="calc-saved-node-list">
                       {nodeEntries.map((entry) => {
                         const slots = (entry.s || []).filter(Boolean);
-                        const entryCycle = Math.max(0, Number(entry.c) || 0);
+                        const entryCycle = parseSignedDecimal(entry.c, 0);
                         const isConfirming = confirmDeleteId === entry.id;
                         return (
                           <div key={entry.id} className="calc-saved-item">

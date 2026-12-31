@@ -8,6 +8,10 @@
   box-shadow: 0 4px 16px rgba(0, 0, 0, 0.24);
 }
 
+.topnav-bar.is-non-sticky {
+  position: static;
+}
+
 .topnav-inner {
   width: 100%;
   max-width: 1320px;

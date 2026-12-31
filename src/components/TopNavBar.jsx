@@ -23,8 +23,10 @@ export default function TopNavBar() {
     { to: "/bracket", label: t("common.bracket") },
   ];
 
+  const isDraftRoute = pathname.startsWith("/draft");
+
   return (
-    <header className="topnav-bar">
+    <header className={`topnav-bar ${isDraftRoute ? "is-non-sticky" : ""}`}>
       <div className="topnav-inner">
         <div className="topnav-spacer" aria-hidden="true" />
 

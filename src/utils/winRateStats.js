@@ -83,9 +83,10 @@ export function computeCharacterWinRates(archivedMatches = {}, activeFinalizedRo
         if (!name) return;
         const key = name.toLowerCase();
         if (!charMap.has(key)) {
-          charMap.set(key, { wins: 0, losses: 0, winRate: 0 });
+          charMap.set(key, { picks: 0, wins: 0, losses: 0, winRate: 0 });
         }
         const entry = charMap.get(key);
+        entry.picks += 1;
         if (won) entry.wins += 1;
         else if (lost) entry.losses += 1;
       });
